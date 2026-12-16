@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "workbench",
+      "runtimeExecutable": "vendor/bin/testbench",
+      "runtimeArgs": ["serve", "--port=8123"],
+      "port": 8123
+    }
+  ]
+}

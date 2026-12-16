@@ -12,6 +12,7 @@ use Onelegdev\Index\Content\Manifest;
 use Onelegdev\Index\Content\Page;
 use Onelegdev\Index\Examples\ExampleMode;
 use Onelegdev\Index\Index;
+use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Markdown\Renderer;
 use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Versions\Version;
@@ -35,7 +36,7 @@ final class CheckCommand extends Command
     /** @var array<string, Manifest|null> */
     private array $manifests = [];
 
-    public function handle(Index $index, Renderer $renderer): int
+    public function handle(Index $index, Renderer $renderer, KitResolver $kits): int
     {
         try {
             $projects = $this->argument('project') !== null
@@ -51,6 +52,7 @@ final class CheckCommand extends Command
 
         foreach ($projects as $project) {
             try {
+                $kits->ensureExists($project->kit);
                 $versions = $index->versions($project);
             } catch (Throwable $e) {
                 $this->errors[] = "[{$project->handle}] {$e->getMessage()}";

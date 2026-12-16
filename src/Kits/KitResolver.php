@@ -1,0 +1,206 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Onelegdev\Index\Kits;
+
+use Closure;
+use Illuminate\Contracts\View\Factory;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\View\FileViewFinder;
+use InvalidArgumentException;
+
+/**
+ * Resolves Index's semantic components to the markup of a kit.
+ *
+ * `<x-index::callout>` renders the first of these views that exists:
+ * `index::overrides.callout` (an app's own markup for every kit), then
+ * `index::kits.{kit}.callout`, then `index::kits.default.callout`. A kit
+ * is a folder of Blade views under `kits/`, in this package or in the
+ * app's `resources/views/vendor/index/kits/`, so a kit only needs the
+ * views it changes.
+ *
+ * The kit is chosen per project: rendering a page runs inside `using()`.
+ */
+final class KitResolver
+{
+    public const string DEFAULT = 'default';
+
+    /**
+     * Every semantic component, by view name. Kits may implement any of them.
+     */
+    public const array COMPONENTS = [
+        'badge',
+        'banner',
+        'callout',
+        'code',
+        'details',
+        'example',
+        'nav.group',
+        'nav.item',
+        'pager',
+        'playground',
+        'props-table',
+        'prose',
+        'sidebar',
+        'toc',
+        'version-switcher',
+    ];
+
+    /** @var list<string> */
+    private array $stack = [];
+
+    /** @var array<string, string> */
+    private array $resolved = [];
+
+    public function __construct(private readonly Factory $views) {}
+
+    /**
+     * Renders with a kit, restoring the previous one afterwards.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $callback
+     * @return TResult
+     *
+     * @throws InvalidArgumentException when the kit does not exist
+     */
+    public function using(string $kit, Closure $callback): mixed
+    {
+        $this->ensureExists($kit);
+
+        $this->stack[] = $kit;
+
+        try {
+            return $callback();
+        } finally {
+            array_pop($this->stack);
+        }
+    }
+
+    /**
+     * The kit components render with right now.
+     */
+    public function current(): string
+    {
+        return $this->stack === [] ? self::DEFAULT : $this->stack[count($this->stack) - 1];
+    }
+
+    /**
+     * The view that renders a component in the current kit.
+     */
+    public function view(string $component, ?string $kit = null): string
+    {
+        $kit ??= $this->current();
+
+        return $this->resolved[$kit.'|'.$component] ??= $this->resolve($component, $kit);
+    }
+
+    /**
+     * Every kit that can be used: the default kit, Flux when it is installed,
+     * and each folder under `kits/` in the package or the app.
+     *
+     * @return list<string>
+     */
+    public function kits(): array
+    {
+        $kits = [self::DEFAULT];
+
+        foreach ($this->folders() as $folder) {
+            $kits[] = basename($folder);
+        }
+
+        $kits = array_values(array_unique($kits));
+
+        return self::fluxInstalled() ? $kits : array_values(array_diff($kits, ['flux']));
+    }
+
+    /**
+     * @throws InvalidArgumentException
+     */
+    public function ensureExists(string $kit): void
+    {
+        if ($kit === 'flux' && ! self::fluxInstalled()) {
+            throw new InvalidArgumentException('The [flux] kit of Index needs livewire/flux: run `composer require livewire/flux`.');
+        }
+
+        if (! in_array($kit, $this->kits(), true)) {
+            throw new InvalidArgumentException("The Index kit [{$kit}] does not exist. Run `php artisan index:kit {$kit}` to scaffold it.");
+        }
+    }
+
+    public static function fluxInstalled(): bool
+    {
+        return self::fluxComponentPaths() !== [];
+    }
+
+    /**
+     * Whether Flux provides a component, such as `accordion`, which only
+     * Flux Pro installs.
+     */
+    public static function fluxHas(string $component): bool
+    {
+        $path = str_replace('.', '/', $component);
+
+        foreach (self::fluxComponentPaths() as $root) {
+            if (is_file($root.'/'.$path.'.blade.php') || is_file($root.'/'.$path.'/index.blade.php')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function resolve(string $component, string $kit): string
+    {
+        $candidates = array_unique([
+            "index::overrides.{$component}",
+            "index::kits.{$kit}.{$component}",
+            'index::kits.'.self::DEFAULT.".{$component}",
+        ]);
+
+        foreach ($candidates as $view) {
+            if ($this->views->exists($view)) {
+                return $view;
+            }
+        }
+
+        throw new InvalidArgumentException("Index has no [{$component}] component.");
+    }
+
+    /**
+     * The kit folders, in the app's published views and in this package.
+     *
+     * @return list<string>
+     */
+    private function folders(): array
+    {
+        $finder = $this->views->getFinder();
+        $paths = $finder instanceof FileViewFinder ? ($finder->getHints()['index'] ?? []) : [];
+        $folders = [];
+
+        foreach ($paths as $path) {
+            foreach (glob($path.'/kits/*', GLOB_ONLYDIR) ?: [] as $folder) {
+                $folders[] = $folder;
+            }
+        }
+
+        return $folders;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function fluxComponentPaths(): array
+    {
+        $paths = [];
+
+        foreach (Blade::getAnonymousComponentPaths() as $registered) {
+            if (($registered['prefix'] ?? null) === 'flux' && is_string($registered['path'] ?? null)) {
+                $paths[] = $registered['path'];
+            }
+        }
+
+        return $paths;
+    }
+}

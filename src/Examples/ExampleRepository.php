@@ -23,11 +23,15 @@ final readonly class ExampleRepository
     /**
      * @param  Source  $source  The version's docs root
      * @param  string  $namespace  The view and Livewire namespace of the version's examples
+     * @param  string|null  $project  The project's handle, which a live playground needs to find its declaration again
+     * @param  string|null  $version  The version's label; null when the project is unversioned
      */
     public function __construct(
         public Source $source,
         public ExampleMode $mode,
         public string $namespace,
+        public ?string $project = null,
+        public ?string $version = null,
     ) {}
 
     /**
@@ -46,6 +50,26 @@ final readonly class ExampleRepository
         }
 
         return new Example($name, $file, $this->source->get($file));
+    }
+
+    /**
+     * A playground declared in `examples/{name}.yaml`.
+     *
+     * @throws InvalidContent when the name is invalid, the file is missing or the declaration is invalid
+     */
+    public function playground(string $name): Playground
+    {
+        if (preg_match('#^[A-Za-z0-9][\w-]*(/[A-Za-z0-9][\w-]*)*$#', $name) !== 1) {
+            throw new InvalidContent("[{$name}] is not a valid playground name. Name the file in the examples folder without its .yaml extension.");
+        }
+
+        $file = self::FOLDER.'/'.$name.'.yaml';
+
+        if (! $this->source->exists($file)) {
+            throw new InvalidContent("The playground [{$name}] does not exist: add [{$file}] to the docs folder.");
+        }
+
+        return Playground::parse($name, $this->source->get($file), $file);
     }
 
     /**

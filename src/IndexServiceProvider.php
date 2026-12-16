@@ -7,8 +7,11 @@ namespace Onelegdev\Index;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 use Onelegdev\Index\Console\Commands\CheckCommand;
+use Onelegdev\Index\Console\Commands\KitCommand;
 use Onelegdev\Index\Console\Commands\SnapshotCommand;
+use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Livewire\LiveReload;
+use Onelegdev\Index\Livewire\Playground;
 use Onelegdev\Index\Markdown\Renderer;
 
 class IndexServiceProvider extends ServiceProvider
@@ -22,6 +25,7 @@ class IndexServiceProvider extends ServiceProvider
 
         $this->app->singleton(Index::class);
         $this->app->singleton(Renderer::class);
+        $this->app->singleton(KitResolver::class);
     }
 
     /**
@@ -36,6 +40,7 @@ class IndexServiceProvider extends ServiceProvider
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'index');
 
         Livewire::component('index-live-reload', LiveReload::class);
+        Livewire::component('index-playground', Playground::class);
 
         // Livewire must find live examples again on every request that updates one.
         $this->app->booted(fn () => $this->app->make(Index::class)->registerExamples());
@@ -46,6 +51,7 @@ class IndexServiceProvider extends ServiceProvider
 
         $this->commands([
             CheckCommand::class,
+            KitCommand::class,
             SnapshotCommand::class,
         ]);
 

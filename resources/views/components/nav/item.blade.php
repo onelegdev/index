@@ -1,2 +1,2 @@
 {{-- Semantic component: the markup comes from the kit. --}}
-@include('index::kits.default.nav.item')
+@include(app(\Onelegdev\Index\Kits\KitResolver::class)->view('nav.item'))

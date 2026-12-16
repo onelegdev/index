@@ -27,13 +27,17 @@
   },
   "require-dev": {
     "larastan/larastan": "^3.9",
-    "laravel/pint": "^1.29",
     "laravel/pao": "^1.0",
+    "laravel/pint": "^1.29",
+    "livewire/flux": "^2.22",
     "orchestra/testbench": "^10.0||^11.0",
     "pestphp/pest": "^4.6||^5.0",
     "pestphp/pest-plugin-laravel": "^4.1||^5.0",
     "pestphp/pest-plugin-type-coverage": "^4.0.5||^5.1.1",
     "phpstan/extension-installer": "^1.4"
+  },
+  "suggest": {
+    "livewire/flux": "Required for the Flux kit (^2.22)."
   },
   "autoload": {
     "psr-4": {

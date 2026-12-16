@@ -1,2 +1,2 @@
 {{-- Semantic component: the markup comes from the kit. --}}
-@include('index::kits.default.banner')
+@include(app(\Onelegdev\Index\Kits\KitResolver::class)->view('banner'))

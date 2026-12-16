@@ -1,0 +1,72 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Onelegdev\Index\Livewire;
+
+use Illuminate\Contracts\View\Factory;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\HtmlString;
+use InvalidArgumentException;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+use Onelegdev\Index\Examples\ExampleMode;
+use Onelegdev\Index\Examples\Playground as Declaration;
+use Onelegdev\Index\Index;
+use Onelegdev\Index\Kits\KitResolver;
+use Onelegdev\Index\Markdown\Highlighter;
+
+/**
+ * A props playground: the component declared in `examples/{file}.yaml`,
+ * rendered with the values a reader picks. Which component and file are
+ * locked; every value is checked against the declaration before use.
+ */
+final class Playground extends Component
+{
+    #[Locked]
+    public string $project = '';
+
+    #[Locked]
+    public ?string $version = null;
+
+    #[Locked]
+    public string $file = '';
+
+    /** @var array<array-key, mixed> */
+    public array $values = [];
+
+    public function mount(Index $index, string $project, string $file, ?string $version = null): void
+    {
+        $this->project = $project;
+        $this->version = $version;
+        $this->file = $file;
+        $this->values = $this->declaration($index)->defaults();
+    }
+
+    public function render(Index $index, KitResolver $kits, Factory $views, Highlighter $highlighter): View
+    {
+        $playground = $this->declaration($index);
+        $values = $this->values = $playground->accept($this->values);
+
+        $html = $kits->using($index->project($this->project)->kit, fn (): string => $views->make('index::markdown.playground', [
+            'playground' => $playground,
+            'values' => $values,
+            'preview' => new HtmlString(Blade::render($playground->blade(), ['values' => $values])),
+            'code' => $highlighter->frame($playground->usage($values), 'blade'),
+        ])->render());
+
+        return view('index::livewire.playground', ['html' => new HtmlString($html)]);
+    }
+
+    private function declaration(Index $index): Declaration
+    {
+        $examples = $index->examples($this->project, $this->version);
+
+        if ($examples->mode !== ExampleMode::Live) {
+            throw new InvalidArgumentException("Playgrounds of [{$this->project}] {$this->version} don't run live on this server.");
+        }
+
+        return $examples->playground($this->file);
+    }
+}

@@ -4,22 +4,28 @@ declare(strict_types=1);
 
 namespace Onelegdev\Index\Markdown\Extensions\Examples;
 
+use Illuminate\Contracts\View\Factory;
 use InvalidArgumentException;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Renderer\ChildNodeRendererInterface;
 use League\CommonMark\Renderer\NodeRendererInterface;
+use Onelegdev\Index\Examples\ExampleMode;
+use Onelegdev\Index\Examples\ExampleRepository;
 use Onelegdev\Index\Examples\Region;
 use Onelegdev\Index\Markdown\Highlighter;
 use Onelegdev\Index\Markdown\RenderContext;
 
 /**
- * Renders an example beside its source, and a snippet as highlighted code.
+ * Renders an example beside its source, a snippet as highlighted code, and
+ * a playground as a live Livewire component or, where the version's code
+ * isn't installed, as its props and default usage.
  */
 final readonly class ExampleRenderer implements NodeRendererInterface
 {
     public function __construct(
         private RenderContext $context,
         private Highlighter $highlighter,
+        private Factory $views,
     ) {}
 
     public function render(Node $node, ChildNodeRendererInterface $childRenderer): string
@@ -32,8 +38,12 @@ final readonly class ExampleRenderer implements NodeRendererInterface
             return $this->highlighter->frame($code, Highlighter::language($node->path), basename($node->path), $node->highlights)->toHtml();
         }
 
+        if ($node instanceof PlaygroundBlock) {
+            return $this->playground($examples, $node->file);
+        }
+
         if (! $node instanceof ExampleBlock) {
-            throw new InvalidArgumentException('Expected an example or snippet node.');
+            throw new InvalidArgumentException('Expected an example, playground or snippet node.');
         }
 
         $example = $examples->find($node->file);
@@ -44,5 +54,21 @@ final readonly class ExampleRenderer implements NodeRendererInterface
             $static,
             $this->highlighter->frame($example->source($node->region), 'blade', basename($example->file)),
         );
+    }
+
+    private function playground(ExampleRepository $examples, string $file): string
+    {
+        $playground = $examples->playground($file);
+
+        if ($this->context->mode() === ExampleMode::Live && $examples->project !== null) {
+            $version = $examples->version === null ? '' : ' version="'.e($examples->version).'"';
+
+            return $this->context->blade('<livewire:index-playground project="'.e($examples->project).'"'.$version.' file="'.e($playground->name).'" />');
+        }
+
+        return $this->views->make('index::markdown.playground', [
+            'playground' => $playground,
+            'code' => $this->highlighter->frame($playground->usage($playground->defaults()), 'blade'),
+        ])->render();
     }
 }

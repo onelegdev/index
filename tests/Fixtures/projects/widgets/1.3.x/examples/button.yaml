@@ -1,0 +1,15 @@
+component: widgets::button
+props:
+  variant:
+    type: select
+    options: [primary, secondary, danger]
+    default: primary
+    description: How prominent the action is.
+  disabled:
+    type: boolean
+    description: Whether the button can be pressed.
+  slot:
+    type: text
+    default: Save
+    max: 40
+    description: The button's label.
