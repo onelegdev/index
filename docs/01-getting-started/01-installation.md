@@ -45,3 +45,14 @@ Inside your app's layout, Index's views are styled by your own Tailwind build. A
 ::: tip
 The standalone layout ships a prebuilt stylesheet, so it works without a Node build.
 :::
+
+## Publishing resources
+
+Index works without publishing anything else. To change its views or translations, publish them:
+
+```bash
+php artisan vendor:publish --tag=index-views
+php artisan vendor:publish --tag=index-lang
+```
+
+To change how a single component looks, prefer an override or a [kit](/docs/customizing/kits) over publishing every view. The standalone layout's stylesheet is served by Index at `/vendor/index/index.css`. Publishing `index-assets` puts the file at that path in `public/`, so your web server serves it without booting Laravel.
