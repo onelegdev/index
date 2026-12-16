@@ -16,10 +16,11 @@ Write Markdown files in a folder, point Index at the folder, and every file beco
 - **Highlighted code.** Code blocks are highlighted on the server with [Phiki](https://phiki.dev), in a light and a dark theme.
 - **Containers.** `::: tip` blocks render as callouts through a swappable kit of Blade components.
 - **Versions.** Serve `0.x`, `1.3.x`, `2.x` and `3.0.0-beta.2` side by side, ordered as Composer orders them, with banners and a version menu that keeps the reader on the same page.
+- **Live code.** Blade and Livewire examples run beside their source, and older versions show static snapshots.
 - **Live reload.** In local development a page reloads itself when you save a docs file.
 
 ::: info Early days
-Index is under active development. Live examples, search and remote sources are on the way.
+Index is under active development. Kits, search and remote sources are on the way.
 :::
 
 ## Next steps

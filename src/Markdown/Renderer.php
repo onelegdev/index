@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Onelegdev\Index\Markdown;
 
 use Illuminate\Contracts\View\Factory;
+use Illuminate\View\Compilers\BladeCompiler;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
@@ -18,34 +19,51 @@ use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Parser\MarkdownParser;
 use League\CommonMark\Renderer\HtmlRenderer;
+use Onelegdev\Index\Examples\ExampleRepository;
 use Onelegdev\Index\Markdown\Extensions\CodeBlocks\CodeBlockRenderer;
+use Onelegdev\Index\Markdown\Extensions\CodeBlocks\CodeInfo;
+use Onelegdev\Index\Markdown\Extensions\Components\ComponentExtension;
 use Onelegdev\Index\Markdown\Extensions\Containers\ContainerExtension;
+use Onelegdev\Index\Markdown\Extensions\Examples\ExampleExtension;
 use Phiki\Phiki;
 
 /**
  * Turns a page's Markdown into HTML: CommonMark and GitHub Flavored
- * Markdown, heading anchors, containers and highlighted code.
+ * Markdown, heading anchors, containers, highlighted code, examples and
+ * snippets.
  *
- * The HTML is never compiled as Blade, so `{{ }}` and `@` in docs stay text.
- * Only `{{version}}` in link URLs is filled in.
+ * In trusted docs, component tags, live examples and `+live` blocks stay
+ * live Blade; the HTML around them is compiled into a Blade view only as
+ * data, so `{{ }}` and `@` in docs stay text (see BladeEscaper). Untrusted
+ * docs never reach Blade. `{{version}}` in link URLs is filled in.
  */
 final class Renderer
 {
     /** @var array<string, Environment> */
     private array $environments = [];
 
+    private readonly RenderContext $context;
+
+    private readonly Highlighter $highlighter;
+
     public function __construct(
         private readonly Factory $views,
-        private readonly Phiki $phiki = new Phiki,
-    ) {}
+        Phiki $phiki = new Phiki,
+    ) {
+        $this->context = new RenderContext;
+        $this->highlighter = new Highlighter($views, $phiki);
+    }
 
     /**
-     * @param  bool  $trusted  Untrusted Markdown has its raw HTML escaped.
+     * @param  bool  $trusted  Untrusted Markdown has its raw HTML escaped and shows examples as source.
      * @param  string|null  $version  Replaces `{{version}}` in link URLs; null drops the segment,
      *                                as latest and unversioned pages are served without one
+     * @param  ExampleRepository|null  $examples  The version's examples and snippets, and whether they run live
      */
-    public function render(string $markdown, bool $trusted = true, ?string $version = null): RenderedMarkdown
+    public function render(string $markdown, bool $trusted = true, ?string $version = null, ?ExampleRepository $examples = null): RenderedMarkdown
     {
+        $this->context->reset($trusted, $examples);
+
         $environment = $this->environment($trusted);
         $document = (new MarkdownParser($environment))->parse($markdown);
 
@@ -70,11 +88,38 @@ final class Renderer
             }
         }
 
+        $html = (new HtmlRenderer($environment))->renderDocument($document)->getContent();
+        $fragments = $this->context->fragments();
+
+        if ($fragments !== []) {
+            [$template, $segments] = BladeEscaper::escape($html, $this->context->nonce(), $fragments);
+
+            $html = BladeCompiler::render($template, [BladeEscaper::SEGMENTS => $segments]);
+        }
+
         return new RenderedMarkdown(
-            html: (new HtmlRenderer($environment))->renderDocument($document)->getContent(),
+            html: $html,
             headings: $headings,
             hasTitle: $hasTitle,
         );
+    }
+
+    /**
+     * The code of every `+live` block in a page, as snapshots are keyed.
+     *
+     * @return list<string>
+     */
+    public function liveBlocks(string $markdown): array
+    {
+        $blocks = [];
+
+        foreach ((new MarkdownParser($this->environment(true)))->parse($markdown)->iterator() as $node) {
+            if ($node instanceof FencedCode && CodeInfo::parse($node->getInfo() ?? '')->live) {
+                $blocks[] = rtrim($node->getLiteral(), "\n");
+            }
+        }
+
+        return $blocks;
     }
 
     /**
@@ -126,7 +171,9 @@ final class Renderer
         $environment->addExtension(new GithubFlavoredMarkdownExtension);
         $environment->addExtension(new HeadingPermalinkExtension);
         $environment->addExtension(new ContainerExtension($this->views));
-        $environment->addRenderer(FencedCode::class, new CodeBlockRenderer($this->views, $this->phiki), 10);
+        $environment->addExtension(new ComponentExtension($this->context, $trusted));
+        $environment->addExtension(new ExampleExtension($this->context, $this->highlighter));
+        $environment->addRenderer(FencedCode::class, new CodeBlockRenderer($this->highlighter, $this->context), 10);
 
         return $this->environments[$key] = $environment;
     }

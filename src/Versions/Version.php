@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Onelegdev\Index\Versions;
 
+use Composer\Semver\Semver;
 use Composer\Semver\VersionParser;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -75,6 +76,31 @@ final readonly class Version
     public function isPreRelease(): bool
     {
         return $this->stability !== 'stable';
+    }
+
+    /**
+     * Whether an installed version belongs to this one: `2.4.1` and the
+     * branch alias `2.x-dev` belong to `2.x`; a tag only matches itself.
+     */
+    public function covers(string $installed): bool
+    {
+        $constraint = $this->isBranch()
+            ? (string) preg_replace('/\.[x*]$/i', '.*', $this->label)
+            : $this->label;
+
+        try {
+            return Semver::satisfies($installed, $constraint);
+        } catch (UnexpectedValueException) {
+            return false;
+        }
+    }
+
+    /**
+     * A branch line such as `2.x`, as opposed to a tag.
+     */
+    public function isBranch(): bool
+    {
+        return preg_match('/\.[x*]$/i', $this->label) === 1;
     }
 
     /**

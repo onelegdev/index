@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use Onelegdev\Index\Content\InvalidContent;
+use Onelegdev\Index\Examples\ExampleMode;
+use Onelegdev\Index\Examples\ExampleRepository;
 use Onelegdev\Index\Markdown\Extensions\CodeBlocks\CodeInfo;
 use Onelegdev\Index\Markdown\Heading;
 use Onelegdev\Index\Markdown\RenderedMarkdown;
 use Onelegdev\Index\Markdown\Renderer;
+use Onelegdev\Index\Sources\PathSource;
 
 function markdown(string $markdown, bool $trusted = true): RenderedMarkdown
 {
@@ -117,7 +121,9 @@ it('parses fence info strings', function (string $info, CodeInfo $expected) {
     'title with spaces' => ['blade title="My view.blade.php" {1,3-4}', new CodeInfo('blade', 'My view.blade.php', '{1,3-4}')],
     'single quotes' => ["bash title='Terminal'", new CodeInfo('bash', 'Terminal')],
     'bare title' => ['js title=app.js', new CodeInfo('js', 'app.js')],
-    'live flag is not a title' => ['blade +live', new CodeInfo('blade')],
+    'live flag is not a title' => ['blade +live', new CodeInfo('blade', live: true)],
+    'live flag with a title' => ['blade title="Demo" +live {2}', new CodeInfo('blade', 'Demo', '{2}', true)],
+    'live inside a word is not a flag' => ['blade title=a+live', new CodeInfo('blade', 'a+live')],
 ]);
 
 it('keeps Blade syntax in docs inert', function () {
@@ -127,6 +133,12 @@ it('keeps Blade syntax in docs inert', function () {
         ->toContain('<code>{{ $user-&gt;name }}</code>')
         ->toContain('@if or email')
         ->toContain('@foreach');
+});
+
+it('still filters disallowed tags from trusted raw HTML', function () {
+    expect(markdown('<x-index::badge>ok</x-index::badge> <script>alert(1)</script>')->html)
+        ->toContain('&lt;script>')
+        ->toContain('>ok</span>');
 });
 
 it('allows raw HTML from trusted sources and escapes it from untrusted ones', function () {
@@ -156,3 +168,103 @@ it('drops the {{version}} segment for latest and unversioned pages', function (s
     ['/docs/{{version}}#intro', '/docs#intro'],
     ['/docs/installation', '/docs/installation'],
 ]);
+
+it('renders component tags in trusted docs as live Blade', function () {
+    $html = markdown("<x-index::callout variant=\"tip\">\nFrom a **component**.\n</x-index::callout>\n\nAdded <x-index::since version=\"1.3\" /> here.")->html;
+
+    expect($html)
+        ->toContain('data-variant="tip"')
+        ->toContain('From a **component**.')
+        ->toContain('data-index-since="1.3"')
+        ->toContain('Since 1.3')
+        ->not->toContain('&lt;x-index');
+});
+
+it('keeps Blade syntax inert around live component tags', function () {
+    $markdown = <<<'MD'
+    <x-index::callout variant="note">
+    {{ $secret }} @php echo 'ran'; @endphp <?php echo 'ran'; ?> {!! 'ran' !!}
+    </x-index::callout>
+
+    Write `{{ $user->name }}`, @if, @verbatim, @endverbatim and hello@example.com.
+
+    ```blade
+    @foreach ($users as $user)
+        {{ $user->name }}
+    @endforeach
+    ```
+    MD;
+
+    $html = markdown($markdown)->html;
+
+    expect($html)
+        ->toContain('data-variant="note"')
+        ->toContain("{{ \$secret }} @php echo 'ran'; @endphp <?php echo 'ran'; ?> {!! 'ran' !!}")
+        ->toContain('<code>{{ $user-&gt;name }}</code>, @if, @verbatim, @endverbatim and <a href="mailto:hello@example.com">')
+        ->toContain('@foreach')
+        ->not->toContain('>ran<');
+});
+
+it('can not be tricked into compiling text as Blade by a forged placeholder', function () {
+    $html = markdown("<x-index::badge>ok</x-index::badge>\n\n<!--index-blade:0000000000000000:0-->\n\nAnd `<!--index-blade:0000000000000000:0-->`")->html;
+
+    expect($html)->toContain('<!--index-blade:0000000000000000:0-->')
+        ->toContain('&lt;!--index-blade:0000000000000000:0--&gt;');
+});
+
+it('escapes component tags in untrusted docs', function () {
+    $html = markdown("<x-index::callout>Hi</x-index::callout>\n\nInline <livewire:counter /> too.", trusted: false)->html;
+
+    expect($html)
+        ->toContain('&lt;x-index::callout&gt;Hi&lt;/x-index::callout&gt;')
+        ->toContain('&lt;livewire:counter /&gt;')
+        ->not->toContain('data-variant');
+});
+
+it('does not read a livewire tag as an autolink', function () {
+    expect(markdown('<livewire:counter/>', trusted: false)->html)->not->toContain('href=');
+});
+
+it('renders +live blocks above their source', function () {
+    $html = markdown("```blade +live\n<x-index::badge>Live {{ 1 + 1 }}</x-index::badge>\n```")->html;
+
+    expect($html)
+        ->toContain('data-index-example')
+        ->toMatch('/<span [^>]*>Live 2<\/span>/')
+        ->not->toContain('data-index-static')
+        ->and(strip_tags($html))->toContain('&lt;x-index::badge&gt;Live {{ 1 + 1 }}');
+});
+
+it('shows +live blocks as source only in untrusted docs', function () {
+    $html = markdown("```blade +live\n<x-index::badge>Live {{ 1 + 1 }}</x-index::badge>\n```", trusted: false)->html;
+
+    expect($html)->not->toContain('data-index-example')
+        ->not->toContain('Live 2')
+        ->and(strip_tags($html))->toContain('&lt;x-index::badge&gt;Live {{ 1 + 1 }}');
+});
+
+it('needs a docs folder for examples and snippets', function (string $markdown) {
+    markdown($markdown);
+})->with([
+    '<x-index::example file="counter" />',
+    '<<< examples/counter.blade.php',
+])->throws(InvalidContent::class, 'need a docs folder');
+
+it('imports snippets with regions and highlighted lines', function () {
+    $examples = new ExampleRepository(new PathSource(docsFolder([
+        'config/widgets.php' => "<?php\n\nreturn [\n    // #region colour\n    'colour' => 'dark',\n    'size' => 'lg',\n    // #endregion\n];\n",
+    ])), ExampleMode::Live, 'index-docs');
+
+    $html = app(Renderer::class)->render("<<< config/widgets.php#colour {2}\n\n<<< config/widgets.php", examples: $examples)->html;
+
+    expect($html)
+        ->toContain('widgets.php</figcaption>')
+        ->toContain('data-language="php"')
+        ->and(substr_count($html, 'line highlight'))->toBe(1)
+        ->and(substr_count($html, '#region'))->toBe(0)
+        ->and(substr_count($html, 'colour'))->toBe(2);
+});
+
+it('rejects unknown example attributes', function () {
+    markdown('<x-index::example file="counter" regoin="usage" />');
+})->throws(InvalidContent::class, 'Unknown attribute [regoin]');

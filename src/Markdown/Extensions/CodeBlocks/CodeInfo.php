@@ -7,6 +7,7 @@ namespace Onelegdev\Index\Markdown\Extensions\CodeBlocks;
 /**
  * The parsed info string of a fence such as
  * ```php title="config/widgets.php" {3-5}
+ * or ```blade +live
  */
 final readonly class CodeInfo
 {
@@ -14,6 +15,7 @@ final readonly class CodeInfo
         public string $language,
         public ?string $title = null,
         public ?string $highlights = null,
+        public bool $live = false,
     ) {}
 
     public static function parse(string $info): self
@@ -28,6 +30,7 @@ final readonly class CodeInfo
             language: strtolower($language[1] ?? ''),
             title: $title,
             highlights: $highlights[1] ?? null,
+            live: preg_match('/(?:^|\s)\+live(?:\s|$)/', $info) === 1,
         );
     }
 }

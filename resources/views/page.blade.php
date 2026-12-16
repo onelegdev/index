@@ -32,6 +32,10 @@
             <x-index::banner :status="$status" :href="$banner" />
         @endif
 
+        @if ($page->frontMatter->since)
+            <x-index::since :version="$page->frontMatter->since" class="mb-4" />
+        @endif
+
         <article>
             <x-index::prose>
                 @unless ($rendered->hasTitle)

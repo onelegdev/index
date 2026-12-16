@@ -13,6 +13,7 @@ Each entry under `projects` in `config/index.php` is one documented project with
     'prefix' => 'docs/widgets',
     'middleware' => ['web'],
     'layout' => null,
+    'package' => null,
     'trusted' => true,
     'source' => [
         'driver' => 'path',
@@ -23,7 +24,7 @@ Each entry under `projects` in `config/index.php` is one documented project with
 ],
 ```
 
-`versions` and `default` are described under [versions](/docs/writing-docs/versions).
+`versions` and `default` are described under [versions](/docs/writing-docs/versions), and `package` under [live code](/docs/writing-docs/live-code): it names the Composer package whose installed version runs examples live.
 
 ## Routes
 
@@ -53,7 +54,7 @@ The page receives `$slot` and `$title`, the same variables a Livewire page passe
 
 ## Trust
 
-Markdown is rendered with raw HTML allowed. Set `trusted` to `false` for docs you don't control, and their HTML is escaped instead.
+Markdown is rendered with raw HTML allowed, and its examples and component tags run as Blade on your server. Set `trusted` to `false` for docs you don't control: their HTML is escaped and their examples show as source.
 
 ## Access
 

@@ -18,7 +18,6 @@ use Onelegdev\Index\Content\Loader;
 use Onelegdev\Index\Content\Manifest;
 use Onelegdev\Index\Content\Page;
 use Onelegdev\Index\Index;
-use Onelegdev\Index\Markdown\Renderer;
 use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Sources\PathSource;
 use Onelegdev\Index\Versions\Version;
@@ -32,7 +31,7 @@ final class PageController
         private readonly Gate $gate,
     ) {}
 
-    public function __invoke(Request $request, Renderer $renderer, Factory $views): Response|RedirectResponse
+    public function __invoke(Request $request, Factory $views): Response|RedirectResponse
     {
         $project = $this->index->project((string) $request->route('project'));
         $versions = $this->index->versions($project);
@@ -68,7 +67,7 @@ final class PageController
         }
 
         $status = $version === null ? null : $versions->status($version);
-        $rendered = $renderer->render($page->body, $project->trusted, $version !== null && $status !== VersionStatus::Latest ? $version->label : null);
+        $rendered = $this->index->render($project, $version, $page);
         $menu = $version === null ? [] : $this->menu($project, $versions, $version, $page);
 
         // Links between pages use wire:navigate, which needs Livewire's scripts.

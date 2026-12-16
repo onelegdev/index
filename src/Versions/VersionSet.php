@@ -166,6 +166,24 @@ final readonly class VersionSet implements Countable, IteratorAggregate
             ?? throw new InvalidArgumentException("[{$label}] is not one of the versions.");
     }
 
+    /**
+     * The version that covers one of the installed versions of a package,
+     * the most specific first: a tag before `1.3.x`, and `1.3.x` before `1.x`.
+     *
+     * @param  list<string>  $installed  As Installed::versions() reports them
+     */
+    public function installed(array $installed): ?Version
+    {
+        $matches = array_filter(
+            $this->versions,
+            fn (Version $version): bool => array_filter($installed, $version->covers(...)) !== [],
+        );
+
+        usort($matches, fn (Version $a, Version $b): int => [$a->isBranch(), -substr_count($a->label, '.')] <=> [$b->isBranch(), -substr_count($b->label, '.')]);
+
+        return $matches[0] ?? null;
+    }
+
     public function isLatest(?Version $version): bool
     {
         return $version !== null && $this->status($version) === VersionStatus::Latest;

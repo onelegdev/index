@@ -11,3 +11,13 @@ redirect_from:
 <x-index::example file="button-variants" region="primary" />
 
 <<< examples/button-variants.blade.php#primary
+
+## Handling clicks
+
+<x-index::example file="counter" region="usage" />
+
+## Inline
+
+```blade +live
+<x-widgets::button variant="secondary">Inline</x-widgets::button>
+```
