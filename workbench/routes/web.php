@@ -1,7 +1,3 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-
-Route::get('/', function () {
-    return view('welcome');
-});
+// Unmatched "/" is redirected to workbench.start (/docs) by Orchestra Workbench.
