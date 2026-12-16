@@ -13,6 +13,7 @@ Each entry under `projects` in `config/index.php` is one documented project with
     'prefix' => 'docs/widgets',
     'middleware' => ['web'],
     'layout' => null,
+    'kit' => 'default',
     'package' => null,
     'trusted' => true,
     'source' => [
@@ -24,7 +25,7 @@ Each entry under `projects` in `config/index.php` is one documented project with
 ],
 ```
 
-`versions` and `default` are described under [versions](/docs/writing-docs/versions), and `package` under [live code](/docs/writing-docs/live-code): it names the Composer package whose installed version runs examples live.
+`versions` and `default` are described under [versions](/docs/writing-docs/versions), `kit` under [kits](/docs/customizing/kits), and `package` under [live code](/docs/writing-docs/live-code): it names the Composer package whose installed version runs examples live.
 
 ## Routes
 

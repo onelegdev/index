@@ -17,3 +17,7 @@ redirect_from:
 ```blade +live
 <x-widgets::button variant="secondary">Inline</x-widgets::button>
 ```
+
+## Playground
+
+<x-index::playground file="button" />

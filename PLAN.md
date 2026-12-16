@@ -4,7 +4,7 @@
 
 A Livewire-native documentation engine for Laravel. It renders Markdown docs inside a real Laravel app: in that app's layout, with runnable component examples, several versions per project and several projects per site.
 
-This page collects what comparable tools do well and proposes how the package is structured. M0 (groundwork), M1 (one version renders), M2 (versions and projects) and M3 (live code) are done. Index's own `docs/` renders at `/docs` under `composer serve`, with a generated sidebar, containers, Phiki highlighting, a table of contents, the default kit, app and standalone layouts and live reload (Laravel 12 and 13, PHP 8.3+, Testbench workbench). Declared version folders are ordered with `composer/semver`, get roles, banners, aliases and a same-page version menu, and are gated by `viewIndex`. Live Blade and Livewire examples, `+live` fences, snippet imports and component tags run in trusted docs, other versions show snapshots from `index:snapshot`, and `index:check` fails on broken docs.
+This page collects what comparable tools do well and proposes how the package is structured. M0 (groundwork), M1 (one version renders), M2 (versions and projects), M3 (live code) and M4 (kits) are done. Index's own `docs/` renders at `/docs` under `composer serve`, with a generated sidebar, containers, Phiki highlighting, a table of contents, the default kit, app and standalone layouts and live reload (Laravel 12 and 13, PHP 8.3+, Testbench workbench). Declared version folders are ordered with `composer/semver`, get roles, banners, aliases and a same-page version menu, and are gated by `viewIndex`. Live Blade and Livewire examples, `+live` fences, snippet imports and component tags run in trusted docs, other versions show snapshots from `index:snapshot`, and `index:check` fails on broken docs. Every component renders through the project's kit (default, Flux or one scaffolded by `index:kit`), and props playgrounds let readers change a component's declared props.
 
 ## Contents
 
@@ -247,7 +247,7 @@ onelegdev/index
 │   ├── Content/                       Loader, Page, FrontMatter, Navigation, Manifest
 │   ├── Markdown/                      Renderer, BladeEscaper, Extensions/
 │   ├── Examples/                      Example, ExampleRepository, SnapshotStore
-│   ├── Kits/                          KitResolver
+│   ├── Kits/                          KitResolver: overrides → project kit → default
 │   ├── Search/                        SearchDriver contract, LocalDriver, Indexer
 │   ├── Http/Controllers/              Page, Markdown, Llms, Sitemap
 │   ├── Livewire/                      Search, Example, Playground, LiveReload
@@ -385,7 +385,7 @@ The counter below is a real Livewire component.
 
 Index's views never call a UI library directly. They use about 20 semantic components with stable names and a documented prop API; a kit supplies the markup.
 
-`<x-index::callout variant="warning">` resolves, per project, to the first view that exists: the app's published override, then the project's kit, then the default kit. A kit is a folder of Blade views. `php artisan index:kit mary` scaffolds one with every component stubbed, and a contract test renders every component in every registered kit.
+`<x-index::callout variant="warning">` resolves, per project, to the first view that exists: the app's override in `resources/views/vendor/index/overrides/`, then the project's kit, then the default kit. A kit is a folder of Blade views. `php artisan index:kit mary` scaffolds one with every component stubbed, and a contract test renders every component in every registered kit.
 
 | Semantic component | Default kit | Flux kit |
 |---|---|---|
@@ -550,6 +550,7 @@ Blade escaping, `+live` blocks, `<x-index::example>`, snippet imports, Livewire 
 **M4 — Kits**
 Kit resolver, component contract tests, Flux kit with fallbacks, `index:kit`, props playground.
 *Done when* the same fixture renders with the default and Flux kits.
+*Shipped:* Each `<x-index::*>` view includes the view the resolver picks: `index::overrides.{component}` (the app's `views/vendor/index/overrides/`), then `index::kits.{kit}.{component}`, then the default kit. A kit is a folder under `kits/` in the package or the app's `views/vendor/index/kits/`, so it needs only the views it changes, and `index:kit` writes stubs there that include the default markup (`--copy` copies it). Pages, Markdown, snapshots and playground updates render inside `KitResolver::using($project->kit)`; an unknown kit, or `flux` without `livewire/flux`, fails the page and `index:check`. The Flux kit covers the sidebar, nav items and groups, callouts, banners, badges, version menu, props table and playground; `details` uses Flux Pro's accordion from a separate view, because Blade resolves `<flux:accordion>` when it compiles even inside `@if`. Code, examples, prose, table of contents and pager use the default kit's views, and the Flux kit needs the app's layout for Flux's styles. Playgrounds are declared in `examples/{name}.yaml` (`select`, `boolean`, `text`; a prop named `slot` fills the slot) and placed with `<x-index::playground file="…" />`. Values are bound into the component, never written into Blade, and fall back to their default when they don't fit. Versions that don't run live show the props table and default usage. Flux's form controls read `$errors`, so the Flux playground shares an empty bag when no middleware did. The contract test renders all 15 components in both kits; `livewire/flux` is a dev dependency and suggested. Breadcrumbs, cards, tabs and code groups are still to come with the pages that need them.
 
 **M5 — Search and agent outputs**
 Local search and ⌘K dialog, `llms.txt`, `.md` pages, page actions, sitemaps, `index:cache` inside `optimize`.

@@ -11,6 +11,7 @@ use InvalidArgumentException;
 use Onelegdev\Index\Examples\ExampleMode;
 use Onelegdev\Index\Examples\ExampleRepository;
 use Onelegdev\Index\Index;
+use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Markdown\Renderer;
 use Onelegdev\Index\Sources\PathSource;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -24,7 +25,7 @@ final class SnapshotCommand extends Command
 
     protected $description = 'Render every example of a version against the installed code and store them as static previews';
 
-    public function handle(Index $index, Renderer $renderer, Filesystem $files): int
+    public function handle(Index $index, Renderer $renderer, Filesystem $files, KitResolver $kits): int
     {
         try {
             $project = $index->project((string) $this->argument('project'));
@@ -50,17 +51,22 @@ final class SnapshotCommand extends Command
             return self::FAILURE;
         }
 
-        $snapshots = [];
+        // Examples may use Index's components, which render in the project's kit.
+        $snapshots = $kits->using($project->kit, function () use ($index, $renderer, $examples, $project, $version): array {
+            $snapshots = [];
 
-        foreach ($examples->all() as $example) {
-            $snapshots[$example->name] = BladeCompiler::render($examples->fragment($example));
-        }
-
-        foreach ($index->manifest($project, $version)->pages as $page) {
-            foreach ($renderer->liveBlocks($page->body) as $code) {
-                $snapshots[ExampleRepository::liveKey($code)] = BladeCompiler::render($code);
+            foreach ($examples->all() as $example) {
+                $snapshots[$example->name] = BladeCompiler::render($examples->fragment($example));
             }
-        }
+
+            foreach ($index->manifest($project, $version)->pages as $page) {
+                foreach ($renderer->liveBlocks($page->body) as $code) {
+                    $snapshots[ExampleRepository::liveKey($code)] = BladeCompiler::render($code);
+                }
+            }
+
+            return $snapshots;
+        });
 
         // Snapshots of examples that no longer exist go with the old folder.
         $folder = $examples->source->root.'/'.ExampleRepository::SNAPSHOTS;

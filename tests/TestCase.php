@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Onelegdev\Index\Tests;
 
+use Flux\FluxServiceProvider;
 use Illuminate\Support\Facades\Blade;
 use Livewire\LivewireServiceProvider;
 use Onelegdev\Index\IndexServiceProvider;
@@ -15,6 +16,7 @@ abstract class TestCase extends Orchestra
     {
         return [
             LivewireServiceProvider::class,
+            FluxServiceProvider::class,
             IndexServiceProvider::class,
         ];
     }

@@ -1,0 +1,17 @@
+component: index::callout
+props:
+  variant:
+    type: select
+    options: [note, info, tip, warning, danger]
+    default: tip
+    description: The callout's colour and default heading.
+  title:
+    type: text
+    default: Try it
+    max: 40
+    description: The heading; leave it empty for the variant's own.
+  slot:
+    type: text
+    default: Change the props below and watch this callout follow.
+    max: 120
+    description: The callout's content.

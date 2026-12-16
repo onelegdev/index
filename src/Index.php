@@ -15,6 +15,7 @@ use Onelegdev\Index\Content\Manifest;
 use Onelegdev\Index\Content\Page;
 use Onelegdev\Index\Examples\ExampleMode;
 use Onelegdev\Index\Examples\ExampleRepository;
+use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Markdown\RenderedMarkdown;
 use Onelegdev\Index\Markdown\Renderer;
 use Onelegdev\Index\Projects\Project;
@@ -37,6 +38,7 @@ class Index
         private readonly Loader $loader,
         private readonly Renderer $renderer,
         private readonly Factory $views,
+        private readonly KitResolver $kits,
     ) {}
 
     /**
@@ -131,8 +133,8 @@ class Index
     }
 
     /**
-     * Renders one page of a version: Markdown, examples and snippets, with
-     * `{{version}}` links kept in that version.
+     * Renders one page of a version through the project's kit: Markdown,
+     * examples and snippets, with `{{version}}` links kept in that version.
      */
     public function render(Project|string $project, Version|string|null $version, Page $page): RenderedMarkdown
     {
@@ -140,12 +142,14 @@ class Index
         $version = $this->version($project, $version);
         $versions = $this->versions($project);
 
-        return $this->renderer->render(
+        $examples = $this->examples($project, $version);
+
+        return $this->kits->using($project->kit, fn (): RenderedMarkdown => $this->renderer->render(
             $page->body,
             $project->trusted,
             $version !== null && ! $versions->isLatest($version) ? $version->label : null,
-            $this->examples($project, $version),
-        );
+            $examples,
+        ));
     }
 
     /**
@@ -176,7 +180,7 @@ class Index
                 : $mode = ExampleMode::Snapshot;
         }
 
-        return new ExampleRepository($source, $mode, $namespace);
+        return new ExampleRepository($source, $mode, $namespace, $project->handle, $version?->label);
     }
 
     /**

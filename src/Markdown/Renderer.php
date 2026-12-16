@@ -172,7 +172,7 @@ final class Renderer
         $environment->addExtension(new HeadingPermalinkExtension);
         $environment->addExtension(new ContainerExtension($this->views));
         $environment->addExtension(new ComponentExtension($this->context, $trusted));
-        $environment->addExtension(new ExampleExtension($this->context, $this->highlighter));
+        $environment->addExtension(new ExampleExtension($this->context, $this->highlighter, $this->views));
         $environment->addRenderer(FencedCode::class, new CodeBlockRenderer($this->highlighter, $this->context), 10);
 
         return $this->environments[$key] = $environment;

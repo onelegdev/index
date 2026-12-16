@@ -14,6 +14,12 @@ return [
     'examples' => [
         'static' => 'Static preview',
     ],
+    'props' => [
+        'prop' => 'Prop',
+        'type' => 'Type',
+        'default' => 'Default',
+        'description' => 'Description',
+    ],
     'callouts' => [
         'note' => 'Note',
         'info' => 'Info',

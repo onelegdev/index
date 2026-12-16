@@ -18,6 +18,7 @@ use Onelegdev\Index\Content\Loader;
 use Onelegdev\Index\Content\Manifest;
 use Onelegdev\Index\Content\Page;
 use Onelegdev\Index\Index;
+use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Sources\PathSource;
 use Onelegdev\Index\Versions\Version;
@@ -29,6 +30,7 @@ final class PageController
     public function __construct(
         private readonly Index $index,
         private readonly Gate $gate,
+        private readonly KitResolver $kits,
     ) {}
 
     public function __invoke(Request $request, Factory $views): Response|RedirectResponse
@@ -73,7 +75,7 @@ final class PageController
         // Links between pages use wire:navigate, which needs Livewire's scripts.
         Livewire::forceAssetInjection();
 
-        $content = $views->make('index::page', [
+        $content = $this->kits->using($project->kit, fn (): string => $views->make('index::page', [
             'project' => $project,
             'version' => $version,
             'status' => $status,
@@ -86,7 +88,7 @@ final class PageController
             'previous' => $manifest->previous($page),
             'next' => $manifest->next($page),
             'liveReload' => app()->environment('local') && $project->source instanceof PathSource,
-        ])->render();
+        ])->render());
 
         $title = $page->slug === '' ? $project->title : $page->title.' · '.$project->title;
 
