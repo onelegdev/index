@@ -33,6 +33,9 @@ abstract class TestCase extends Orchestra
     {
         // Page routes use the web middleware group, which encrypts cookies.
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
+
+        // Search indexes live in the cache; a fresh Testbench skeleton has no cache table.
+        $app['config']->set('cache.default', 'array');
     }
 
     /**

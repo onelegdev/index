@@ -5,17 +5,14 @@ declare(strict_types=1);
 namespace Onelegdev\Index\Http\Controllers;
 
 use Closure;
-use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\HtmlString;
-use Illuminate\Support\Str;
 use Illuminate\View\ComponentAttributeBag;
 use Illuminate\View\Factory;
 use Livewire\Livewire;
 use Onelegdev\Index\Content\Loader;
-use Onelegdev\Index\Content\Manifest;
 use Onelegdev\Index\Content\Page;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Kits\KitResolver;
@@ -29,7 +26,6 @@ final class PageController
 {
     public function __construct(
         private readonly Index $index,
-        private readonly Gate $gate,
         private readonly KitResolver $kits,
     ) {}
 
@@ -37,31 +33,21 @@ final class PageController
     {
         $project = $this->index->project((string) $request->route('project'));
         $versions = $this->index->versions($project);
-        $slug = trim((string) $request->route('path'), '/');
-        $version = null;
+        $location = $this->index->locate($project, (string) $request->route('path'));
+        $version = $location->version;
 
-        if ($versions->isVersioned()) {
-            // The first segment picks a version or an alias; otherwise the page is latest's.
-            $segment = Str::before($slug, '/');
-            $rest = str_contains($slug, '/') ? Str::after($slug, '/') : '';
-
-            if (($aliased = $versions->alias($segment)) !== null && $versions->find($segment) === null) {
-                return redirect($this->index->url($project->handle, $rest, $aliased));
-            }
-
-            [$version, $slug] = ($found = $versions->find($segment)) !== null
-                ? [$found, $rest]
-                : [$versions->latest(), $slug];
+        if ($location->aliased) {
+            return redirect($this->index->url($project->handle, $location->slug, $version));
         }
 
-        abort_unless($this->allows($project, $version), 403);
+        abort_unless($this->index->allows($project, $version), 403);
 
         $manifest = $this->index->manifest($project, $version);
         $url = $this->urls($project, $versions, $version);
-        $page = $manifest->page($slug);
+        $page = $manifest->page($location->slug);
 
         if ($page === null) {
-            $target = $manifest->redirect($slug);
+            $target = $manifest->redirect($location->slug);
 
             abort_if($target === null, 404);
 
@@ -69,8 +55,16 @@ final class PageController
         }
 
         $status = $version === null ? null : $versions->status($version);
+
+        // Agents ask for the page's Markdown twin with `Accept: text/markdown`.
+        if ($request->prefers(['text/html', 'text/markdown']) === 'text/markdown') {
+            return MarkdownController::response($this->index->markdown($project, $version, $page), $status);
+        }
+
+        $markdown = $this->index->markdownUrl($project->handle, $page->slug, $version);
         $rendered = $this->index->render($project, $version, $page);
         $menu = $version === null ? [] : $this->menu($project, $versions, $version, $page);
+        $canonical = $this->canonical($project, $versions, $version, $page, $url);
 
         // Links between pages use wire:navigate, which needs Livewire's scripts.
         Livewire::forceAssetInjection();
@@ -85,6 +79,7 @@ final class PageController
             'page' => $page,
             'rendered' => $rendered,
             'url' => $url,
+            'markdown' => $markdown,
             'previous' => $manifest->previous($page),
             'next' => $manifest->next($page),
             'liveReload' => app()->environment('local') && $project->source instanceof PathSource,
@@ -107,9 +102,15 @@ final class PageController
             'project' => $project,
             'version' => $version,
             'noindex' => $status?->isIndexable() === false,
+            'canonical' => $canonical,
+            'markdown' => $markdown,
             'slot' => new HtmlString($content),
             'attributes' => new ComponentAttributeBag,
         ]));
+
+        // Headers as well as tags, because an app layout may have no head stack.
+        $response->headers->set('Link', sprintf('<%s>; rel="canonical", <%s>; rel="alternate"; type="text/markdown"', $canonical, $markdown));
+        $response->setVary('Accept', false);
 
         return $status?->isIndexable() === false
             ? $response->header('X-Robots-Tag', 'noindex')
@@ -117,12 +118,23 @@ final class PageController
     }
 
     /**
-     * Asks the `viewIndex` gate, when the app defines one, whether the reader
-     * may see this project and version. Without a gate, docs are public.
+     * The URL search engines should index for a page: the same page in
+     * latest, at its unversioned URL, when latest has it; otherwise the
+     * page itself.
+     *
+     * @param  Closure(string): string  $url
      */
-    private function allows(Project $project, ?Version $version): bool
+    private function canonical(Project $project, VersionSet $versions, ?Version $version, Page $page, Closure $url): string
     {
-        return ! $this->gate->has('viewIndex') || $this->gate->allows('viewIndex', [$project, $version]);
+        $latest = $versions->latest();
+
+        if ($version === null || $latest === null || $versions->isLatest($version) || ! $this->index->allows($project, $latest)) {
+            return $url($page->slug);
+        }
+
+        $slug = $this->index->manifest($project, $latest)->counterpart($page);
+
+        return $slug === null ? $url($page->slug) : $this->index->url($project->handle, $slug);
     }
 
     /**
@@ -150,13 +162,13 @@ final class PageController
         $menu = [];
 
         foreach ($versions as $version) {
-            if (! $this->allows($project, $version)) {
+            if (! $this->index->allows($project, $version)) {
                 continue;
             }
 
             $slug = $version->label === $current->label
                 ? $page->slug
-                : $this->counterpart($this->index->manifest($project, $version), $page);
+                : $this->index->manifest($project, $version)->counterpart($page) ?? '';
 
             $menu[] = [
                 'label' => $version->label,
@@ -167,25 +179,6 @@ final class PageController
         }
 
         return $menu;
-    }
-
-    private function counterpart(Manifest $manifest, Page $page): string
-    {
-        foreach ([$page->slug, ...$page->frontMatter->redirectFrom] as $slug) {
-            $slug = trim($slug, '/');
-
-            if ($manifest->page($slug) !== null) {
-                return $slug;
-            }
-
-            $target = $manifest->redirect($slug);
-
-            if ($target !== null && ! Loader::isUrl($target) && $manifest->page($target) !== null) {
-                return $target;
-            }
-        }
-
-        return '';
     }
 
     /**

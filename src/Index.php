@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Onelegdev\Index;
 
+use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Livewire\Livewire;
 use Onelegdev\Index\Content\Loader;
+use Onelegdev\Index\Content\Location;
 use Onelegdev\Index\Content\Manifest;
 use Onelegdev\Index\Content\Page;
 use Onelegdev\Index\Examples\ExampleMode;
@@ -19,6 +22,8 @@ use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Markdown\RenderedMarkdown;
 use Onelegdev\Index\Markdown\Renderer;
 use Onelegdev\Index\Projects\Project;
+use Onelegdev\Index\Search\SearchDriver;
+use Onelegdev\Index\Search\SearchResult;
 use Onelegdev\Index\Sources\PathSource;
 use Onelegdev\Index\Sources\Source;
 use Onelegdev\Index\Versions\Installed;
@@ -39,6 +44,8 @@ class Index
         private readonly Renderer $renderer,
         private readonly Factory $views,
         private readonly KitResolver $kits,
+        private readonly Gate $gate,
+        private readonly Container $container,
     ) {}
 
     /**
@@ -130,6 +137,87 @@ class Index
         }
 
         return route("index.{$project}.page", $path === '' ? [] : ['path' => $path]);
+    }
+
+    /**
+     * The URL of a page's Markdown twin: its URL plus `.md`, or `index.md`
+     * below the project's or version's root for a home page.
+     */
+    public function markdownUrl(string $project, string $path = '', Version|string|null $version = null): string
+    {
+        $path = trim($path, '/');
+
+        return $this->url($project, $path === '' ? 'index.md' : $path.'.md', $version);
+    }
+
+    /**
+     * Finds the version and page a path below the project's prefix points
+     * at: its first segment picks a version or an alias, and anything else
+     * is a page of latest.
+     */
+    public function locate(Project|string $project, string $path): Location
+    {
+        $project = is_string($project) ? $this->project($project) : $project;
+        $versions = $this->versions($project);
+        $slug = trim($path, '/');
+
+        if (! $versions->isVersioned()) {
+            return new Location(null, $slug);
+        }
+
+        $segment = Str::before($slug, '/');
+        $rest = str_contains($slug, '/') ? Str::after($slug, '/') : '';
+
+        if (($found = $versions->find($segment)) !== null) {
+            return new Location($found, $rest);
+        }
+
+        if (($aliased = $versions->alias($segment)) !== null) {
+            return new Location($aliased, $rest, aliased: true);
+        }
+
+        return new Location($versions->latest(), $slug);
+    }
+
+    /**
+     * Asks the `viewIndex` gate, when the app defines one, whether the reader
+     * may see this project and version. Without a gate, docs are public.
+     */
+    public function allows(Project|string $project, ?Version $version): bool
+    {
+        $project = is_string($project) ? $this->project($project) : $project;
+
+        return ! $this->gate->has('viewIndex') || $this->gate->allows('viewIndex', [$project, $version]);
+    }
+
+    /**
+     * Searches one version of a project with the configured driver.
+     *
+     * @return list<SearchResult>
+     */
+    public function search(Project|string $project, Version|string|null $version, string $query, int $limit = 10): array
+    {
+        $project = is_string($project) ? $this->project($project) : $project;
+
+        return $this->container->make(SearchDriver::class)->search($project, $this->version($project, $version), $query, $limit);
+    }
+
+    /**
+     * One page of a version as Markdown, for `.md` URLs and `llms.txt`:
+     * examples, snippets and playgrounds become their source, so nothing
+     * runs, and `{{version}}` links stay in the version.
+     */
+    public function markdown(Project|string $project, Version|string|null $version, Page $page): string
+    {
+        $project = is_string($project) ? $this->project($project) : $project;
+        $version = $this->version($project, $version);
+
+        return $this->renderer->export(
+            $page->body,
+            $version !== null && ! $this->versions($project)->isLatest($version) ? $version->label : null,
+            $this->examples($project, $version, ExampleMode::Source),
+            $page->title,
+        );
     }
 
     /**

@@ -4,7 +4,20 @@ declare(strict_types=1);
 
 return [
     'on_this_page' => 'On this page',
-    'search' => 'Search',
+    'search' => [
+        'placeholder' => 'Search',
+        'label' => 'Search :project',
+        'empty' => 'No results for “:query”',
+    ],
+    'actions' => [
+        'copy' => 'Copy page',
+        'copied' => 'Copied',
+        'more' => 'More page actions',
+        'markdown' => 'View as Markdown',
+        'claude' => 'Open in Claude',
+        'chatgpt' => 'Open in ChatGPT',
+        'prompt' => 'Read :url so I can ask questions about it.',
+    ],
     'menu' => 'Menu',
     'pager' => 'Pages',
     'previous' => 'Previous',

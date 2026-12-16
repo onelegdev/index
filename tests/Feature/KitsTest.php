@@ -12,6 +12,7 @@ use Onelegdev\Index\Examples\Playground;
 use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Markdown\Heading;
 use Onelegdev\Index\Projects\Project;
+use Onelegdev\Index\Search\SearchResult;
 use Onelegdev\Index\Tests\TestCase;
 use Onelegdev\Index\Versions\Version;
 use Onelegdev\Index\Versions\VersionStatus;
@@ -93,6 +94,7 @@ it('falls back to the default kit for components a kit leaves out', function () 
 
     // Accordions need Flux Pro, so details keep the default disclosure.
     expect(KitResolver::fluxHas('accordion'))->toBeFalse()
+        ->and(KitResolver::fluxProView('details'))->toBeNull()
         ->and(KitResolver::fluxHas('callout'))->toBeTrue()
         ->and(Blade::render('<x-index::details title="More">Body</x-index::details>'))->toContain('<details');
 });
@@ -168,10 +170,13 @@ function componentSamples(): array
         'example' => ['preview' => new HtmlString('<button>Preview</button>'), 'static' => true, 'slot' => '<pre>code</pre>'],
         'nav.group' => ['label' => 'Guides', 'slot' => '<li>Item</li>'],
         'nav.item' => ['href' => '/docs/install', 'badge' => 'New', 'current' => true, 'slot' => 'Install'],
+        'page-actions' => ['markdown' => '/docs/widgets/index.md'],
         'pager' => ['previous' => ['title' => 'Intro', 'href' => '/a'], 'next' => ['title' => 'Install', 'href' => '/b']],
         'playground' => ['playground' => $playground, 'values' => $playground->defaults(), 'preview' => new HtmlString('<button>Save</button>'), 'code' => new HtmlString('<pre>code</pre>')],
         'props-table' => ['props' => $playground->props],
         'prose' => ['slot' => '<h2>Heading</h2><p>Text</p>'],
+        'search' => ['project' => $project, 'query' => 'inst', 'results' => [new SearchResult('/docs/guides/install#setup', 'Install', 'Setup', new HtmlString('<mark>Inst</mark>all it.'), 12.0)]],
+        'search-trigger' => [],
         'sidebar' => ['project' => $project, 'navigation' => $navigation, 'url' => fn (string $slug): string => '/docs/'.$slug, 'current' => 'index'],
         'toc' => ['headings' => [new Heading(2, 'install', 'Install')]],
         'version-switcher' => [
@@ -219,7 +224,10 @@ it('keeps the markers Index and its tests rely on in every kit', function (strin
         ->and($render('<x-index::banner :status="$status" />', ['status' => VersionStatus::Unmaintained]))->toContain('data-status="unmaintained"')
         ->and($render('<x-index::nav.item href="/a" :current="true">A</x-index::nav.item>'))->toContain('data-current')
         ->and($render('<x-index::version-switcher :versions="$versions" :current="$current" />', $samples['version-switcher']))->toContain('data-version="3.0.0-beta.2"', 'Pre-releases', 'data-version="3.0.0-alpha.1"')
-        ->and(html_entity_decode($render('<x-index::props-table :props="$props" />', $samples['props-table']), ENT_QUOTES))->toContain('data-prop="variant"', "'primary' | 'danger'");
+        ->and(html_entity_decode($render('<x-index::props-table :props="$props" />', $samples['props-table']), ENT_QUOTES))->toContain('data-prop="variant"', "'primary' | 'danger'")
+        ->and($render('<x-index::search :project="$project" :query="$query" :results="$results" />', $samples['search']))->toContain('data-index-search-result', 'wire:model.live.debounce.200ms="query"', 'x-on:index-search.window')
+        ->and($render('<x-index::search-trigger />'))->toContain('data-index-search-trigger', "\$dispatch('index-search')")
+        ->and($render('<x-index::page-actions :markdown="$markdown" />', $samples['page-actions']))->toContain('data-index-page-actions', '/docs/widgets/index.md', 'https://claude.ai/new?q=');
 })->with(['default', 'flux']);
 
 it('scaffolds a kit with every component stubbed', function () {

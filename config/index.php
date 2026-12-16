@@ -53,8 +53,9 @@ return [
     | Cache
     |--------------------------------------------------------------------------
     |
-    | Manifests, search indexes and rendered pages live in this cache store,
-    | never next to the docs files. Null uses the application's default.
+    | Search indexes live in this cache store, never next to the docs files;
+    | `php artisan index:cache` builds them during `optimize`. Null uses the
+    | application's default store.
     |
     */
 
@@ -80,6 +81,11 @@ return [
     |--------------------------------------------------------------------------
     | Search
     |--------------------------------------------------------------------------
+    |
+    | The driver that searches each version's index: "local" searches on this
+    | server with no service to run, or name a class that implements
+    | Onelegdev\Index\Search\SearchDriver.
+    |
     */
 
     'search' => [

@@ -4,15 +4,23 @@ declare(strict_types=1);
 
 namespace Onelegdev\Index;
 
+use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
+use InvalidArgumentException;
 use Livewire\Livewire;
+use Onelegdev\Index\Console\Commands\CacheCommand;
 use Onelegdev\Index\Console\Commands\CheckCommand;
+use Onelegdev\Index\Console\Commands\ClearCommand;
 use Onelegdev\Index\Console\Commands\KitCommand;
 use Onelegdev\Index\Console\Commands\SnapshotCommand;
 use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Livewire\LiveReload;
 use Onelegdev\Index\Livewire\Playground;
+use Onelegdev\Index\Livewire\Search;
 use Onelegdev\Index\Markdown\Renderer;
+use Onelegdev\Index\Search\LocalDriver;
+use Onelegdev\Index\Search\SearchDriver;
 
 class IndexServiceProvider extends ServiceProvider
 {
@@ -26,6 +34,17 @@ class IndexServiceProvider extends ServiceProvider
         $this->app->singleton(Index::class);
         $this->app->singleton(Renderer::class);
         $this->app->singleton(KitResolver::class);
+
+        $this->app->bind(SearchDriver::class, function (Application $app): SearchDriver {
+            $driver = $app->make(Repository::class)->get('index.search.driver', 'local');
+            $driver = $driver === 'local' || $driver === null ? LocalDriver::class : $driver;
+
+            if (! is_string($driver) || ! is_subclass_of($driver, SearchDriver::class)) {
+                throw new InvalidArgumentException('The Index search driver must be [local] or the class of a '.SearchDriver::class.'.');
+            }
+
+            return $app->make($driver);
+        });
     }
 
     /**
@@ -41,6 +60,7 @@ class IndexServiceProvider extends ServiceProvider
 
         Livewire::component('index-live-reload', LiveReload::class);
         Livewire::component('index-playground', Playground::class);
+        Livewire::component('index-search', Search::class);
 
         // Livewire must find live examples again on every request that updates one.
         $this->app->booted(fn () => $this->app->make(Index::class)->registerExamples());
@@ -49,8 +69,12 @@ class IndexServiceProvider extends ServiceProvider
             return;
         }
 
+        $this->optimizes(optimize: 'index:cache', clear: 'index:clear', key: 'index');
+
         $this->commands([
+            CacheCommand::class,
             CheckCommand::class,
+            ClearCommand::class,
             KitCommand::class,
             SnapshotCommand::class,
         ]);

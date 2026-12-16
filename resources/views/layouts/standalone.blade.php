@@ -7,6 +7,12 @@
     @if ($noindex ?? false)
         <meta name="robots" content="noindex">
     @endif
+    @if ($canonical ?? null)
+        <link rel="canonical" href="{{ $canonical }}">
+    @endif
+    @if ($markdown ?? null)
+        <link rel="alternate" type="text/markdown" href="{{ $markdown }}">
+    @endif
     @if ($description ?? null)
         <meta name="description" content="{{ $description }}">
     @endif
