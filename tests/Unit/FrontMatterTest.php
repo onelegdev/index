@@ -11,6 +11,8 @@ it('reads every documented key into typed properties', function () {
         'description' => 'Primary, secondary and destructive actions.',
         'since' => 1.3,
         'badge' => 'Updated',
+        'sidebar_label' => 'Buttons',
+        'hidden' => true,
         'redirect_from' => ['components/buttons'],
     ], 'button.md');
 
@@ -19,6 +21,8 @@ it('reads every documented key into typed properties', function () {
         ->description->toBe('Primary, secondary and destructive actions.')
         ->since->toBe('1.3')
         ->badge->toBe('Updated')
+        ->sidebarLabel->toBe('Buttons')
+        ->hidden->toBeTrue()
         ->redirectFrom->toBe(['components/buttons']);
 });
 
@@ -39,5 +43,6 @@ it('rejects values of the wrong type', function (array $data, string $message) {
 })->with([
     'title as a list' => [['title' => ['a']], 'The [title] key in [page.md] must be a string.'],
     'redirects as a map' => [['redirect_from' => ['a' => 'b']], 'The [redirect_from] key in [page.md] must be a string or a list of strings.'],
+    'hidden as a string' => [['hidden' => 'yes'], 'The [hidden] key in [page.md] must be true or false.'],
     'redirects with numbers' => [['redirect_from' => [1]], 'The [redirect_from] key in [page.md] must be a string or a list of strings.'],
 ]);

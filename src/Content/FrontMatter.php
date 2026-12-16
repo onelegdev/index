@@ -9,7 +9,7 @@ namespace Onelegdev\Index\Content;
  */
 final readonly class FrontMatter
 {
-    public const array KEYS = ['title', 'description', 'since', 'badge', 'redirect_from'];
+    public const array KEYS = ['title', 'description', 'since', 'badge', 'sidebar_label', 'hidden', 'redirect_from'];
 
     /**
      * @param  list<string>  $redirectFrom
@@ -20,6 +20,8 @@ final readonly class FrontMatter
         public ?string $since = null,
         public ?string $badge = null,
         public array $redirectFrom = [],
+        public ?string $sidebarLabel = null,
+        public bool $hidden = false,
     ) {}
 
     /**
@@ -41,6 +43,8 @@ final readonly class FrontMatter
             since: self::string($data, 'since', $file),
             badge: self::string($data, 'badge', $file),
             redirectFrom: self::list($data, 'redirect_from', $file),
+            sidebarLabel: self::string($data, 'sidebar_label', $file),
+            hidden: self::bool($data, 'hidden', $file),
         );
     }
 
@@ -58,6 +62,16 @@ final readonly class FrontMatter
             is_int($value), is_float($value) => (string) $value,
             default => throw InvalidContent::invalidValue($file, $key, 'a string'),
         };
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     */
+    private static function bool(array $data, string $key, string $file): bool
+    {
+        $value = $data[$key] ?? false;
+
+        return is_bool($value) ? $value : throw InvalidContent::invalidValue($file, $key, 'true or false');
     }
 
     /**

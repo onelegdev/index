@@ -23,6 +23,8 @@ final class Loader
 {
     public const array CONFIG_KEYS = ['groups', 'pinned', 'redirects', 'versions'];
 
+    public const array GROUP_KEYS = ['label', 'style', 'collapsed'];
+
     public function load(Source $source): Manifest
     {
         $config = $this->config($source);
@@ -155,7 +157,7 @@ final class Loader
 
     /**
      * @param  array{files: array<string, Page>, folders: array<string, mixed>}  $node
-     * @param  array<string, string>  $groups
+     * @param  array<string, array{label?: string, style?: string, collapsed?: bool}>  $groups
      * @return list<NavigationItem|NavigationGroup>
      */
     private function items(array $node, string $path, array $groups): array
@@ -171,16 +173,40 @@ final class Loader
         foreach ($entries as $name => [$type, $entry]) {
             if ($type === 'file') {
                 /** @var Page $entry */
-                $items[] = new NavigationItem(title: $entry->title, slug: $entry->slug, badge: $entry->frontMatter->badge);
+                if (! $entry->frontMatter->hidden) {
+                    $items[] = new NavigationItem(title: $entry->frontMatter->sidebarLabel ?? $entry->title, slug: $entry->slug, badge: $entry->frontMatter->badge);
+                }
 
                 continue;
             }
 
             /** @var array{files: array<string, Page>, folders: array<string, mixed>} $entry */
             $folder = ltrim($path.'/'.$name, '/');
-            $label = $groups[$folder] ?? $groups[self::slug($folder)] ?? $this->humanize(self::strip((string) $name));
+            $group = $groups[$folder] ?? $groups[self::slug($folder)] ?? [];
 
-            $items[] = new NavigationGroup($label, $this->items($entry, $folder, $groups));
+            // Top-level folders are headings; folders inside them collapse.
+            $collapsible = ($group['style'] ?? ($path === '' ? 'heading' : 'collapsible')) === 'collapsible';
+            $children = $this->items($entry, $folder, $groups);
+            $first = $children[0] ?? null;
+            $index = null;
+
+            // A collapsible group's label links to the folder's index page.
+            if ($collapsible && $first instanceof NavigationItem && $first->slug === self::slug($folder)) {
+                $index = $first;
+                $children = array_slice($children, 1);
+            }
+
+            if ($children === [] && $index === null) {
+                continue;
+            }
+
+            $items[] = new NavigationGroup(
+                label: $group['label'] ?? $this->humanize(self::strip((string) $name)),
+                items: $children,
+                collapsible: $collapsible,
+                collapsed: $collapsible && ($group['collapsed'] ?? true),
+                index: $index,
+            );
         }
 
         return $items;
@@ -226,7 +252,7 @@ final class Loader
     /**
      * Reads the optional docs.yaml at the docs root.
      *
-     * @return array{groups: array<string, string>, pinned: list<array{title: string, url: string}>, redirects: array<string, string>}
+     * @return array{groups: array<string, array{label?: string, style?: string, collapsed?: bool}>, pinned: list<array{title: string, url: string}>, redirects: array<string, string>}
      */
     private function config(Source $source): array
     {
@@ -235,12 +261,12 @@ final class Loader
 
         $groups = $data['groups'] ?? [];
 
-        if (! is_array($groups) || array_filter($groups, is_string(...)) !== $groups) {
-            throw InvalidContent::invalidValue('docs.yaml', 'groups', 'a map of folder names to labels');
+        if (! is_array($groups)) {
+            throw InvalidContent::invalidValue('docs.yaml', 'groups', 'a map of folder names to labels or group settings');
         }
 
-        foreach ($groups as $folder => $label) {
-            $config['groups'][trim((string) $folder, '/')] = $label;
+        foreach ($groups as $folder => $group) {
+            $config['groups'][trim((string) $folder, '/')] = $this->group((string) $folder, $group);
         }
 
         $pinned = $data['pinned'] ?? [];
@@ -268,6 +294,48 @@ final class Loader
         }
 
         return $config;
+    }
+
+    /**
+     * One entry of `groups` in docs.yaml: a label, or a map of settings.
+     *
+     * @return array{label?: string, style?: string, collapsed?: bool}
+     */
+    private function group(string $folder, mixed $group): array
+    {
+        if (is_string($group)) {
+            return ['label' => $group];
+        }
+
+        $key = "groups.{$folder}";
+
+        if (! is_array($group) || ($group !== [] && array_is_list($group))) {
+            throw InvalidContent::invalidValue('docs.yaml', $key, 'a label or a map of group settings');
+        }
+
+        foreach (array_keys($group) as $setting) {
+            if (! in_array($setting, self::GROUP_KEYS, true)) {
+                throw InvalidContent::unknownKey('docs.yaml', "{$key}.{$setting}", array_map(fn (string $name): string => "{$key}.{$name}", self::GROUP_KEYS));
+            }
+        }
+
+        $settings = [];
+
+        if (isset($group['label'])) {
+            $settings['label'] = is_string($group['label']) ? $group['label'] : throw InvalidContent::invalidValue('docs.yaml', "{$key}.label", 'a string');
+        }
+
+        if (isset($group['style'])) {
+            $settings['style'] = in_array($group['style'], ['heading', 'collapsible'], true)
+                ? $group['style']
+                : throw InvalidContent::invalidValue('docs.yaml', "{$key}.style", 'heading or collapsible');
+        }
+
+        if (isset($group['collapsed'])) {
+            $settings['collapsed'] = is_bool($group['collapsed']) ? $group['collapsed'] : throw InvalidContent::invalidValue('docs.yaml', "{$key}.collapsed", 'true or false');
+        }
+
+        return $settings;
     }
 
     /**

@@ -108,7 +108,7 @@ final class LlmsController
                 $lines[] = '';
                 $lines[] = str_repeat('#', min($level, 6)).' '.$item->label;
                 $lines[] = '';
-                $this->items($lines, $project, $version, $manifest, $item->items, $level + 1);
+                $this->items($lines, $project, $version, $manifest, $item->index === null ? $item->items : [$item->index, ...$item->items], $level + 1);
                 $listed = false;
 
                 continue;

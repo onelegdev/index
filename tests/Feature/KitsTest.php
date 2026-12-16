@@ -223,6 +223,8 @@ it('keeps the markers Index and its tests rely on in every kit', function (strin
     expect($render('<x-index::callout variant="danger">x</x-index::callout>'))->toContain('data-variant="danger"')
         ->and($render('<x-index::banner :status="$status" />', ['status' => VersionStatus::Unmaintained]))->toContain('data-status="unmaintained"')
         ->and($render('<x-index::nav.item href="/a" :current="true">A</x-index::nav.item>'))->toContain('data-current')
+        ->and($render('<x-index::nav.group label="Forms" :collapsible="true" :open="true" href="/forms" title="Forms" :current="true"><li>Inputs</li></x-index::nav.group>'))->toContain('data-index-nav-group', 'open', 'href="/forms"', 'data-current', 'Inputs')
+        ->and($render('<x-index::nav.group label="Forms" :collapsible="true" :open="false"><li>Inputs</li></x-index::nav.group>'))->toContain('data-index-nav-group')->not->toMatch('#data-index-nav-group[^>]*\sopen#')
         ->and($render('<x-index::version-switcher :versions="$versions" :current="$current" />', $samples['version-switcher']))->toContain('data-version="3.0.0-beta.2"', 'Pre-releases', 'data-version="3.0.0-alpha.1"')
         ->and(html_entity_decode($render('<x-index::props-table :props="$props" />', $samples['props-table']), ENT_QUOTES))->toContain('data-prop="variant"', "'primary' | 'danger'")
         ->and($render('<x-index::search :project="$project" :query="$query" :results="$results" />', $samples['search']))->toContain('data-index-search-result', 'wire:model.live.debounce.200ms="query"', 'x-on:index-search.window')

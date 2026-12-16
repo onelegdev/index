@@ -125,3 +125,27 @@ it('needs the url of a git project', function () {
 
     app(Onelegdev\Index\Index::class)->projects();
 })->throws(InvalidArgumentException::class, 'Index project [remote] needs the [url] of its git repository.');
+
+it('opens the collapsible group around the current page and links its index', function () {
+    $this->docs = docsFolder([
+        'index.md' => '# Home',
+        '01-guides/01-intro.md' => '# Intro',
+        '01-guides/02-forms/index.md' => "---\nsidebar_label: Forms\n---\n# Working with forms",
+        '01-guides/02-forms/01-inputs.md' => '# Inputs',
+        '01-guides/03-tables/01-sorting.md' => '# Sorting',
+        '01-guides/03-tables/02-secret.md' => "---\nhidden: true\n---\n# Secret",
+    ]);
+
+    $this->withProjects(['nested' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
+
+    $html = (string) $this->get('/docs/nested/guides/forms/inputs')->assertOk()->getContent();
+
+    // The desktop sidebar: forms is open, tables stays closed.
+    expect($html)->toMatch('#<details\s+data-index-nav-group\s+open\b(?:(?!</summary>).)*<a\s+href="http://localhost/docs/nested/guides/forms"#s')
+        ->and($html)->toMatch('#<details\s+data-index-nav-group\s+x-data(?:(?!</summary>).)*>Tables</span>#s')
+        ->and($html)->not->toContain('Secret');
+
+    $this->get('/docs/nested/guides/tables/secret')->assertOk()->assertSee('Secret')->assertDontSee('rel="prev"', false);
+
+    File::deleteDirectory($this->docs);
+});

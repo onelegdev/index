@@ -39,6 +39,10 @@ final readonly class Navigation
 
         foreach ($items as $item) {
             if ($item instanceof NavigationGroup) {
+                if ($item->index?->slug !== null) {
+                    $slugs[] = $item->index->slug;
+                }
+
                 array_push($slugs, ...self::flatten($item->items));
             } elseif ($item->slug !== null) {
                 $slugs[] = $item->slug;

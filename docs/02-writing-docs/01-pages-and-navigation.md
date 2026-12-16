@@ -29,9 +29,34 @@ Folders become sidebar groups and files become links. Within a folder:
 
 Prefixes never reach URLs, so renumbering pages doesn't break links.
 
+## Headings and collapsible groups
+
+A folder at the top of the docs becomes a heading over its links. A folder inside another one becomes a collapsible group, closed until the reader opens it or visits one of its pages. A collapsible group's label links to the folder's `index.md` when it has one.
+
+`docs.yaml` sets either style on any folder, so a sidebar can mix them:
+
+```yaml title="docs.yaml"
+groups:
+  01-getting-started: Start here
+  02-components:
+    label: Components
+    style: collapsible
+    collapsed: false
+  02-components/forms:
+    style: heading
+```
+
+- `label` names the group; a plain string, as for `01-getting-started`, sets only the label.
+- `style` is `heading` or `collapsible`.
+- `collapsed` sets whether a collapsible group starts closed. It's `true` unless you set it, and the group holding the current page always opens.
+
 ## Titles
 
-A page's title comes from its frontmatter, then from its first `#` heading, then from its file name. A group's label comes from `docs.yaml`, then from its folder name.
+A page's title comes from its frontmatter, then from its first `#` heading, then from its file name. `sidebar_label` in frontmatter gives the sidebar a shorter label than the title. A group's label comes from `docs.yaml`, then from its folder name.
+
+## Pages outside the sidebar
+
+`hidden: true` in a page's frontmatter leaves it out of the sidebar, the pager and `llms.txt`. The page is still served, searchable and in the sitemap, so it suits pages you link to from elsewhere, such as an old upgrade guide. A folder whose pages are all hidden gets no group.
 
 ## Hidden files
 
@@ -51,7 +76,7 @@ redirects:
   components/buttons: components/button
 ```
 
-- `groups` maps folder names to sidebar labels.
+- `groups` maps folder names to sidebar labels, or to [group settings](#headings-and-collapsible-groups).
 - `pinned` adds links above the generated sidebar.
 - `redirects` maps old paths to new ones, or to absolute URLs.
 - `versions`, at the root of the docs folder only, declares [version folders](/docs/writing-docs/versions).

@@ -19,6 +19,8 @@ badge: New
 | `title` | The page's title in the sidebar, the pager and the browser tab |
 | `description` | The page's meta description |
 | `badge` | A short label next to the page in the sidebar |
+| `sidebar_label` | A shorter label for the page in the sidebar; the title stays in the pager and browser tab |
+| `hidden` | `true` leaves the page out of the sidebar, the pager and `llms.txt`; it's still served and searchable |
 | `since` | The version a feature first appeared in |
 | `redirect_from` | Old paths of a moved page, redirected within its version |
 

@@ -40,9 +40,9 @@ Use this skill when a Laravel app or package documents itself with `onelegdev/in
 
 ### 2. Write pages
 
-- Every `.md` file is a page. Folders become sidebar groups; `01-` prefixes order entries and never reach URLs; `index.md` is the folder's URL; paths with a `_` or `.` segment are never routed.
-- Frontmatter keys: `title`, `description`, `badge`, `since` (quote it: `"1.10"`), `redirect_from`. Unknown keys fail.
-- Optional `docs.yaml` at the docs root: `groups` (folder → label), `pinned` (`title`, `url`), `redirects` (old path → new path or URL), `versions`.
+- Every `.md` file is a page. Folders become sidebar groups: top-level folders are headings, nested folders are collapsible and their label links to their `index.md`; `01-` prefixes order entries and never reach URLs; `index.md` is the folder's URL; paths with a `_` or `.` segment are never routed.
+- Frontmatter keys: `title`, `description`, `badge`, `sidebar_label` (shorter sidebar label), `hidden` (`true` keeps a served page out of the sidebar, pager and `llms.txt`), `since` (quote it: `"1.10"`), `redirect_from`. Unknown keys fail.
+- Optional `docs.yaml` at the docs root: `groups` (folder → label, or `{ label, style: heading|collapsible, collapsed }`), `pinned` (`title`, `url`), `redirects` (old path → new path or URL), `versions`.
 - Markdown extras: `::: tip` containers (`note`, `info`, `tip`, `warning`, `danger`, `details`), code fences with `title="…"` and `{2-4}` line highlights, `<<< examples/file.blade.php#region {2}` snippet imports, and `[link](/docs/{{version}}/page)` links that stay in the reader's version.
 - Text is never compiled as Blade, so `{{ }}` and `@` in prose and code render as written.
 
