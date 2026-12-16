@@ -1,4 +1,4 @@
-@props(['project', 'navigation'])
+@props(['project', 'navigation', 'url', 'current' => null])
 
 <nav
     aria-label="{{ $project->title }}"
@@ -18,6 +18,6 @@
     @endif
 
     <ul class="space-y-0.5">
-        @include('index::partials.navigation', ['items' => $navigation->items])
+        @include('index::partials.navigation', ['items' => $navigation->items, 'url' => $url, 'current' => $current])
     </ul>
 </nav>

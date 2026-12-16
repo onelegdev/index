@@ -20,7 +20,7 @@ badge: New
 | `description` | The page's meta description |
 | `badge` | A short label next to the page in the sidebar |
 | `since` | The version a feature first appeared in |
-| `redirect_from` | Old paths of a moved page |
+| `redirect_from` | Old paths of a moved page, redirected within its version |
 
 Frontmatter is validated into a typed object. A misspelled key such as `titel` throws an error that names the file and suggests `title`, instead of silently doing nothing.
 

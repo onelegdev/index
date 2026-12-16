@@ -10,6 +10,7 @@ use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use League\CommonMark\Extension\CommonMark\Node\Block\Heading as HeadingNode;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Code;
+use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
 use League\CommonMark\Extension\GithubFlavoredMarkdownExtension;
 use League\CommonMark\Extension\HeadingPermalink\HeadingPermalink;
 use League\CommonMark\Extension\HeadingPermalink\HeadingPermalinkExtension;
@@ -26,6 +27,7 @@ use Phiki\Phiki;
  * Markdown, heading anchors, containers and highlighted code.
  *
  * The HTML is never compiled as Blade, so `{{ }}` and `@` in docs stay text.
+ * Only `{{version}}` in link URLs is filled in.
  */
 final class Renderer
 {
@@ -39,8 +41,10 @@ final class Renderer
 
     /**
      * @param  bool  $trusted  Untrusted Markdown has its raw HTML escaped.
+     * @param  string|null  $version  Replaces `{{version}}` in link URLs; null drops the segment,
+     *                                as latest and unversioned pages are served without one
      */
-    public function render(string $markdown, bool $trusted = true): RenderedMarkdown
+    public function render(string $markdown, bool $trusted = true, ?string $version = null): RenderedMarkdown
     {
         $environment = $this->environment($trusted);
         $document = (new MarkdownParser($environment))->parse($markdown);
@@ -49,6 +53,12 @@ final class Renderer
         $hasTitle = false;
 
         foreach ($document->iterator() as $node) {
+            if ($node instanceof Link) {
+                $node->setUrl(self::versionUrl($node->getUrl(), $version));
+
+                continue;
+            }
+
             if (! $node instanceof HeadingNode) {
                 continue;
             }
@@ -65,6 +75,27 @@ final class Renderer
             headings: $headings,
             hasTitle: $hasTitle,
         );
+    }
+
+    /**
+     * Fills the `{{version}}` placeholder of a link, as laravel/docs writes
+     * `/docs/{{version}}/installation`. Only link URLs are rewritten, so the
+     * placeholder stays as written in text and code.
+     */
+    public static function versionUrl(string $url, ?string $version): string
+    {
+        // CommonMark percent-encodes the braces of a link destination.
+        $url = (string) preg_replace('/%7B%7Bversion%7D%7D/i', '{{version}}', $url);
+
+        if (! str_contains($url, '{{version}}')) {
+            return $url;
+        }
+
+        if ($version === null) {
+            return (string) preg_replace('#/\{\{version\}\}(?=[/?\#]|$)|\{\{version\}\}/?#', '', $url);
+        }
+
+        return str_replace('{{version}}', rawurlencode($version), $url);
     }
 
     private function environment(bool $trusted): Environment

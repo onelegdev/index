@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Onelegdev\Index\Livewire;
 
 use Illuminate\Contracts\View\View;
+use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Onelegdev\Index\Index;
@@ -20,6 +21,9 @@ final class LiveReload extends Component
     public string $project = '';
 
     #[Locked]
+    public ?string $version = null;
+
+    #[Locked]
     public string $url = '';
 
     #[Locked]
@@ -28,9 +32,10 @@ final class LiveReload extends Component
     #[Locked]
     public string $navigation = '';
 
-    public function mount(Index $index, string $project, string $url): void
+    public function mount(Index $index, string $project, string $url, ?string $version = null): void
     {
         $this->project = $project;
+        $this->version = $version;
         $this->url = $url;
         $this->fingerprint = $index->project($project)->source->fingerprint();
         $this->navigation = $this->navigationHash($index);
@@ -54,6 +59,13 @@ final class LiveReload extends Component
 
     private function navigationHash(Index $index): string
     {
-        return hash('xxh128', serialize($index->manifest($this->project)->navigation));
+        try {
+            $manifest = $index->manifest($this->project, $this->version);
+        } catch (InvalidArgumentException) {
+            // The version is gone or the docs no longer parse: reload fully.
+            return '';
+        }
+
+        return hash('xxh128', serialize([$index->versions($this->project)->all(), $manifest->navigation]));
     }
 }

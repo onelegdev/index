@@ -15,6 +15,10 @@ final readonly class Project
 {
     /**
      * @param  list<string>  $middleware
+     * @param  string|array<array-key, mixed>|null  $versions  null (unversioned, unless the docs root's docs.yaml
+     *                                                         declares versions), 'folders', a list of folders or
+     *                                                         a map of labels to options
+     * @param  string|null  $default  The version served at unversioned URLs; the highest stable one when null
      */
     public function __construct(
         public string $handle,
@@ -27,6 +31,8 @@ final readonly class Project
         public string $kit = 'default',
         public ?string $package = null,
         public bool $trusted = true,
+        public string|array|null $versions = null,
+        public ?string $default = null,
     ) {}
 
     /**
@@ -46,6 +52,11 @@ final readonly class Project
         }
 
         $middleware = $config['middleware'] ?? ['web'];
+        $versions = $config['versions'] ?? null;
+
+        if ($versions !== null && ! is_array($versions) && $versions !== 'folders') {
+            throw new InvalidArgumentException("The [versions] of Index project [{$handle}] must be null, 'folders', a list of folders or a map of versions to options.");
+        }
 
         return new self(
             handle: $handle,
@@ -58,6 +69,8 @@ final readonly class Project
             kit: self::string($config, 'kit') ?? 'default',
             package: self::string($config, 'package'),
             trusted: (bool) ($config['trusted'] ?? true),
+            versions: $versions,
+            default: self::string($config, 'default'),
         );
     }
 

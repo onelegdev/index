@@ -1,25 +1,36 @@
 @php
     $link = fn (?\Onelegdev\Index\Content\Page $page): ?array => $page === null ? null : [
         'title' => $page->title,
-        'href' => \Onelegdev\Index\Facades\Index::url($project->handle, $page->slug),
+        'href' => $url($page->slug),
     ];
+
+    // The sidebar persists while the reader stays in one version.
+    $persist = 'index-sidebar-'.$project->handle.($version === null ? '' : '-'.$version->label);
 @endphp
 
 <div
     data-index-project="{{ $project->handle }}"
+    @if ($version) data-index-version="{{ $version->label }}" @endif
     class="mx-auto flex w-full max-w-(--breakpoint-2xl) items-start gap-10 px-4 sm:px-6 lg:px-8"
 >
     <aside class="sticky top-(--index-offset,3.5rem) hidden w-64 shrink-0 py-8 lg:block">
-        @persist('index-sidebar-'.$project->handle)
-            <x-index::sidebar :project="$project" :navigation="$navigation" class="max-h-[calc(100vh-var(--index-offset,3.5rem)-4rem)] overflow-y-auto pr-2" />
+        <x-index::version-switcher :versions="$versions" :current="$version" class="mb-6 pr-2" />
+
+        @persist($persist)
+            <x-index::sidebar :project="$project" :navigation="$navigation" :url="$url" :current="$page->slug" class="max-h-[calc(100vh-var(--index-offset,3.5rem)-4rem)] overflow-y-auto pr-2" />
         @endpersist
     </aside>
 
     <div class="min-w-0 flex-1 py-8 lg:py-10">
         <details class="mb-8 rounded-lg border border-zinc-200 px-4 py-3 lg:hidden dark:border-zinc-800">
             <summary class="cursor-pointer text-sm font-semibold text-zinc-950 dark:text-white">{{ __('index::index.menu') }}</summary>
-            <x-index::sidebar :project="$project" :navigation="$navigation" class="mt-4" />
+            <x-index::version-switcher :versions="$versions" :current="$version" class="mt-4" />
+            <x-index::sidebar :project="$project" :navigation="$navigation" :url="$url" :current="$page->slug" class="mt-4" />
         </details>
+
+        @if ($status?->hasBanner())
+            <x-index::banner :status="$status" :href="$banner" />
+        @endif
 
         <article>
             <x-index::prose>
@@ -40,5 +51,5 @@
 </div>
 
 @if ($liveReload)
-    <livewire:index-live-reload :project="$project->handle" :url="request()->fullUrl()" />
+    <livewire:index-live-reload :project="$project->handle" :version="$version?->label" :url="request()->fullUrl()" />
 @endif

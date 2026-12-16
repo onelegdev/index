@@ -6,9 +6,8 @@
             </x-index::nav.group>
         </li>
     @else
-        @php($href = \Onelegdev\Index\Facades\Index::url($project->handle, (string) $item->slug))
         <li>
-            <x-index::nav.item :href="$href" :badge="$item->badge" :current="request()->url() === $href">{{ $item->title }}</x-index::nav.item>
+            <x-index::nav.item :href="$url((string) $item->slug)" :badge="$item->badge" :current="$item->slug === $current">{{ $item->title }}</x-index::nav.item>
         </li>
     @endif
 @endforeach

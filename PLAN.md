@@ -4,7 +4,7 @@
 
 A Livewire-native documentation engine for Laravel. It renders Markdown docs inside a real Laravel app: in that app's layout, with runnable component examples, several versions per project and several projects per site.
 
-This page collects what comparable tools do well and proposes how the package is structured. M0 (groundwork) and M1 (one version renders) are done. Index's own `docs/` renders at `/docs` under `composer serve`, with a generated sidebar, containers, Phiki highlighting, a table of contents, the default kit, app and standalone layouts and live reload (Laravel 12 and 13, PHP 8.3+, Testbench workbench).
+This page collects what comparable tools do well and proposes how the package is structured. M0 (groundwork), M1 (one version renders) and M2 (versions and projects) are done. Index's own `docs/` renders at `/docs` under `composer serve`, with a generated sidebar, containers, Phiki highlighting, a table of contents, the default kit, app and standalone layouts and live reload (Laravel 12 and 13, PHP 8.3+, Testbench workbench). Declared version folders are ordered with `composer/semver`, get roles, banners, aliases and a same-page version menu, and are gated by `viewIndex`.
 
 ## Contents
 
@@ -540,6 +540,7 @@ Path source, loader, typed frontmatter, folder navigation, CommonMark with Phiki
 **M2 — Versions and projects**
 Version value object, declared version folders, roles, banners, aliases, version menu, `{{version}}` links, redirects, per-project route groups, `viewIndex` gate.
 *Done when* a fixture with `0.x`, `1.3.x`, `2.x` and `3.0.0-beta.2` routes, orders and switches correctly.
+*Shipped:* Each project keeps one catch-all route, so `route:cache` works; the first path segment picks a version label or an alias (`latest`, `next`, or `aliases` per version), and anything else is a page of latest. Labels that aren't version numbers, such as `main`, are rejected. Versions above latest are next or pre-release; older ones are maintained unless declared unmaintained or past `security_until`. A path project can also declare `versions` in the `docs.yaml` at its docs root, which the workbench preview relies on. Unmaintained versions send `X-Robots-Tag: noindex`, because an app layout may have no `head` stack. Canonical URLs wait for M5, and the `since` badge for M3.
 
 **M3 — Live code**
 Blade escaping, `+live` blocks, `<x-index::example>`, snippet imports, Livewire example namespaces, snapshots, `index:snapshot`, root-package version detection, `index:check`.

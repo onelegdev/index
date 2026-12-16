@@ -4,6 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title ?? config('app.name') }}</title>
+    @if ($noindex ?? false)
+        <meta name="robots" content="noindex">
+    @endif
     @if ($description ?? null)
         <meta name="description" content="{{ $description }}">
     @endif

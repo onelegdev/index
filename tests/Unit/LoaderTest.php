@@ -154,3 +154,32 @@ it('loads an empty manifest from a missing folder', function () {
     expect($manifest->pages)->toBe([])
         ->and($manifest->navigation->items)->toBe([]);
 });
+
+it('collects redirects from docs.yaml and redirect_from', function () {
+    expect(load('handbook')->redirects)->toBe(['welcome' => 'onboarding/first-day'])
+        ->and(load('widgets/2.x')->redirect('/components/buttons/'))->toBe('components/button')
+        ->and(load('widgets/2.x')->redirect('components/modal'))->toBeNull();
+});
+
+it('keeps absolute redirect targets and never shadows a page', function () {
+    $this->docs = docsFolder([
+        'docs.yaml' => "redirects:\n  old: https://example.com/new\n  /legacy/: /elsewhere\n  page: other\n",
+        'page.md' => '# Page',
+    ]);
+
+    expect((new Loader)->load(new PathSource($this->docs))->redirects)
+        ->toBe(['old' => 'https://example.com/new', 'legacy' => '/elsewhere']);
+});
+
+it('fails on malformed redirects', function () {
+    $this->docs = docsFolder(['docs.yaml' => "redirects:\n  - old\n  - [new]\n"]);
+
+    (new Loader)->load(new PathSource($this->docs));
+})->throws(InvalidContent::class, 'The [redirects] key in [docs.yaml] must be a map of old paths to new paths or URLs.');
+
+it('reads the version declaration from docs.yaml', function () {
+    $this->docs = docsFolder(['docs.yaml' => "versions: folders\n"]);
+
+    expect((new Loader)->versions(new PathSource($this->docs)))->toBe('folders')
+        ->and((new Loader)->versions(new PathSource(TestCase::fixture('handbook'))))->toBeNull();
+});
