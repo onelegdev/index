@@ -117,7 +117,7 @@ it('caches the index and rebuilds it when a page changes', function () {
 it('builds and clears search indexes with index:cache and index:clear', function () {
     $this->withProjects(searchWidgets());
 
-    $this->artisan('index:cache')->expectsOutputToContain('Built the search index of 4 versions.')->assertSuccessful();
+    $this->artisan('index:cache')->expectsOutputToContain('Cached the manifest and search index of 4 versions.')->assertSuccessful();
 
     expect(Cache::get('index:search:widgets:1.3.x'))->toBeArray()
         ->and(Cache::get('index:search:widgets:0.x'))->toBeArray();

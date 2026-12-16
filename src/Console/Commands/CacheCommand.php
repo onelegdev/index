@@ -16,7 +16,7 @@ final class CacheCommand extends Command
 {
     protected $signature = 'index:cache';
 
-    protected $description = 'Build the search index of every version of every project; runs as part of optimize';
+    protected $description = 'Build the manifest and search index of every version of every project; runs as part of optimize';
 
     public function handle(Index $index, Indexer $indexer): int
     {
@@ -28,6 +28,7 @@ final class CacheCommand extends Command
                 $versions = $index->versions($project);
 
                 foreach ($versions->isVersioned() ? $versions->all() : [null] as $version) {
+                    $index->manifest($project, $version);
                     $indexer->build($project, $version);
                     $built++;
                 }
@@ -37,7 +38,7 @@ final class CacheCommand extends Command
             }
         }
 
-        $this->components->info(sprintf('Built the search index of %d %s.', $built, Str::plural('version', $built)));
+        $this->components->info(sprintf('Cached the manifest and search index of %d %s.', $built, Str::plural('version', $built)));
 
         return $failed ? self::FAILURE : self::SUCCESS;
     }

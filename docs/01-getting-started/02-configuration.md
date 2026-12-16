@@ -27,6 +27,8 @@ Each entry under `projects` in `config/index.php` is one documented project with
 
 `versions` and `default` are described under [versions](/docs/writing-docs/versions), `kit` under [kits](/docs/customizing/kits), and `package` under [live code](/docs/writing-docs/live-code): it names the Composer package whose installed version runs examples live.
 
+The `path` driver reads docs from a folder of this app. The `disk` and `git` drivers serve docs that a package's CI publishes or that the app pulls from git, as described under [delivering docs](/docs/serving/delivering-docs).
+
 ## Routes
 
 Every project gets one route group, named `index.{project}.*`, so `php artisan route:cache` works. Use `prefix`, `domain` or both to place it, for example on a subdomain:
@@ -55,7 +57,7 @@ The page receives `$slot` and `$title`, the same variables a Livewire page passe
 
 ## Trust
 
-Markdown is rendered with raw HTML allowed, and its examples and component tags run as Blade on your server. Set `trusted` to `false` for docs you don't control: their HTML is escaped and their examples show as source.
+Markdown is rendered with raw HTML allowed, and its examples and component tags run as Blade on your server. Set `trusted` to `false` for docs you don't control: their HTML is escaped and their examples show as source. Projects with the `disk` or `git` driver are untrusted unless they set `trusted` to `true`.
 
 ## Access
 

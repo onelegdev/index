@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Onelegdev\Index\Delivery;
+
+/**
+ * Signs and verifies webhook requests with the shared secret.
+ *
+ * Index's own requests send `X-Index-Signature: t={timestamp},v1={hmac}`,
+ * an HMAC-SHA256 of the timestamp and body, and are refused once they are
+ * five minutes old, so a captured upload can't be replayed. GitHub's push
+ * webhooks send `X-Hub-Signature-256: sha256={hmac}` of the body alone.
+ */
+final class Signature
+{
+    public const string HEADER = 'X-Index-Signature';
+
+    public const string GITHUB_HEADER = 'X-Hub-Signature-256';
+
+    public const int TOLERANCE = 300;
+
+    public static function sign(string $body, string $secret, ?int $timestamp = null): string
+    {
+        $timestamp ??= time();
+
+        return 't='.$timestamp.',v1='.hash_hmac('sha256', $timestamp.'.'.$body, $secret);
+    }
+
+    public static function verify(string $header, string $body, string $secret, ?int $now = null): bool
+    {
+        if (preg_match('/^t=(\d+),v1=([a-f0-9]{64})$/', trim($header), $match) !== 1) {
+            return false;
+        }
+
+        if (abs(($now ?? time()) - (int) $match[1]) > self::TOLERANCE) {
+            return false;
+        }
+
+        return hash_equals(hash_hmac('sha256', $match[1].'.'.$body, $secret), $match[2]);
+    }
+
+    public static function verifyGitHub(string $header, string $body, string $secret): bool
+    {
+        return preg_match('/^sha256=([a-f0-9]{64})$/', trim($header), $match) === 1
+            && hash_equals(hash_hmac('sha256', $body, $secret), $match[1]);
+    }
+}

@@ -26,6 +26,11 @@
 - Add page actions to copy a page as Markdown or open it in Claude or ChatGPT.
 - Add canonical URLs that point at the latest page, `Link` headers, and a sitemap per project.
 - Keep the Flux Pro accordion view out of the `index` view namespace, so `php artisan view:cache` works without Flux Pro.
+- Add `php artisan index:publish`, which bundles a version's docs and fresh example snapshots, labelled from the branch alias, branch or tag, and uploads it to a docs site's webhook or writes it into a bucket.
+- Add `disk` projects, which serve the versions delivered to the `INDEX_DISK` storage disk, and a signed webhook that stores bundles, clears caches and queues pulls, also from GitHub push events.
+- Add `git` projects and `php artisan index:pull`, which shallow-clones each configured ref and keeps only its docs folder, skipping refs whose commit hasn't moved.
+- Cache manifests, delivered bundles and their rendered pages in the cache store, so a bucket is read once per revision; `index:cache` and `index:clear` cover them.
+- Run the examples of a delivered version when its `package` is installed. Delivered projects are untrusted unless they set `trusted`.
 
 
 ## [v0.1.0](https://github.com/onelegdev/index/compare/...v0.1.0) - 202x-xx-xx

@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Onelegdev\Index\Console\Commands;
+
+use DateTimeImmutable;
+use Illuminate\Console\Command;
+use Illuminate\Http\Client\Factory as Http;
+use Illuminate\Http\Client\Response;
+use Illuminate\Process\Factory as Process;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+use Onelegdev\Index\Delivery\Signature;
+use Onelegdev\Index\Delivery\VersionLabel;
+use Onelegdev\Index\Examples\ExampleRepository;
+use Onelegdev\Index\Examples\Snapshotter;
+use Onelegdev\Index\Index;
+use Onelegdev\Index\Projects\Project;
+use Onelegdev\Index\Sources\Bundle;
+use Onelegdev\Index\Sources\BundleStore;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Throwable;
+
+#[AsCommand(name: 'index:publish')]
+final class PublishCommand extends Command
+{
+    protected $signature = 'index:publish
+        {project : The project handle, on this app and on the docs site}
+        {--label= : The version to publish as, such as 1.x; read from composer.json\'s branch alias, the branch or the tag when left out}
+        {--url= : The docs site\'s webhook URL, to upload the bundle to or, with --disk, to call afterwards}
+        {--disk= : A filesystem disk that the docs site reads, such as a bucket, to write the bundle into}';
+
+    protected $description = 'Bundle this version\'s docs and example snapshots, and deliver them to a docs site';
+
+    public function handle(Index $index, Snapshotter $snapshotter, BundleStore $store, Http $http, Process $process): int
+    {
+        $url = $this->stringOption('url');
+        $disk = $this->stringOption('disk');
+        $secret = config('index.webhook.secret');
+        $secret = is_string($secret) && $secret !== '' ? $secret : null;
+
+        if ($url === null && $disk === null) {
+            $this->components->error('Give the docs site\'s webhook with --url, or a disk it reads with --disk.');
+
+            return self::FAILURE;
+        }
+
+        if ($url !== null && $secret === null) {
+            $this->components->error('Set INDEX_WEBHOOK_SECRET to the docs site\'s secret, so the webhook accepts the request.');
+
+            return self::FAILURE;
+        }
+
+        try {
+            $project = $index->project((string) $this->argument('project'));
+
+            if ($index->versions($project)->isVersioned()) {
+                throw new InvalidArgumentException("Index project [{$project->handle}] keeps its versions as folders. Publishing every folder in one bundle isn't supported yet: publish from each version's branch.");
+            }
+
+            $label = $this->stringOption('label') ?? VersionLabel::resolve($this->composer(), $this->branch($process), $this->tag($process));
+            $bundle = $this->bundle($index, $snapshotter, $project, $label);
+        } catch (Throwable $e) {
+            $this->components->error($e->getMessage());
+
+            return self::FAILURE;
+        }
+
+        $summary = sprintf('%s %s (%d %s, revision %s)', $project->title, $bundle->version, count($bundle->files), Str::plural('file', count($bundle->files)), substr($bundle->revision, 0, 12));
+
+        try {
+            if ($disk !== null) {
+                $store->put($bundle, $disk);
+                $this->components->info("Wrote {$summary} to the [{$disk}] disk.");
+
+                if ($url === null) {
+                    $this->components->warn('The docs site keeps serving its cached copy until its cache is cleared: pass --url to have it cleared now.');
+
+                    return self::SUCCESS;
+                }
+
+                $this->send($http, $url, (string) $secret, 'clear', (string) json_encode(['project' => $bundle->project, 'version' => $bundle->version]), 'application/json');
+                $this->components->info('The docs site cleared its cache for that version.');
+
+                return self::SUCCESS;
+            }
+
+            $this->send($http, (string) $url, (string) $secret, 'bundle', $bundle->encode(), 'application/octet-stream');
+        } catch (Throwable $e) {
+            $this->components->error($e->getMessage());
+
+            return self::FAILURE;
+        }
+
+        $this->components->info("Published {$summary} to [{$url}].");
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Every file of the docs folder, with fresh snapshots of its examples in
+     * place of any committed ones.
+     */
+    private function bundle(Index $index, Snapshotter $snapshotter, Project $project, string $label): Bundle
+    {
+        $source = $index->source($project);
+        $files = [];
+
+        foreach ($source->files() as $file) {
+            if (! str_starts_with($file, ExampleRepository::SNAPSHOTS.'/')) {
+                $files[$file] = $source->get($file);
+            }
+        }
+
+        if ($files === []) {
+            throw new InvalidArgumentException("Index project [{$project->handle}] has no docs to publish.");
+        }
+
+        $snapshots = $project->trusted ? $snapshotter->capture($project, null) : [];
+
+        if ($snapshots !== []) {
+            $this->components->info(sprintf('Captured %d %s.', count($snapshots), Str::plural('snapshot', count($snapshots))));
+        }
+
+        $files = [...$files, ...$snapshots];
+        ksort($files, SORT_STRING);
+
+        return new Bundle($project->handle, $label, $files, Bundle::hash($files), null, new DateTimeImmutable);
+    }
+
+    private function send(Http $http, string $url, string $secret, string $event, string $body, string $type): Response
+    {
+        $response = $http->timeout(120)
+            ->withHeaders(['X-Index-Event' => $event, Signature::HEADER => Signature::sign($body, $secret), 'Accept' => 'application/json'])
+            ->withBody($body, $type)
+            ->post($url);
+
+        if ($response->failed()) {
+            $message = $response->json('message');
+
+            throw new InvalidArgumentException(sprintf('The docs site answered %d%s.', $response->status(), is_string($message) ? ': '.$message : ''));
+        }
+
+        return $response;
+    }
+
+    /**
+     * @return array<array-key, mixed>|null
+     */
+    private function composer(): ?array
+    {
+        $file = $this->root().'/composer.json';
+        $composer = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+
+        return is_array($composer) ? $composer : null;
+    }
+
+    /**
+     * GitHub Actions names the branch or tag it builds; elsewhere git does,
+     * unless the checkout is detached.
+     */
+    private function branch(Process $process): ?string
+    {
+        if (getenv('GITHUB_REF_TYPE') !== false) {
+            return getenv('GITHUB_REF_TYPE') === 'branch' ? ($this->env('GITHUB_HEAD_REF') ?? $this->env('GITHUB_REF_NAME')) : null;
+        }
+
+        return $this->git($process, ['git', 'symbolic-ref', '--short', '-q', 'HEAD']);
+    }
+
+    private function tag(Process $process): ?string
+    {
+        if (getenv('GITHUB_REF_TYPE') !== false) {
+            return getenv('GITHUB_REF_TYPE') === 'tag' ? $this->env('GITHUB_REF_NAME') : null;
+        }
+
+        return $this->git($process, ['git', 'describe', '--tags', '--exact-match', 'HEAD']);
+    }
+
+    /**
+     * @param  list<string>  $command
+     */
+    private function git(Process $process, array $command): ?string
+    {
+        $result = $process->newPendingProcess()->path($this->root())->run($command);
+        $output = trim($result->output());
+
+        return $result->successful() && $output !== '' ? $output : null;
+    }
+
+    private function env(string $name): ?string
+    {
+        $value = getenv($name);
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    private function root(): string
+    {
+        return defined('TESTBENCH_WORKING_PATH') ? (string) constant('TESTBENCH_WORKING_PATH') : base_path();
+    }
+
+    private function stringOption(string $name): ?string
+    {
+        $value = $this->option($name);
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+}

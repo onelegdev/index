@@ -22,11 +22,13 @@ return [
     |     'package' => null,         // e.g. 'acme/widgets'; its installed version runs examples live
     |     'trusted' => true,         // path sources are trusted; git and disk must opt in
     |     'source' => [
-    |         'driver' => 'path',    // path, git or disk
+    |         'driver' => 'path',    // path; disk for bundles from index:publish;
+    |                                // git, with 'url' and 'path' => 'docs', for index:pull
     |         'path' => resource_path('docs/widgets'),
     |     ],
     |     'versions' => null,        // null (unversioned), 'folders', a list of folders,
-    |                                // or label => ['ref' => ..., 'status' => ...] for git
+    |                                // or label => ['ref' => ..., 'status' => ...]; a disk
+    |                                // project serves what it receives, with these options
     | ],
     |
     */
@@ -38,8 +40,9 @@ return [
     | Storage
     |--------------------------------------------------------------------------
     |
-    | The filesystem disk where pushed bundles and pulled git refs are kept.
-    | Use "local" on a server with a persistent disk and a bucket elsewhere.
+    | The filesystem disk where pushed bundles and pulled git refs are kept:
+    | "local" on a server with a persistent disk, a bucket where the disk
+    | resets on deploy or isn't shared between servers, as on Laravel Cloud.
     |
     */
 
@@ -53,9 +56,10 @@ return [
     | Cache
     |--------------------------------------------------------------------------
     |
-    | Search indexes live in this cache store, never next to the docs files;
-    | `php artisan index:cache` builds them during `optimize`. Null uses the
-    | application's default store.
+    | Manifests, search indexes, delivered bundles and their rendered pages
+    | live in this cache store, never next to the docs files, so a bucket
+    | isn't read on every request. `php artisan index:cache` builds them
+    | during `optimize`. Null uses the application's default store.
     |
     */
 
@@ -68,13 +72,16 @@ return [
     | Webhook
     |--------------------------------------------------------------------------
     |
-    | The webhook accepts bundles and pull requests from a package's CI. It
-    | is enabled when a secret is set, and every request must be signed.
+    | The webhook accepts bundles from `index:publish`, and push events from
+    | GitHub or a package's CI that queue `index:pull`. It is enabled when a
+    | secret is set, and every request must be signed with it. The package's
+    | CI keeps the same secret to sign what it sends.
     |
     */
 
     'webhook' => [
         'secret' => env('INDEX_WEBHOOK_SECRET'),
+        'path' => 'index/webhook',
     ],
 
     /*

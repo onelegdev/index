@@ -12,10 +12,46 @@ final readonly class RenderedMarkdown
     /**
      * @param  list<Heading>  $headings  Level two and three headings, in order
      * @param  bool  $hasTitle  Whether the Markdown has its own level-one heading
+     * @param  bool  $live  Whether Blade ran while rendering, so the HTML may differ between requests
      */
     public function __construct(
         public string $html,
         public array $headings,
         public bool $hasTitle,
+        public bool $live = false,
     ) {}
+
+    /**
+     * @return array{html: string, headings: list<array{int, string, string}>, has_title: bool}
+     */
+    public function toArray(): array
+    {
+        return [
+            'html' => $this->html,
+            'headings' => array_map(fn (Heading $heading): array => [$heading->level, $heading->id, $heading->text], $this->headings),
+            'has_title' => $this->hasTitle,
+        ];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data  As toArray() returns it
+     */
+    public static function fromArray(array $data): ?self
+    {
+        if (! is_string($data['html'] ?? null) || ! is_array($data['headings'] ?? null)) {
+            return null;
+        }
+
+        $headings = [];
+
+        foreach ($data['headings'] as $heading) {
+            if (! is_array($heading) || count($heading) !== 3) {
+                return null;
+            }
+
+            $headings[] = new Heading((int) $heading[0], (string) $heading[1], (string) $heading[2]);
+        }
+
+        return new self($data['html'], $headings, (bool) ($data['has_title'] ?? false));
+    }
 }

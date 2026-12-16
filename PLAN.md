@@ -4,7 +4,7 @@
 
 A Livewire-native documentation engine for Laravel. It renders Markdown docs inside a real Laravel app: in that app's layout, with runnable component examples, several versions per project and several projects per site.
 
-This page collects what comparable tools do well and proposes how the package is structured. M0 (groundwork), M1 (one version renders), M2 (versions and projects), M3 (live code), M4 (kits) and M5 (search and agent outputs) are done. Index's own `docs/` renders at `/docs` under `composer serve`, with a generated sidebar, containers, Phiki highlighting, a table of contents, the default kit, app and standalone layouts and live reload (Laravel 12 and 13, PHP 8.3+, Testbench workbench). Declared version folders are ordered with `composer/semver`, get roles, banners, aliases and a same-page version menu, and are gated by `viewIndex`. Live Blade and Livewire examples, `+live` fences, snippet imports and component tags run in trusted docs, other versions show snapshots from `index:snapshot`, and `index:check` fails on broken docs. Every component renders through the project's kit (default, Flux or one scaffolded by `index:kit`), and props playgrounds let readers change a component's declared props. A ⌘K dialog searches the reader's version, and every page has a Markdown twin, `llms.txt`, page actions, a canonical URL and a place in its project's sitemap.
+This page collects what comparable tools do well and proposes how the package is structured. M0 (groundwork), M1 (one version renders), M2 (versions and projects), M3 (live code), M4 (kits), M5 (search and agent outputs) and M6 (remote sources) are done. Index's own `docs/` renders at `/docs` under `composer serve`, with a generated sidebar, containers, Phiki highlighting, a table of contents, the default kit, app and standalone layouts and live reload (Laravel 12 and 13, PHP 8.3+, Testbench workbench). Declared version folders are ordered with `composer/semver`, get roles, banners, aliases and a same-page version menu, and are gated by `viewIndex`. Live Blade and Livewire examples, `+live` fences, snippet imports and component tags run in trusted docs, other versions show snapshots from `index:snapshot`, and `index:check` fails on broken docs. Every component renders through the project's kit (default, Flux or one scaffolded by `index:kit`), and props playgrounds let readers change a component's declared props. A ⌘K dialog searches the reader's version, and every page has a Markdown twin, `llms.txt`, page actions, a canonical URL and a place in its project's sitemap. A docs site serves `disk` projects that a package's CI publishes with `index:publish` to a signed webhook or straight into a bucket, and `git` projects that `index:pull` fetches, with bundles, manifests and pages cached so the storage disk is read once per revision.
 
 ## Contents
 
@@ -119,7 +119,7 @@ The docs site never needs access to the package repository, and each version's s
 }
 ```
 
-With this alias, a push to `main` publishes `1.x`. A branch named `1.x` publishes as `1.x` without an alias, and a tag such as `v3.0.0-beta.2` publishes as `3.0.0-beta.2`. `--version=1.x` overrides all of these, which helps when the CI checkout is detached and Composer can't tell the branch. When 2.0 starts, branch `1.x` off `main` and change the alias on `main` to `2.x-dev`, as Livewire and Filament do.
+With this alias, a push to `main` publishes `1.x`. A branch named `1.x` publishes as `1.x` without an alias, and a tag such as `v3.0.0-beta.2` publishes as `3.0.0-beta.2`. `--label=1.x` overrides all of these, which helps when the CI checkout is detached and Composer can't tell the branch. (Symfony reserves `--version` for every Artisan command, so the option is `--label`.) When 2.0 starts, branch `1.x` off `main` and change the alias on `main` to `2.x-dev`, as Livewire and Filament do.
 
 Pushed bundles carry their own label, so the docs site's config lists only the project, not its versions.
 
@@ -215,7 +215,7 @@ HTML response  (Livewire only in search and examples)
 
 Only component tags, examples and `+live` fences survive as live Blade. Everything else — including `{{ $user->name }}` inside a code sample about Blade — reaches the view as data that is echoed and never compiled, so documentation about Blade can't execute by accident.
 
-- **Production.** `php artisan optimize` runs `index:cache`, registered through `ServiceProvider::optimizes()`. It compiles each project's search index (since M5) and, from M6, its manifest (versions, navigation, redirects) into Laravel's cache store rather than local files, so it works on hosts whose filesystem is ephemeral (§2). Rendered pages are cached there too, so a `disk` source isn't read on every request.
+- **Production.** `php artisan optimize` runs `index:cache`, registered through `ServiceProvider::optimizes()`. It compiles each project's search index and manifest (versions, navigation, redirects) into Laravel's cache store rather than local files, so it works on hosts whose filesystem is ephemeral (§2). Rendered pages are cached there too, so a `disk` source isn't read on every request.
 - **Local and workbench.** Nothing is cached. Pages rebuild on request, and a fingerprint of docs file modification times drives live reload.
 - **Navigation.** Links use `wire:navigate` and the sidebar sits inside `@persist`, so moving between pages keeps its scroll position without a full reload.
 
@@ -505,8 +505,8 @@ This repository uses the same path: Index's own `docs/` folder is what `composer
 | Command | What it does |
 |---|---|
 | `index:install` | Publishes config, detects the app layout and prints the Tailwind `@source` line |
-| `index:cache`, `index:clear` | Builds or clears search indexes, and from M6 manifests; runs as part of `optimize` and `optimize:clear` |
-| `index:publish {project} {--version=} {--url=} {--disk=}` | Runs in the package's CI. Builds a bundle — Markdown, assets, snapshots, manifest — labelled from the branch alias in `composer.json`, the branch or tag name, or `--version`. With `--url` it uploads the bundle to the docs site's webhook. With `--disk` it writes the bundle into a bucket, then calls the webhook. With `versions: folders` in `docs.yaml` it bundles every version folder instead |
+| `index:cache`, `index:clear` | Builds or clears manifests and search indexes; `index:clear` also drops delivered bundles and rendered pages. Runs as part of `optimize` and `optimize:clear` |
+| `index:publish {project} {--label=} {--url=} {--disk=}` | Runs in the package's CI. Builds a bundle — Markdown, assets, snapshots, manifest — labelled from the branch alias in `composer.json`, the branch or tag name, or `--label`. With `--url` it uploads the bundle to the docs site's webhook. With `--disk` it writes the bundle into a bucket, then calls the webhook. With `versions: folders` in `docs.yaml` it bundles every version folder instead |
 | `index:pull {project?} {--ref=}` | Runs on the docs site, from the scheduler, a deploy script or a queued webhook job. Fetches configured git refs, docs folder only, onto the storage disk |
 | `index:snapshot {project} {version}` | Renders every example in a version folder against the installed code and writes the snapshots to that folder's `.snapshots/`, to be committed. Run it just before a newer version takes over |
 | `index:check` | Fails on broken links, invalid frontmatter, missing redirects and examples that throw. Warns when a version that isn't installed has examples but no snapshots |
@@ -566,6 +566,7 @@ This milestone adds:
 - installed-version detection.
 
 *Done when* one docs site serves two projects published from separate repositories, with only `INDEX_DISK` changing between a single Forge server and Laravel Cloud. On both hosts, a docs change must go live without redeploying the site.
+*Shipped:* Each delivered version is one gzipped JSON bundle (`index/{project}/{label}/{revision}.bundle`, base64 file contents, so no zip extension) next to a `versions.json` that names the current revision; a new revision is written before `versions.json` points at it, deliveries to one project take turns under a cache lock, and the old bundle is deleted. Both drivers read through `DiskSource`, whose folders are the delivered labels; a `disk` project serves what it receives, with options from its config, and a `git` project maps labels to refs. The bundle store keeps `versions.json` and each bundle in the cache store, keyed by revision, and remembers them for one request (it's bound `scoped`, for Octane). Manifests are cached as plain arrays for every source outside `local`, keyed by the source's fingerprint; rendered pages only for delivered sources, under a generation that `index:clear` replaces, and never when Blade ran. `index:publish` bundles the project's docs with fresh snapshots from a `Snapshotter` that `index:snapshot` now shares, labels them through `VersionLabel` (on GitHub Actions from `GITHUB_REF_TYPE`/`GITHUB_REF_NAME`, otherwise from git) and either uploads them or writes them with `--disk` and then sends a `clear` event. The webhook (`POST index/webhook`, only with a secret) takes `bundle`, `clear` and `pull` events signed as `t=…,v1=…` over the timestamp and body, refused after five minutes, and GitHub `push` and `ping` events signed with `X-Hub-Signature-256`; pushes queue a unique `PullDocs` job for every git project with a version on that ref of that repository. `index:pull` runs `git ls-remote` first and skips refs whose commit is already stored, otherwise shallow-clones the ref, keeps the docs folder and stores the commit as the revision; it removes stored versions that left the config, rejects refs that could be read as git options, and masks credentials in errors. Delivered projects are untrusted by default and run examples only for the version matching their installed `package` (latest no longer runs live without one), writing that bundle's `examples/` to `storage/framework/index` once per revision. Folder bundles (D6) are refused by `index:publish` for now. The hosting checks under the risks below weren't redone against current documentation.
 
 **M7 — First release**
 Index's own docs, README, regenerated Boost skill, changelog and a `0.1.0` tag.
@@ -578,6 +579,7 @@ Each milestone leans on the repository's local skills: `package-scaffold` for pr
 **D1 — How docs reach the docs site**
 Pushing bundles works on every host — your own server, Forge and Laravel Cloud — with private repositories, and it's the only way older versions get example snapshots. Pulling git refs needs no CI setup, but the site needs repository access.
 *Recommend:* bundles first in M6, as the default; git pull straight after, for docs without live examples.
+*Done in M6:* both ship.
 
 **D2 — Static export**
 Should Index also export plain HTML for hosts like GitHub Pages?
@@ -602,6 +604,7 @@ Should a package be able to keep every version as a folder on one branch instead
 - publish and check need tests in both modes.
 
 *Recommend:* support it after branch publishing in M6. Declare the mode, and never mix modes within a project.
+*Status:* not built yet. `index:publish` refuses a project that keeps its versions as folders.
 
 ### Risks to test first
 

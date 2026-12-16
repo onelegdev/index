@@ -110,6 +110,7 @@ final class Renderer
             html: $html,
             headings: $headings,
             hasTitle: $hasTitle,
+            live: $fragments !== [],
         );
     }
 
