@@ -11,6 +11,11 @@
 - Give versions roles (latest, next, pre-release, maintained, unmaintained) with banners, `noindex` for unmaintained versions, and `latest`, `next` and custom aliases.
 - Add a version menu that keeps the reader on the same page, following `redirect_from`.
 - Fill `{{version}}` in links, redirect moved pages from `redirect_from` and `docs.yaml` `redirects`, and check a `viewIndex` gate per project and version.
+- Run Blade and Livewire examples from a version's `examples/` folder beside their source with `<x-index::example>`, and `blade +live` fences above theirs.
+- Render `<x-…>` and `<livewire:…>` tags written in trusted Markdown as Blade, while all other text stays inert. Untrusted projects show examples as source.
+- Import snippets and regions of files with `<<< path#region {lines}`, and show a `since` badge from frontmatter or `<x-index::since>`.
+- Run the installed version's examples live, matching the project's `package` and its branch aliases. Show other versions as static snapshots stored by `php artisan index:snapshot`.
+- Add `php artisan index:check`, which renders every page and example, follows internal links and checks redirects.
 
 
 ## [v0.1.0](https://github.com/onelegdev/index/compare/...v0.1.0) - 202x-xx-xx

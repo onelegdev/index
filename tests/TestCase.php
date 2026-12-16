@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Onelegdev\Index\Tests;
 
+use Illuminate\Support\Facades\Blade;
 use Livewire\LivewireServiceProvider;
 use Onelegdev\Index\IndexServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
@@ -16,6 +17,14 @@ abstract class TestCase extends Orchestra
             LivewireServiceProvider::class,
             IndexServiceProvider::class,
         ];
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The fixture projects' examples use the components of a package named widgets.
+        Blade::anonymousComponentPath(__DIR__.'/Fixtures/components/widgets', 'widgets');
     }
 
     protected function defineEnvironment($app): void

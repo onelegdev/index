@@ -6,6 +6,8 @@ namespace Onelegdev\Index;
 
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use Onelegdev\Index\Console\Commands\CheckCommand;
+use Onelegdev\Index\Console\Commands\SnapshotCommand;
 use Onelegdev\Index\Livewire\LiveReload;
 use Onelegdev\Index\Markdown\Renderer;
 
@@ -35,9 +37,17 @@ class IndexServiceProvider extends ServiceProvider
 
         Livewire::component('index-live-reload', LiveReload::class);
 
+        // Livewire must find live examples again on every request that updates one.
+        $this->app->booted(fn () => $this->app->make(Index::class)->registerExamples());
+
         if (! $this->app->runningInConsole()) {
             return;
         }
+
+        $this->commands([
+            CheckCommand::class,
+            SnapshotCommand::class,
+        ]);
 
         $this->publishes([
             __DIR__.'/../config/index.php' => config_path('index.php'),

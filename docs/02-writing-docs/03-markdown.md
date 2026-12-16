@@ -60,4 +60,4 @@ return [
 
 ## Blade stays text
 
-Docs often show Blade, so nothing in Markdown is compiled as Blade. `{{ $user->name }}`, `@if` and `hello@example.com` render exactly as written.
+Docs often show Blade, so text in Markdown is never compiled as Blade. `{{ $user->name }}`, `@if` and `hello@example.com` render exactly as written. Only component tags, live examples and `+live` fences run; see [live code](/docs/writing-docs/live-code).

@@ -10,6 +10,10 @@ return [
     'previous' => 'Previous',
     'next' => 'Next',
     'details' => 'Details',
+    'since' => 'Since :version',
+    'examples' => [
+        'static' => 'Static preview',
+    ],
     'callouts' => [
         'note' => 'Note',
         'info' => 'Info',

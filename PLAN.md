@@ -4,7 +4,7 @@
 
 A Livewire-native documentation engine for Laravel. It renders Markdown docs inside a real Laravel app: in that app's layout, with runnable component examples, several versions per project and several projects per site.
 
-This page collects what comparable tools do well and proposes how the package is structured. M0 (groundwork), M1 (one version renders) and M2 (versions and projects) are done. Index's own `docs/` renders at `/docs` under `composer serve`, with a generated sidebar, containers, Phiki highlighting, a table of contents, the default kit, app and standalone layouts and live reload (Laravel 12 and 13, PHP 8.3+, Testbench workbench). Declared version folders are ordered with `composer/semver`, get roles, banners, aliases and a same-page version menu, and are gated by `viewIndex`.
+This page collects what comparable tools do well and proposes how the package is structured. M0 (groundwork), M1 (one version renders), M2 (versions and projects) and M3 (live code) are done. Index's own `docs/` renders at `/docs` under `composer serve`, with a generated sidebar, containers, Phiki highlighting, a table of contents, the default kit, app and standalone layouts and live reload (Laravel 12 and 13, PHP 8.3+, Testbench workbench). Declared version folders are ordered with `composer/semver`, get roles, banners, aliases and a same-page version menu, and are gated by `viewIndex`. Live Blade and Livewire examples, `+live` fences, snippet imports and component tags run in trusted docs, other versions show snapshots from `index:snapshot`, and `index:check` fails on broken docs.
 
 ## Contents
 
@@ -200,7 +200,7 @@ page.md  (YAML frontmatter + Markdown) ──served raw──▶ page.md · llms
    ▼
 HTML with component tags  (<x-…>  <livewire:…>)
    │
-   │ escape  {{ }} and @directives in text and code become inert
+   │ escape  only those tags stay Blade; all other HTML is passed in as data
    ▼
 Blade view  (compiled once, cached like any view)
    │
@@ -213,7 +213,7 @@ Page content  (plus sidebar, table of contents, pager)
 HTML response  (Livewire only in search and examples)
 ```
 
-Only component tags survive as live Blade. Everything else — including `{{ $user->name }}` inside a code sample about Blade — is made inert before compilation, so documentation about Blade can't execute by accident.
+Only component tags, examples and `+live` fences survive as live Blade. Everything else — including `{{ $user->name }}` inside a code sample about Blade — reaches the view as data that is echoed and never compiled, so documentation about Blade can't execute by accident.
 
 - **Production.** `php artisan optimize` runs `index:cache`, registered through `ServiceProvider::optimizes()`. It compiles each project's manifest (versions, navigation, redirects) and search index into Laravel's cache store rather than local files, so it works on hosts whose filesystem is ephemeral (§2). Rendered pages are cached there too, so a `disk` source isn't read on every request.
 - **Local and workbench.** Nothing is cached. Pages rebuild on request, and a fingerprint of docs file modification times drives live reload.
@@ -545,6 +545,7 @@ Version value object, declared version folders, roles, banners, aliases, version
 **M3 — Live code**
 Blade escaping, `+live` blocks, `<x-index::example>`, snippet imports, Livewire example namespaces, snapshots, `index:snapshot`, root-package version detection, `index:check`.
 *Done when* a Livewire counter works in the workbench and appears as a static preview for a version that isn't installed.
+*Shipped:* The escaper never rewrites text. Live pieces become placeholders that carry a per-render nonce; every run of HTML between them is handed to the Blade view as data and echoed raw, so `@`, `{{`, `@verbatim` and `<?php` stay text wherever they appear. Pages without live pieces skip Blade. CommonMark doesn't treat `x-index::callout` or `livewire:counter` as HTML tag names, so Index parses component tags itself, as blocks and inline, and still applies GitHub Flavored Markdown's disallowed-tag filter around them. `<x-index::example>` must sit on a line of its own and is handled while parsing, so untrusted projects show it as source. Each live version's `examples/` folder is registered as a view and Livewire namespace (`index-widgets-2-x`) when the app boots, so Livewire finds the components again on update requests. Without `package`, latest runs live. With it, the version that covers the installed version or one of its aliases runs live, the most specific label first. For the root package, the branch alias is also read from its `composer.json`. `+live` snapshots are keyed by a hash of their code, so an edited block shows its source until the version is frozen again. Snapshots drop every `wire:` attribute.
 
 **M4 — Kits**
 Kit resolver, component contract tests, Flux kit with fallbacks, `index:kit`, props playground.
@@ -602,9 +603,9 @@ Should a package be able to keep every version as a folder on one branch instead
 
 ### Risks to test first
 
-- Registering Livewire single-file components from a docs folder per version. `Livewire::addNamespace()` is documented for packages; confirm it accepts paths added at runtime.
+- ~~Registering Livewire single-file components from a docs folder per version.~~ Settled in M3: Livewire 4.4's finder reads namespaces when it resolves a name, so `Livewire::addNamespace()` works at any time. Index registers live versions while booting, because update requests resolve the component again.
 - Phiki 2.2.1 calls `mb_ereg_*`, which PHP 8.6 deprecates. Highlighting works, but each call raises deprecation notices that Laravel logs. Watch for a Phiki release that drops `mb_ereg`.
-- Escaping edge cases: `@` in `@tailwindcss/vite` and email addresses, `{{` in Alpine and Vue samples, `@verbatim` inside examples.
+- ~~Escaping edge cases: `@` in `@tailwindcss/vite` and email addresses, `{{` in Alpine and Vue samples, `@verbatim` inside examples.~~ Settled in M3: text is never compiled, so none of these reach Blade. Example files and `+live` fences are compiled as written, as they're meant to be.
 - App layouts vary. Some have no `title` slot or `head` stack; `index:install` should detect that and explain the fix.
 - Tailwind in host apps: kit views must be scannable, and an app's prefix or theme can clash with the defaults.
 - Hosting details. Before M6, check these against current documentation:
