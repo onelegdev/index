@@ -19,7 +19,16 @@ return [
     ],
     'banner' => [
         'next' => 'You are reading the documentation for an upcoming release.',
+        'pre-release' => 'You are reading the documentation for a pre-release.',
         'maintained' => 'You are reading the documentation for an older version.',
         'unmaintained' => 'This version is no longer maintained.',
+        'latest' => 'Go to the latest version',
+    ],
+    'versions' => [
+        'label' => 'Version',
+        'pre_releases' => 'Pre-releases',
+        'latest' => 'Latest',
+        'next' => 'Next',
+        'unmaintained' => 'Unmaintained',
     ],
 ];

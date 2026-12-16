@@ -137,3 +137,22 @@ it('allows raw HTML from trusted sources and escapes it from untrusted ones', fu
 it('never renders unsafe links', function () {
     expect(markdown('[Click](javascript:alert(1))')->html)->not->toContain('javascript:');
 });
+
+it('fills {{version}} in link URLs only', function () {
+    $markdown = "[Install](/docs/widgets/{{version}}/installation) and `/docs/{{version}}/x`\n\n```md\n[Install](/docs/{{version}}/installation)\n```";
+    $html = app(Renderer::class)->render($markdown, version: '1.3.x')->html;
+
+    expect($html)->toContain('href="/docs/widgets/1.3.x/installation"')
+        ->toContain('<code>/docs/{{version}}/x</code>')
+        ->toContain('{{version}}/installation');
+});
+
+it('drops the {{version}} segment for latest and unversioned pages', function (string $url, string $expected) {
+    expect(Renderer::versionUrl($url, null))->toBe($expected);
+})->with([
+    ['/docs/{{version}}/installation', '/docs/installation'],
+    ['/docs/%7B%7Bversion%7D%7D', '/docs'],
+    ['{{version}}/installation', 'installation'],
+    ['/docs/{{version}}#intro', '/docs#intro'],
+    ['/docs/installation', '/docs/installation'],
+]);

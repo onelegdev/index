@@ -62,6 +62,28 @@ final readonly class PathSource implements Source
         return $contents;
     }
 
+    public function folder(string $path): self
+    {
+        return new self($this->root.'/'.trim($path, '/'));
+    }
+
+    public function folders(): array
+    {
+        $folders = [];
+
+        foreach (glob($this->root.'/*', GLOB_ONLYDIR) ?: [] as $folder) {
+            $name = basename($folder);
+
+            if (! str_starts_with($name, '_') && ! str_starts_with($name, '.')) {
+                $folders[] = $name;
+            }
+        }
+
+        sort($folders, SORT_STRING);
+
+        return $folders;
+    }
+
     public function fingerprint(): string
     {
         clearstatcache();

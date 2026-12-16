@@ -18,8 +18,12 @@ Each entry under `projects` in `config/index.php` is one documented project with
         'driver' => 'path',
         'path' => resource_path('docs/widgets'),
     ],
+    'versions' => null,
+    'default' => null,
 ],
 ```
+
+`versions` and `default` are described under [versions](/docs/writing-docs/versions).
 
 ## Routes
 
@@ -34,6 +38,7 @@ Link to a page from anywhere in your app with the facade:
 
 ```php
 Index::url('widgets', 'getting-started/installation');
+Index::url('widgets', 'getting-started/installation', '1.3.x');
 ```
 
 ## Layout
@@ -49,3 +54,19 @@ The page receives `$slot` and `$title`, the same variables a Livewire page passe
 ## Trust
 
 Markdown is rendered with raw HTML allowed. Set `trusted` to `false` for docs you don't control, and their HTML is escaped instead.
+
+## Access
+
+Docs are public unless your app defines a `viewIndex` gate. The gate receives the project and the version being read, which is `null` for an unversioned project:
+
+```php title="app/Providers/AppServiceProvider.php"
+use Illuminate\Support\Facades\Gate;
+use Onelegdev\Index\Projects\Project;
+use Onelegdev\Index\Versions\Version;
+
+Gate::define('viewIndex', function (?User $user, Project $project, ?Version $version) {
+    return $version?->isPreRelease() !== true || $user?->isStaff();
+});
+```
+
+Make the `$user` parameter nullable, or guests are always denied. Versions the gate denies are also left out of the version menu.

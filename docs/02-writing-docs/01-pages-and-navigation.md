@@ -9,7 +9,7 @@ Every `.md` file in a docs folder becomes a page. Everything else, such as image
 
 ```text
 docs/
-├── docs.yaml                     optional: group labels and pinned links
+├── docs.yaml                     optional: group labels, pinned links and redirects
 ├── index.md                      /docs
 ├── 01-getting-started/
 │   ├── 01-installation.md        /docs/getting-started/installation
@@ -47,9 +47,13 @@ groups:
 pinned:
   - title: Changelog
     url: https://github.com/acme/widgets/releases
+redirects:
+  components/buttons: components/button
 ```
 
 - `groups` maps folder names to sidebar labels.
 - `pinned` adds links above the generated sidebar.
+- `redirects` maps old paths to new ones, or to absolute URLs.
+- `versions`, at the root of the docs folder only, declares [version folders](/docs/writing-docs/versions).
 
 An unknown key fails loudly instead of being ignored.

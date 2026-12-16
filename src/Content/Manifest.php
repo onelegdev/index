@@ -5,17 +5,29 @@ declare(strict_types=1);
 namespace Onelegdev\Index\Content;
 
 /**
- * Everything Index knows about one docs folder: its pages and navigation.
+ * Everything Index knows about one docs folder: its pages, navigation and
+ * redirects.
  */
 final readonly class Manifest
 {
     /**
      * @param  array<string, Page>  $pages  Keyed by slug
+     * @param  array<string, string>  $redirects  Old slug => new slug, or an absolute path or URL
      */
     public function __construct(
         public array $pages,
         public Navigation $navigation,
+        public array $redirects = [],
     ) {}
+
+    /**
+     * Where a slug that is not a page has moved to, from `redirect_from` in
+     * frontmatter or `redirects` in docs.yaml.
+     */
+    public function redirect(string $slug): ?string
+    {
+        return $this->redirects[trim($slug, '/')] ?? null;
+    }
 
     public function page(string $slug): ?Page
     {

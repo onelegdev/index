@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Onelegdev\Index;
 
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Onelegdev\Index\Content\Loader;
 use Onelegdev\Index\Content\Manifest;
 use Onelegdev\Index\Projects\Project;
+use Onelegdev\Index\Sources\Source;
+use Onelegdev\Index\Versions\Version;
+use Onelegdev\Index\Versions\VersionSet;
 
 /**
  * The registry of documented projects.
@@ -49,21 +53,83 @@ class Index
             ?? throw new InvalidArgumentException("Index project [{$handle}] is not configured.");
     }
 
-    public function manifest(Project|string $project): Manifest
+    /**
+     * The project's versions, from its config or else from the docs.yaml at
+     * its docs root. Unversioned projects return an empty set.
+     */
+    public function versions(Project|string $project): VersionSet
     {
         $project = is_string($project) ? $this->project($project) : $project;
 
-        return $this->loader->load($project->source);
+        [$declaration, $where] = $project->versions !== null
+            ? [$project->versions, "config index.projects.{$project->handle}"]
+            : [$this->loader->versions($project->source), 'docs.yaml'];
+
+        return VersionSet::declare(
+            $declaration,
+            $declaration === 'folders' ? $project->source->folders() : [],
+            $project->default,
+            Date::now(),
+            $where,
+        );
+    }
+
+    /**
+     * The pages and navigation of one version; latest when none is given.
+     */
+    public function manifest(Project|string $project, Version|string|null $version = null): Manifest
+    {
+        $project = is_string($project) ? $this->project($project) : $project;
+
+        return $this->loader->load($this->source($project, $version));
+    }
+
+    /**
+     * Where one version's docs are read from; latest when none is given.
+     */
+    public function source(Project|string $project, Version|string|null $version = null): Source
+    {
+        $project = is_string($project) ? $this->project($project) : $project;
+        $version = $this->version($project, $version);
+
+        return $version === null ? $project->source : $project->source->folder($version->path);
     }
 
     /**
      * The URL of a page, addressed by its path below the project's prefix.
+     * Latest pages use unversioned URLs; other versions add their label.
      */
-    public function url(string $project, string $path = ''): string
+    public function url(string $project, string $path = '', Version|string|null $version = null): string
     {
         $path = trim($path, '/');
 
+        if ($version !== null) {
+            $versions = $this->versions($project);
+            $version = $versions->find($version instanceof Version ? $version->label : $version)
+                ?? throw new InvalidArgumentException("Index project [{$project}] has no version [".($version instanceof Version ? $version->label : $version).'].');
+
+            if (! $versions->isLatest($version)) {
+                $path = trim($version->label.'/'.$path, '/');
+            }
+        }
+
         return route("index.{$project}.page", $path === '' ? [] : ['path' => $path]);
+    }
+
+    private function version(Project $project, Version|string|null $version): ?Version
+    {
+        $versions = $this->versions($project);
+
+        if (! $versions->isVersioned()) {
+            return null;
+        }
+
+        if ($version === null) {
+            return $versions->latest();
+        }
+
+        return $versions->find($version instanceof Version ? $version->label : $version)
+            ?? throw new InvalidArgumentException("Index project [{$project->handle}] has no version [".($version instanceof Version ? $version->label : $version).'].');
     }
 
     private function workbenchProject(): ?Project

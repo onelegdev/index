@@ -57,7 +57,19 @@ final class Loader
             $config['pinned'],
         );
 
-        return new Manifest($pages, new Navigation($pinned, $this->items($tree, '', $config['groups'])));
+        $redirects = $config['redirects'];
+
+        foreach ($pages as $page) {
+            foreach ($page->frontMatter->redirectFrom as $from) {
+                $redirects[trim($from, '/')] ??= $page->slug;
+            }
+        }
+
+        return new Manifest(
+            $pages,
+            new Navigation($pinned, $this->items($tree, '', $config['groups'])),
+            array_diff_key($redirects, $pages),
+        );
     }
 
     /**
@@ -203,33 +215,23 @@ final class Loader
     }
 
     /**
+     * The `versions` declaration in the docs.yaml at the root of a source,
+     * for docs that keep their versions as folders.
+     */
+    public function versions(Source $source): mixed
+    {
+        return $this->yaml($source)['versions'] ?? null;
+    }
+
+    /**
      * Reads the optional docs.yaml at the docs root.
      *
-     * @return array{groups: array<string, string>, pinned: list<array{title: string, url: string}>}
+     * @return array{groups: array<string, string>, pinned: list<array{title: string, url: string}>, redirects: array<string, string>}
      */
     private function config(Source $source): array
     {
-        $config = ['groups' => [], 'pinned' => []];
-
-        if (! $source->exists('docs.yaml')) {
-            return $config;
-        }
-
-        try {
-            $data = Yaml::parse($source->get('docs.yaml')) ?? [];
-        } catch (ParseException $e) {
-            throw InvalidContent::unreadable('docs.yaml', $e->getMessage());
-        }
-
-        if (! is_array($data)) {
-            throw InvalidContent::unreadable('docs.yaml', 'it must be a map of keys and values.');
-        }
-
-        foreach (array_keys($data) as $key) {
-            if (! in_array($key, self::CONFIG_KEYS, true)) {
-                throw InvalidContent::unknownKey('docs.yaml', (string) $key, self::CONFIG_KEYS);
-            }
-        }
+        $data = $this->yaml($source);
+        $config = ['groups' => [], 'pinned' => [], 'redirects' => []];
 
         $groups = $data['groups'] ?? [];
 
@@ -255,6 +257,52 @@ final class Loader
             $config['pinned'][] = ['title' => $link['title'], 'url' => $link['url']];
         }
 
+        $redirects = $data['redirects'] ?? [];
+
+        if (! is_array($redirects) || array_filter($redirects, is_string(...)) !== $redirects) {
+            throw InvalidContent::invalidValue('docs.yaml', 'redirects', 'a map of old paths to new paths or URLs');
+        }
+
+        foreach ($redirects as $from => $to) {
+            $config['redirects'][trim((string) $from, '/')] = self::isUrl($to) ? $to : trim($to, '/');
+        }
+
         return $config;
+    }
+
+    /**
+     * Whether a redirect target leaves the version: an absolute path or URL.
+     */
+    public static function isUrl(string $target): bool
+    {
+        return str_starts_with($target, '/') || preg_match('#^[a-z][a-z0-9+.-]*://#i', $target) === 1;
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function yaml(Source $source): array
+    {
+        if (! $source->exists('docs.yaml')) {
+            return [];
+        }
+
+        try {
+            $data = Yaml::parse($source->get('docs.yaml')) ?? [];
+        } catch (ParseException $e) {
+            throw InvalidContent::unreadable('docs.yaml', $e->getMessage());
+        }
+
+        if (! is_array($data)) {
+            throw InvalidContent::unreadable('docs.yaml', 'it must be a map of keys and values.');
+        }
+
+        foreach (array_keys($data) as $key) {
+            if (! in_array($key, self::CONFIG_KEYS, true)) {
+                throw InvalidContent::unknownKey('docs.yaml', (string) $key, self::CONFIG_KEYS);
+            }
+        }
+
+        return $data;
     }
 }

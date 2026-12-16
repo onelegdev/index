@@ -47,3 +47,14 @@ it('changes its fingerprint when a file is added, edited or removed', function (
 it('treats a missing root as empty', function () {
     expect((new PathSource(TestCase::fixture('missing')))->files())->toBe([]);
 });
+
+it('lists its visible folders and roots itself at one', function () {
+    File::ensureDirectoryExists($this->docs.'/_partials');
+    File::ensureDirectoryExists($this->docs.'/.git');
+
+    $source = new PathSource($this->docs.'/');
+
+    expect($source->folders())->toBe(['guide'])
+        ->and($source->folder('/guide/')->files())->toBe(['intro.md'])
+        ->and($source->folder('guide')->root)->toBe(str_replace('\\', '/', $this->docs).'/guide');
+});
