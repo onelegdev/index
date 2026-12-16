@@ -4,9 +4,22 @@
         'href' => $url($page->slug),
     ];
 
-    // The sidebar persists while the reader stays in one version.
-    $persist = 'index-sidebar-'.$project->handle.($version === null ? '' : '-'.$version->label);
+    // With tabs, the sidebar lists the tab that holds the page.
+    $tab = $navigation->tab($page->slug);
+    $tabs = array_map(fn (\Onelegdev\Index\Content\NavigationTab $each): array => [
+        'label' => $each->label,
+        'href' => $url((string) $each->first()),
+        'current' => $each === $tab,
+    ], $navigation->tabs());
+    $sidebar = $navigation->within($tab);
+
+    // The sidebar persists while the reader stays in one version and tab.
+    $persist = 'index-sidebar-'.$project->handle.($version === null ? '' : '-'.$version->label).($tab === null ? '' : '-'.array_search($tab, $navigation->tabs(), true));
 @endphp
+
+@if ($tabs !== [])
+    <x-index::nav.tabs :tabs="$tabs" class="mx-auto w-full max-w-(--breakpoint-2xl) px-4 sm:px-6 lg:px-8" />
+@endif
 
 <div
     data-index-project="{{ $project->handle }}"
@@ -19,7 +32,7 @@
         <x-index::version-switcher :versions="$versions" :current="$version" class="mb-6 pr-2" />
 
         @persist($persist)
-            <x-index::sidebar :project="$project" :navigation="$navigation" :url="$url" :current="$page->slug" class="max-h-[calc(100vh-var(--index-offset,3.5rem)-4rem)] overflow-y-auto pr-2" />
+            <x-index::sidebar :project="$project" :navigation="$sidebar" :url="$url" :current="$page->slug" class="max-h-[calc(100vh-var(--index-offset,3.5rem)-4rem)] overflow-y-auto pr-2" />
         @endpersist
     </aside>
 
@@ -27,7 +40,7 @@
         <details class="mb-8 rounded-lg border border-zinc-200 px-4 py-3 lg:hidden dark:border-zinc-800">
             <summary class="cursor-pointer text-sm font-semibold text-zinc-950 dark:text-white">{{ __('index::index.menu') }}</summary>
             <x-index::version-switcher :versions="$versions" :current="$version" class="mt-4" />
-            <x-index::sidebar :project="$project" :navigation="$navigation" :url="$url" :current="$page->slug" class="mt-4" />
+            <x-index::sidebar :project="$project" :navigation="$sidebar" :url="$url" :current="$page->slug" class="mt-4" />
         </details>
 
         <div class="mb-6 flex items-center gap-3">

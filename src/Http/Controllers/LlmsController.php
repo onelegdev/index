@@ -10,6 +10,7 @@ use Illuminate\Http\Response;
 use Onelegdev\Index\Content\Manifest;
 use Onelegdev\Index\Content\NavigationGroup;
 use Onelegdev\Index\Content\NavigationItem;
+use Onelegdev\Index\Content\NavigationTab;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Versions\Version;
@@ -97,13 +98,23 @@ final class LlmsController
      * Pages as a list; folders as headings, one level deeper per folder.
      *
      * @param  list<string>  $lines
-     * @param  list<NavigationItem|NavigationGroup>  $items
+     * @param  list<NavigationItem|NavigationGroup|NavigationTab>  $items
      */
     private function items(array &$lines, Project $project, ?Version $version, Manifest $manifest, array $items, int $level): void
     {
         $listed = false;
 
         foreach ($items as $item) {
+            if ($item instanceof NavigationTab) {
+                $lines[] = '';
+                $lines[] = str_repeat('#', min($level, 6)).' '.$item->label;
+                $lines[] = '';
+                $this->items($lines, $project, $version, $manifest, $item->items, $level + 1);
+                $listed = false;
+
+                continue;
+            }
+
             if ($item instanceof NavigationGroup) {
                 $lines[] = '';
                 $lines[] = str_repeat('#', min($level, 6)).' '.$item->label;

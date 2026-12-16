@@ -149,3 +149,26 @@ it('opens the collapsible group around the current page and links its index', fu
 
     File::deleteDirectory($this->docs);
 });
+
+it('shows the tab that holds the page and lists only its sidebar', function () {
+    $this->docs = docsFolder([
+        'docs.yaml' => "tabs:\n  Guide: [guides]\n  API: [api]\n",
+        'index.md' => '# Home',
+        'guides/setup.md' => '# Setup',
+        'api/client.md' => '# Client',
+        'api/legacy.md' => "---\nhidden: true\n---\n# Legacy",
+    ]);
+
+    $this->withProjects(['tabbed' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
+
+    $html = (string) $this->get('/docs/tabbed/api/legacy')->assertOk()->getContent();
+
+    expect($html)->toMatch('#<a\s+href="http://localhost/docs/tabbed"\s+wire:navigate\s+wire:current.ignore\s+class#')
+        ->and($html)->toMatch('#href="http://localhost/docs/tabbed/api/client"\s+wire:navigate\s+wire:current.ignore\s+data-current aria-current="page"#')
+        ->and($html)->toContain('x-persist="index-sidebar-tabbed-1"')
+        ->and($html)->not->toContain('<span>Setup</span>');
+
+    $this->get('/docs/tabbed/llms.txt')->assertOk()->assertSeeInOrder(['## Guide', '- [Home]', '### Guides', '- [Setup]', '## API', '### Api', '- [Client]'], false);
+
+    File::deleteDirectory($this->docs);
+});

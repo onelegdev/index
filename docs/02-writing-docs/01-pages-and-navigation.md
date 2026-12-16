@@ -50,6 +50,21 @@ groups:
 - `style` is `heading` or `collapsible`.
 - `collapsed` sets whether a collapsible group starts closed. It's `true` unless you set it, and the group holding the current page always opens.
 
+## Tabs
+
+Large docs can split into tabs above the page, such as a guide and an API reference. The sidebar then lists only the tab that holds the current page.
+
+```yaml title="docs.yaml"
+tabs:
+  Guide: [01-getting-started, 02-components]
+  API: [03-api]
+```
+
+- Each key is a tab's label, and the list names the top-level folders in it, with or without their numeric prefix.
+- Pages at the root, such as `index.md`, and folders no tab names belong to the first tab.
+- A tab links to its first page. Within a tab, folders are headings and collapsible groups as usual.
+- The pager and `llms.txt` follow the tabs in order.
+
 ## Titles
 
 A page's title comes from its frontmatter, then from its first `#` heading, then from its file name. `sidebar_label` in frontmatter gives the sidebar a shorter label than the title. A group's label comes from `docs.yaml`, then from its folder name.
@@ -78,6 +93,7 @@ redirects:
 
 - `groups` maps folder names to sidebar labels, or to [group settings](#headings-and-collapsible-groups).
 - `pinned` adds links above the generated sidebar.
+- `tabs` splits the sidebar into [tabs](#tabs).
 - `redirects` maps old paths to new ones, or to absolute URLs.
 - `versions`, at the root of the docs folder only, declares [version folders](/docs/writing-docs/versions).
 

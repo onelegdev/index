@@ -21,7 +21,7 @@ use Symfony\Component\Yaml\Yaml;
  */
 final class Loader
 {
-    public const array CONFIG_KEYS = ['groups', 'pinned', 'redirects', 'versions'];
+    public const array CONFIG_KEYS = ['groups', 'pinned', 'redirects', 'tabs', 'versions'];
 
     public const array GROUP_KEYS = ['label', 'style', 'collapsed'];
 
@@ -69,7 +69,7 @@ final class Loader
 
         return new Manifest(
             $pages,
-            new Navigation($pinned, $this->items($tree, '', $config['groups'])),
+            new Navigation($pinned, $this->navigation($tree, $config['groups'], $config['tabs'])),
             array_diff_key($redirects, $pages),
         );
     }
@@ -149,6 +149,78 @@ final class Loader
 
             if ($fence === null && preg_match('/^\s{0,3}#\s+(.+?)\s*#*\s*$/', $line, $match) === 1) {
                 return trim(str_replace(['`', '*', '_'], '', $match[1]));
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The sidebar's items, or its tabs when docs.yaml declares them. Pages at
+     * the root and folders no tab names belong to the first tab.
+     *
+     * @param  array{files: array<string, Page>, folders: array<string, mixed>}  $tree
+     * @param  array<string, array{label?: string, style?: string, collapsed?: bool}>  $groups
+     * @param  array<array-key, list<string>>  $tabs
+     * @return list<NavigationItem|NavigationGroup>|list<NavigationTab>
+     */
+    private function navigation(array $tree, array $groups, array $tabs): array
+    {
+        if ($tabs === []) {
+            return $this->items($tree, '', $groups);
+        }
+
+        $owners = [];
+
+        foreach ($tabs as $label => $folders) {
+            foreach ($folders as $folder) {
+                $name = $this->topLevelFolder($tree, $folder)
+                    ?? throw InvalidContent::invalidValue('docs.yaml', "tabs.{$label}", "a list of top-level folders, and [{$folder}] is not one");
+
+                if (isset($owners[$name])) {
+                    throw InvalidContent::invalidValue('docs.yaml', "tabs.{$label}", "a list of folders no other tab names, and [{$folder}] is in [{$owners[$name]}]");
+                }
+
+                $owners[$name] = (string) $label;
+            }
+        }
+
+        $first = (string) array_key_first($tabs);
+
+        /** @var array<string, array<string, mixed>> $folders */
+        $folders = array_fill_keys(array_map(strval(...), array_keys($tabs)), []);
+
+        foreach ($tree['folders'] as $name => $folder) {
+            $folders[$owners[(string) $name] ?? $first][$name] = $folder;
+        }
+
+        $navigation = [];
+
+        foreach ($folders as $label => $owned) {
+            $items = $this->items(['files' => $label === $first ? $tree['files'] : [], 'folders' => $owned], '', $groups);
+
+            if ($items !== []) {
+                $navigation[] = new NavigationTab(
+                    label: $label,
+                    items: $items,
+                    folders: array_map(fn (int|string $name): string => self::slug((string) $name), array_keys($owned)),
+                );
+            }
+        }
+
+        return $navigation;
+    }
+
+    /**
+     * The name of the top-level folder a tab names, with or without its prefix.
+     *
+     * @param  array{files: array<string, Page>, folders: array<string, mixed>}  $tree
+     */
+    private function topLevelFolder(array $tree, string $folder): ?string
+    {
+        foreach (array_keys($tree['folders']) as $name) {
+            if ((string) $name === $folder || self::strip((string) $name) === $folder) {
+                return (string) $name;
             }
         }
 
@@ -252,12 +324,12 @@ final class Loader
     /**
      * Reads the optional docs.yaml at the docs root.
      *
-     * @return array{groups: array<string, array{label?: string, style?: string, collapsed?: bool}>, pinned: list<array{title: string, url: string}>, redirects: array<string, string>}
+     * @return array{groups: array<string, array{label?: string, style?: string, collapsed?: bool}>, pinned: list<array{title: string, url: string}>, redirects: array<string, string>, tabs: array<array-key, list<string>>}
      */
     private function config(Source $source): array
     {
         $data = $this->yaml($source);
-        $config = ['groups' => [], 'pinned' => [], 'redirects' => []];
+        $config = ['groups' => [], 'pinned' => [], 'redirects' => [], 'tabs' => []];
 
         $groups = $data['groups'] ?? [];
 
@@ -291,6 +363,20 @@ final class Loader
 
         foreach ($redirects as $from => $to) {
             $config['redirects'][trim((string) $from, '/')] = self::isUrl($to) ? $to : trim($to, '/');
+        }
+
+        $tabs = $data['tabs'] ?? [];
+
+        if (! is_array($tabs) || ($tabs !== [] && array_is_list($tabs))) {
+            throw InvalidContent::invalidValue('docs.yaml', 'tabs', 'a map of tab labels to lists of folders');
+        }
+
+        foreach ($tabs as $label => $folders) {
+            if (! is_array($folders) || ! array_is_list($folders) || array_filter($folders, is_string(...)) !== $folders) {
+                throw InvalidContent::invalidValue('docs.yaml', "tabs.{$label}", 'a list of folder names');
+            }
+
+            $config['tabs'][$label] = array_map(fn (string $folder): string => trim($folder, '/'), $folders);
         }
 
         return $config;

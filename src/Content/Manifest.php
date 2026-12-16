@@ -108,14 +108,18 @@ final readonly class Manifest
         /** @var array<string, string> $redirects */
         $redirects = is_array($data['redirects'] ?? null) ? $data['redirects'] : [];
 
-        return new self($pages, new Navigation($pinned, array_map(self::itemFromArray(...), self::list($data['items'] ?? null))), $redirects);
+        return new self($pages, new Navigation($pinned, array_map(self::entryFromArray(...), self::list($data['items'] ?? null))), $redirects);
     }
 
     /**
      * @return array<string, mixed>
      */
-    private static function itemToArray(NavigationItem|NavigationGroup $item): array
+    private static function itemToArray(NavigationItem|NavigationGroup|NavigationTab $item): array
     {
+        if ($item instanceof NavigationTab) {
+            return ['tab' => $item->label, 'items' => array_map(self::itemToArray(...), $item->items), 'folders' => $item->folders];
+        }
+
         return $item instanceof NavigationGroup
             ? [
                 'group' => $item->label,
@@ -125,6 +129,22 @@ final readonly class Manifest
                 'index' => $item->index === null ? null : self::itemToArray($item->index),
             ]
             : ['title' => $item->title, 'slug' => $item->slug, 'url' => $item->url, 'badge' => $item->badge];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     */
+    private static function entryFromArray(array $data): NavigationItem|NavigationGroup|NavigationTab
+    {
+        if (isset($data['tab'])) {
+            return new NavigationTab(
+                label: (string) $data['tab'],
+                items: array_map(self::itemFromArray(...), self::list($data['items'] ?? null)),
+                folders: array_values(array_map(strval(...), is_array($data['folders'] ?? null) ? $data['folders'] : [])),
+            );
+        }
+
+        return self::itemFromArray($data);
     }
 
     /**
