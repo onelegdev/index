@@ -1,0 +1,26 @@
+---
+title: Introduction
+description: Index renders Markdown documentation inside your Laravel app.
+---
+
+# Index
+
+Index is a documentation engine for Laravel. It renders Markdown docs inside a real Laravel app, in that app's own layout, with Livewire wherever a page needs to be interactive.
+
+Write Markdown files in a folder, point Index at the folder, and every file becomes a page with a generated sidebar, a table of contents and highlighted code.
+
+## What you get
+
+- **Pages from files.** Folders become sidebar groups. Numeric prefixes such as `01-` set the order and never reach URLs.
+- **Your layout.** Pages render inside your app's `layouts::app` when it exists, so the header, footer and signed-in state match the rest of the site. Without one, Index uses its own standalone layout.
+- **Highlighted code.** Code blocks are highlighted on the server with [Phiki](https://phiki.dev), in a light and a dark theme.
+- **Containers.** `::: tip` blocks render as callouts through a swappable kit of Blade components.
+- **Live reload.** In local development a page reloads itself when you save a docs file.
+
+::: info Early days
+Index is under active development. Versions, live examples, search and remote sources are on the way.
+:::
+
+## Next steps
+
+Start with [installation](/docs/getting-started/installation), then read how [pages and navigation](/docs/writing-docs/pages-and-navigation) are generated.
