@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Onelegdev\Index\Console\Commands;
+
+use Illuminate\Console\Command;
+use Illuminate\Support\Str;
+use Onelegdev\Index\Index;
+use Onelegdev\Index\Search\Indexer;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Throwable;
+
+#[AsCommand(name: 'index:cache')]
+final class CacheCommand extends Command
+{
+    protected $signature = 'index:cache';
+
+    protected $description = 'Build the search index of every version of every project; runs as part of optimize';
+
+    public function handle(Index $index, Indexer $indexer): int
+    {
+        $failed = false;
+        $built = 0;
+
+        foreach ($index->projects() as $project) {
+            try {
+                $versions = $index->versions($project);
+
+                foreach ($versions->isVersioned() ? $versions->all() : [null] as $version) {
+                    $indexer->build($project, $version);
+                    $built++;
+                }
+            } catch (Throwable $e) {
+                $this->components->error("[{$project->handle}] {$e->getMessage()}");
+                $failed = true;
+            }
+        }
+
+        $this->components->info(sprintf('Built the search index of %d %s.', $built, Str::plural('version', $built)));
+
+        return $failed ? self::FAILURE : self::SUCCESS;
+    }
+}

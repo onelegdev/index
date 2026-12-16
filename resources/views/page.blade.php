@@ -14,6 +14,8 @@
     class="mx-auto flex w-full max-w-(--breakpoint-2xl) items-start gap-10 px-4 sm:px-6 lg:px-8"
 >
     <aside class="sticky top-(--index-offset,3.5rem) hidden w-64 shrink-0 py-8 lg:block">
+        <x-index::search-trigger class="mb-3 w-full" />
+
         <x-index::version-switcher :versions="$versions" :current="$version" class="mb-6 pr-2" />
 
         @persist($persist)
@@ -27,6 +29,11 @@
             <x-index::version-switcher :versions="$versions" :current="$version" class="mt-4" />
             <x-index::sidebar :project="$project" :navigation="$navigation" :url="$url" :current="$page->slug" class="mt-4" />
         </details>
+
+        <div class="mb-6 flex items-center gap-3">
+            <x-index::search-trigger class="min-w-0 flex-1 lg:hidden" />
+            <x-index::page-actions :markdown="$markdown" class="ml-auto" />
+        </div>
 
         @if ($status?->hasBanner())
             <x-index::banner :status="$status" :href="$banner" />
@@ -53,6 +60,8 @@
         <x-index::toc :headings="$rendered->headings" />
     </aside>
 </div>
+
+<livewire:index-search :project="$project->handle" :version="$version?->label" />
 
 @if ($liveReload)
     <livewire:index-live-reload :project="$project->handle" :version="$version?->label" :url="request()->fullUrl()" />

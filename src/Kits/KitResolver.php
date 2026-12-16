@@ -38,10 +38,13 @@ final class KitResolver
         'example',
         'nav.group',
         'nav.item',
+        'page-actions',
         'pager',
         'playground',
         'props-table',
         'prose',
+        'search',
+        'search-trigger',
         'sidebar',
         'toc',
         'version-switcher',
@@ -149,6 +152,30 @@ final class KitResolver
         }
 
         return false;
+    }
+
+    /**
+     * A view that only compiles with Flux Pro, such as the accordion behind
+     * `details`, or null without Flux Pro. These views live outside the
+     * `index` view namespace, so `php artisan view:cache` never compiles
+     * them in an app that doesn't have Flux Pro.
+     */
+    public static function fluxProView(string $component): ?string
+    {
+        $requires = ['details' => 'accordion'];
+
+        if (! isset($requires[$component]) || ! self::fluxHas($requires[$component])) {
+            return null;
+        }
+
+        $views = app(Factory::class);
+        $finder = $views->getFinder();
+
+        if (! $finder instanceof FileViewFinder || ! isset($finder->getHints()['index-flux-pro'])) {
+            $views->addNamespace('index-flux-pro', __DIR__.'/../../resources/flux-pro');
+        }
+
+        return "index-flux-pro::{$component}";
     }
 
     private function resolve(string $component, string $kit): string

@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Onelegdev\Index\Http\Controllers\LlmsController;
+use Onelegdev\Index\Http\Controllers\MarkdownController;
 use Onelegdev\Index\Http\Controllers\PageController;
+use Onelegdev\Index\Http\Controllers\SitemapController;
 use Onelegdev\Index\Http\Controllers\StylesheetController;
 use Onelegdev\Index\Index;
 
@@ -19,6 +22,29 @@ foreach (app(Index::class)->projects() as $project) {
     }
 
     $group->group(function () use ($project): void {
+        Route::get('sitemap.xml', SitemapController::class)
+            ->defaults('project', $project->handle)
+            ->name('sitemap');
+
+        // llms.txt for latest, {version}/llms.txt for any other version.
+        foreach (['llms' => 'llms.txt', 'llms-full' => 'llms-full.txt'] as $name => $file) {
+            Route::get($file, LlmsController::class)
+                ->defaults('project', $project->handle)
+                ->defaults('full', $name === 'llms-full')
+                ->name($name);
+
+            Route::get('{version}/'.$file, LlmsController::class)
+                ->where('version', '[^/]+')
+                ->defaults('project', $project->handle)
+                ->defaults('full', $name === 'llms-full')
+                ->name($name.'.version');
+        }
+
+        Route::get('{path}.md', MarkdownController::class)
+            ->where('path', '.+')
+            ->defaults('project', $project->handle)
+            ->name('markdown');
+
         Route::get('{path?}', PageController::class)
             ->where('path', '.*')
             ->defaults('project', $project->handle)

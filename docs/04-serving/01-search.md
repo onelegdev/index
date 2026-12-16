@@ -1,0 +1,44 @@
+---
+description: Search every version of a project with ⌘K, with no service to run.
+---
+
+# Search
+
+Every page has a search dialog. Open it with ⌘K, or Ctrl K outside macOS, or with the search button above the sidebar. It searches the version the reader is on, so results from an older version link to that version's pages.
+
+Index splits each page at its level-two and level-three headings, so a result opens the page at the matching heading. Every word of a query must start a word in the section, its heading or its page title. Matches in page titles and headings rank above matches in text. Code blocks, examples and raw HTML aren't searched.
+
+## The search index
+
+Search indexes are kept in Laravel's cache store, together with a fingerprint of the version's files. When a page changes, its version is indexed again on the next search, so search never shows stale results and needs nothing in local development.
+
+In production, build every index ahead of time. `php artisan optimize` does this for you, because Index registers its commands with it:
+
+```bash
+php artisan index:cache    # runs during optimize
+php artisan index:clear    # runs during optimize:clear
+```
+
+Choose the cache store in `config/index.php`. `null` uses your app's default store:
+
+```php title="config/index.php"
+'cache' => [
+    'store' => env('INDEX_CACHE_STORE'),
+],
+```
+
+## Access
+
+The dialog asks the [`viewIndex` gate](/docs/getting-started/configuration#access) on every query, so a version a reader can't open is never searched for them.
+
+## Your own driver
+
+The `local` driver searches on your server and needs no service. To search with something else, implement `Onelegdev\Index\Search\SearchDriver` and name your class as the driver:
+
+```php title="config/index.php"
+'search' => [
+    'driver' => App\Docs\MeilisearchDriver::class,
+],
+```
+
+The driver receives the project, the version, the query and a limit, and returns `SearchResult` objects, best match first.

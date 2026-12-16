@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Onelegdev\Index\Examples\ExampleMode;
 use Onelegdev\Index\Facades\Index;
@@ -65,8 +66,10 @@ it('shows snapshots for versions that are not installed', function () {
         ->toContain('data-index-static')
         ->toContain('Static preview')
         ->toContain('<button type="button" data-widgets-button="danger" >Delete</button>')
-        ->toContain('<button type="button" data-widgets-button="secondary" >Inline</button>')
-        ->not->toContain('wire:snapshot');
+        ->toContain('<button type="button" data-widgets-button="secondary" >Inline</button>');
+
+    // The page's only Livewire component is its search dialog.
+    expect(Str::between($html, '<article>', '</article>'))->not->toContain('wire:snapshot');
 });
 
 it('shows the source of examples without a snapshot', function () {

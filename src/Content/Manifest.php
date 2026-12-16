@@ -29,6 +29,30 @@ final readonly class Manifest
         return $this->redirects[trim($slug, '/')] ?? null;
     }
 
+    /**
+     * The slug of the same page in this manifest, as another version's page
+     * is found: by its slug, or through its `redirect_from` paths and this
+     * manifest's redirects when it moved. Null when the page isn't here.
+     */
+    public function counterpart(Page $page): ?string
+    {
+        foreach ([$page->slug, ...$page->frontMatter->redirectFrom] as $slug) {
+            $slug = trim($slug, '/');
+
+            if ($this->page($slug) !== null) {
+                return $slug;
+            }
+
+            $target = $this->redirect($slug);
+
+            if ($target !== null && ! Loader::isUrl($target) && $this->page($target) !== null) {
+                return $target;
+            }
+        }
+
+        return null;
+    }
+
     public function page(string $slug): ?Page
     {
         return $this->pages[trim($slug, '/')] ?? null;

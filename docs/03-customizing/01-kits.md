@@ -33,9 +33,9 @@ The default kit uses Tailwind and Alpine and needs nothing else. The standalone 
 
 ## The Flux kit
 
-`'kit' => 'flux'` renders the sidebar, callouts, banners, badges, version menu, props table and playground with [Flux](https://fluxui.dev) components. It needs `livewire/flux` and a layout that loads Flux's styles and scripts, so use it with your app's layout rather than the standalone one.
+`'kit' => 'flux'` renders the sidebar, callouts, banners, badges, version menu, props table, playground, page actions and search button with [Flux](https://fluxui.dev) components. It needs `livewire/flux` and a layout that loads Flux's styles and scripts, so use it with your app's layout rather than the standalone one.
 
-Accordions are part of Flux Pro, so `::: details` uses Flux's accordion only when it is installed and the default disclosure otherwise. Components Flux has no counterpart for, such as the table of contents and the pager, use the default kit.
+Accordions are part of Flux Pro, so `::: details` uses Flux's accordion only when it is installed and the default disclosure otherwise. Components Flux has no counterpart for, such as the table of contents, the pager and the search dialog, use the default kit.
 
 ## Your own kit
 
@@ -57,10 +57,13 @@ This writes a view per component to `resources/views/vendor/index/kits/mary/`. E
 | `example` | `preview`, `static`, slot |
 | `nav.group` | `label`, slot |
 | `nav.item` | `href`, `badge`, `external`, `current`, slot |
+| `page-actions` | `markdown` |
 | `pager` | `previous`, `next` |
 | `playground` | `playground`, `code`, `values`, `preview` |
 | `props-table` | `props` |
 | `prose` | slot |
+| `search` | `project`, `query`, `results` |
+| `search-trigger` | |
 | `sidebar` | `project`, `navigation`, `url`, `current` |
 | `toc` | `headings` |
 | `version-switcher` | `versions`, `current` |
