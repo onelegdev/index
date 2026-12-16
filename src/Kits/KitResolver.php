@@ -38,6 +38,7 @@ final class KitResolver
         'example',
         'nav.group',
         'nav.item',
+        'nav.tabs',
         'page-actions',
         'pager',
         'playground',

@@ -55,8 +55,9 @@ This writes a view per component to `resources/views/vendor/index/kits/mary/`. E
 | `code` | `title`, `language`, slot |
 | `details` | `title`, slot |
 | `example` | `preview`, `static`, slot |
-| `nav.group` | `label`, slot |
+| `nav.group` | `label`, `collapsible`, `open`, `href`, `title`, `badge`, `current`, slot |
 | `nav.item` | `href`, `badge`, `external`, `current`, slot |
+| `nav.tabs` | `tabs`: a list of `label`, `href`, `current` |
 | `page-actions` | `markdown` |
 | `pager` | `previous`, `next` |
 | `playground` | `playground`, `code`, `values`, `preview` |

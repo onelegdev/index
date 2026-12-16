@@ -8,6 +8,7 @@ use Onelegdev\Index\Content\Loader;
 use Onelegdev\Index\Content\Manifest;
 use Onelegdev\Index\Content\NavigationGroup;
 use Onelegdev\Index\Content\NavigationItem;
+use Onelegdev\Index\Content\NavigationTab;
 use Onelegdev\Index\Sources\PathSource;
 use Onelegdev\Index\Tests\TestCase;
 
@@ -183,3 +184,147 @@ it('reads the version declaration from docs.yaml', function () {
     expect((new Loader)->versions(new PathSource($this->docs)))->toBe('folders')
         ->and((new Loader)->versions(new PathSource(TestCase::fixture('handbook'))))->toBeNull();
 });
+
+it('makes top-level folders headings and nested folders collapsible', function () {
+    $this->docs = docsFolder([
+        '01-guides/01-intro.md' => '# Intro',
+        '01-guides/02-forms/index.md' => '# Forms overview',
+        '01-guides/02-forms/01-inputs.md' => '# Inputs',
+    ]);
+
+    [$guides] = (new Loader)->load(new PathSource($this->docs))->navigation->items;
+
+    expect($guides)->toBeInstanceOf(NavigationGroup::class)
+        ->collapsible->toBeFalse()
+        ->and($guides->items[1])
+        ->label->toBe('Forms')
+        ->collapsible->toBeTrue()
+        ->collapsed->toBeTrue()
+        ->index->toEqual(new NavigationItem(title: 'Forms overview', slug: 'guides/forms'))
+        ->and(outline($guides->items[1]->items))->toBe(['Inputs']);
+});
+
+it('reads group labels, styles and collapsed state from docs.yaml', function () {
+    $this->docs = docsFolder([
+        'docs.yaml' => "groups:\n  01-guides:\n    label: Start here\n    style: collapsible\n    collapsed: false\n  01-guides/02-forms:\n    style: heading\n  reference: API\n",
+        '01-guides/01-intro.md' => '# Intro',
+        '01-guides/02-forms/index.md' => '# Forms',
+        'reference/index.md' => '# Reference',
+    ]);
+
+    [$guides, $reference] = (new Loader)->load(new PathSource($this->docs))->navigation->items;
+
+    expect($guides)
+        ->label->toBe('Start here')
+        ->collapsible->toBeTrue()
+        ->collapsed->toBeFalse()
+        ->and($guides->items[1])
+        ->collapsible->toBeFalse()
+        ->index->toBeNull()
+        ->and(outline($guides->items[1]->items))->toBe(['Forms'])
+        ->and($reference)
+        ->label->toBe('API')
+        ->collapsible->toBeFalse();
+});
+
+it('keeps a collapsible group\'s index page in reading order', function () {
+    $this->docs = docsFolder([
+        'docs.yaml' => "groups:\n  guides: { style: collapsible }\n",
+        'index.md' => '# Home',
+        'guides/index.md' => '# Guides',
+        'guides/setup.md' => '# Setup',
+    ]);
+
+    $manifest = (new Loader)->load(new PathSource($this->docs));
+
+    expect($manifest->navigation->slugs())->toBe(['', 'guides', 'guides/setup'])
+        ->and($manifest->next($manifest->page('guides')))->title->toBe('Setup')
+        ->and($manifest->navigation->items[1]->contains('guides/setup'))->toBeTrue()
+        ->and($manifest->navigation->items[1]->contains(''))->toBeFalse();
+});
+
+it('labels sidebar links from sidebar_label and leaves hidden pages out', function () {
+    $this->docs = docsFolder([
+        'index.md' => "---\nsidebar_label: Overview\n---\n# Welcome to Widgets",
+        'upgrade.md' => "---\nhidden: true\n---\n# Upgrading from 1.x",
+        'old/legacy.md' => "---\nhidden: true\n---\n# Legacy",
+    ]);
+
+    $manifest = (new Loader)->load(new PathSource($this->docs));
+
+    expect(outline($manifest->navigation->items))->toBe(['Overview'])
+        ->and($manifest->page('')?->title)->toBe('Welcome to Widgets')
+        ->and($manifest->page('upgrade'))->not->toBeNull()
+        ->and($manifest->next($manifest->page('')))->toBeNull()
+        ->and($manifest->previous($manifest->page('upgrade')))->toBeNull();
+});
+
+it('round-trips group settings through the cached manifest', function () {
+    $this->docs = docsFolder([
+        'docs.yaml' => "groups:\n  guides: { style: collapsible, collapsed: false }\n",
+        'guides/index.md' => "---\nhidden: false\nsidebar_label: All guides\n---\n# Guides",
+        'guides/setup.md' => '# Setup',
+    ]);
+
+    $manifest = (new Loader)->load(new PathSource($this->docs));
+
+    expect(Manifest::fromArray($manifest->toArray()))->toEqual($manifest);
+});
+
+it('fails on malformed group settings', function (string $yaml, string $message) {
+    $this->docs = docsFolder(['docs.yaml' => $yaml]);
+
+    expect(fn () => (new Loader)->load(new PathSource($this->docs)))->toThrow(InvalidContent::class, $message);
+})->with([
+    'unknown style' => ["groups:\n  guides: { style: tabs }\n", 'The [groups.guides.style] key in [docs.yaml] must be heading or collapsible.'],
+    'unknown setting' => ["groups:\n  guides: { colapsed: true }\n", 'Unknown key [groups.guides.colapsed] in [docs.yaml]. Did you mean [groups.guides.collapsed]?'],
+    'collapsed as a string' => ["groups:\n  guides: { collapsed: 'no' }\n", 'The [groups.guides.collapsed] key in [docs.yaml] must be true or false.'],
+    'a list' => ["groups:\n  guides: [a]\n", 'The [groups.guides] key in [docs.yaml] must be a label or a map of group settings.'],
+]);
+
+it('splits the sidebar into tabs from docs.yaml', function () {
+    $this->docs = docsFolder([
+        'docs.yaml' => "tabs:\n  Guide: [01-guides]\n  API: [reference, 03-hooks]\n",
+        'index.md' => '# Home',
+        '01-guides/intro.md' => '# Intro',
+        '02-extras/faq.md' => '# FAQ',
+        '03-hooks/boot.md' => '# Boot',
+        'reference/index.md' => '# Reference',
+        'reference/old.md' => "---\nhidden: true\n---\n# Old",
+    ]);
+
+    $navigation = (new Loader)->load(new PathSource($this->docs))->navigation;
+    [$guide, $api] = $navigation->tabs();
+
+    expect(array_map(fn (NavigationTab $tab): string => $tab->label, $navigation->tabs()))->toBe(['Guide', 'API'])
+        ->and(outline($guide->items))->toBe(['Home', ['Guides' => ['Intro']], ['Extras' => ['FAQ']]])
+        ->and(outline($api->items))->toBe([['Hooks' => ['Boot']], ['Reference' => ['Reference']]])
+        ->and($api->first())->toBe('hooks/boot')
+        ->and($navigation->slugs())->toBe(['', 'guides/intro', 'extras/faq', 'hooks/boot', 'reference'])
+        ->and($navigation->tab('reference/old'))->toBe($api)
+        ->and($navigation->tab('missing'))->toBe($guide)
+        ->and($navigation->within($api)->items)->toBe($api->items);
+});
+
+it('round-trips tabs through the cached manifest', function () {
+    $this->docs = docsFolder([
+        'docs.yaml' => "tabs:\n  Guide: []\n  API: [api]\n",
+        'index.md' => '# Home',
+        'api/index.md' => '# API',
+    ]);
+
+    $manifest = (new Loader)->load(new PathSource($this->docs));
+
+    expect(Manifest::fromArray($manifest->toArray()))->toEqual($manifest);
+});
+
+it('fails on malformed tabs', function (string $yaml, string $message) {
+    $this->docs = docsFolder(['docs.yaml' => $yaml, 'guides/a.md' => '# A', 'api/b.md' => '# B']);
+
+    expect(fn () => (new Loader)->load(new PathSource($this->docs)))->toThrow(InvalidContent::class, $message);
+})->with([
+    'a list' => ["tabs:\n  - guides\n", 'The [tabs] key in [docs.yaml] must be a map of tab labels to lists of folders.'],
+    'a string of folders' => ["tabs:\n  Guide: guides\n", 'The [tabs.Guide] key in [docs.yaml] must be a list of folder names.'],
+    'a missing folder' => ["tabs:\n  Guide: [guide]\n", 'The [tabs.Guide] key in [docs.yaml] must be a list of top-level folders, and [guide] is not one.'],
+    'a folder twice' => ["tabs:\n  Guide: [guides]\n  API: [api, guides]\n", 'The [tabs.API] key in [docs.yaml] must be a list of folders no other tab names, and [guides] is in [Guide].'],
+]);

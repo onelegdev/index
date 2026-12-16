@@ -19,6 +19,7 @@ return [
         'prompt' => 'Read :url so I can ask questions about it.',
     ],
     'menu' => 'Menu',
+    'tabs' => 'Sections',
     'pager' => 'Pages',
     'previous' => 'Previous',
     'next' => 'Next',

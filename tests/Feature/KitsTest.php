@@ -170,6 +170,7 @@ function componentSamples(): array
         'example' => ['preview' => new HtmlString('<button>Preview</button>'), 'static' => true, 'slot' => '<pre>code</pre>'],
         'nav.group' => ['label' => 'Guides', 'slot' => '<li>Item</li>'],
         'nav.item' => ['href' => '/docs/install', 'badge' => 'New', 'current' => true, 'slot' => 'Install'],
+        'nav.tabs' => ['tabs' => [['label' => 'Guide', 'href' => '/docs', 'current' => true], ['label' => 'API', 'href' => '/docs/api', 'current' => false]]],
         'page-actions' => ['markdown' => '/docs/widgets/index.md'],
         'pager' => ['previous' => ['title' => 'Intro', 'href' => '/a'], 'next' => ['title' => 'Install', 'href' => '/b']],
         'playground' => ['playground' => $playground, 'values' => $playground->defaults(), 'preview' => new HtmlString('<button>Save</button>'), 'code' => new HtmlString('<pre>code</pre>')],
@@ -223,11 +224,15 @@ it('keeps the markers Index and its tests rely on in every kit', function (strin
     expect($render('<x-index::callout variant="danger">x</x-index::callout>'))->toContain('data-variant="danger"')
         ->and($render('<x-index::banner :status="$status" />', ['status' => VersionStatus::Unmaintained]))->toContain('data-status="unmaintained"')
         ->and($render('<x-index::nav.item href="/a" :current="true">A</x-index::nav.item>'))->toContain('data-current')
+        ->and($render('<x-index::nav.group label="Forms" :collapsible="true" :open="true" href="/forms" title="Forms" :current="true"><li>Inputs</li></x-index::nav.group>'))->toContain('data-index-nav-group', 'open', 'href="/forms"', 'data-current', 'Inputs')
+        ->and($render('<x-index::nav.tabs :tabs="$tabs" />', $samples['nav.tabs']))->toContain('href="/docs/api"', 'data-current', 'wire:current.ignore')
+        ->and($render('<x-index::nav.group label="Forms" :collapsible="true" :open="false"><li>Inputs</li></x-index::nav.group>'))->toContain('data-index-nav-group')->not->toMatch('#data-index-nav-group[^>]*\sopen#')
         ->and($render('<x-index::version-switcher :versions="$versions" :current="$current" />', $samples['version-switcher']))->toContain('data-version="3.0.0-beta.2"', 'Pre-releases', 'data-version="3.0.0-alpha.1"')
         ->and(html_entity_decode($render('<x-index::props-table :props="$props" />', $samples['props-table']), ENT_QUOTES))->toContain('data-prop="variant"', "'primary' | 'danger'")
         ->and($render('<x-index::search :project="$project" :query="$query" :results="$results" />', $samples['search']))->toContain('data-index-search-result', 'wire:model.live.debounce.200ms="query"', 'x-on:index-search.window')
         ->and($render('<x-index::search-trigger />'))->toContain('data-index-search-trigger', "\$dispatch('index-search')")
-        ->and($render('<x-index::page-actions :markdown="$markdown" />', $samples['page-actions']))->toContain('data-index-page-actions', '/docs/widgets/index.md', 'https://claude.ai/new?q=');
+        ->and($render('<x-index::page-actions :markdown="$markdown" />', $samples['page-actions']))->toContain('data-index-page-actions', '/docs/widgets/index.md', 'https://claude.ai/new?q=')
+        ->and(html_entity_decode($render('<x-index::toc :headings="$headings" />', $samples['toc']), ENT_QUOTES))->toContain('href="#install"', 'x-on:scroll.window.passive="update()"', "x-bind:aria-current=\"active === 'install' ? 'location' : null\"");
 })->with(['default', 'flux']);
 
 it('scaffolds a kit with every component stubbed', function () {

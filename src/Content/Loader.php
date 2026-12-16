@@ -21,7 +21,9 @@ use Symfony\Component\Yaml\Yaml;
  */
 final class Loader
 {
-    public const array CONFIG_KEYS = ['groups', 'pinned', 'redirects', 'versions'];
+    public const array CONFIG_KEYS = ['groups', 'pinned', 'redirects', 'tabs', 'versions'];
+
+    public const array GROUP_KEYS = ['label', 'style', 'collapsed'];
 
     public function load(Source $source): Manifest
     {
@@ -67,7 +69,7 @@ final class Loader
 
         return new Manifest(
             $pages,
-            new Navigation($pinned, $this->items($tree, '', $config['groups'])),
+            new Navigation($pinned, $this->navigation($tree, $config['groups'], $config['tabs'])),
             array_diff_key($redirects, $pages),
         );
     }
@@ -154,8 +156,80 @@ final class Loader
     }
 
     /**
+     * The sidebar's items, or its tabs when docs.yaml declares them. Pages at
+     * the root and folders no tab names belong to the first tab.
+     *
+     * @param  array{files: array<string, Page>, folders: array<string, mixed>}  $tree
+     * @param  array<string, array{label?: string, style?: string, collapsed?: bool}>  $groups
+     * @param  array<array-key, list<string>>  $tabs
+     * @return list<NavigationItem|NavigationGroup>|list<NavigationTab>
+     */
+    private function navigation(array $tree, array $groups, array $tabs): array
+    {
+        if ($tabs === []) {
+            return $this->items($tree, '', $groups);
+        }
+
+        $owners = [];
+
+        foreach ($tabs as $label => $folders) {
+            foreach ($folders as $folder) {
+                $name = $this->topLevelFolder($tree, $folder)
+                    ?? throw InvalidContent::invalidValue('docs.yaml', "tabs.{$label}", "a list of top-level folders, and [{$folder}] is not one");
+
+                if (isset($owners[$name])) {
+                    throw InvalidContent::invalidValue('docs.yaml', "tabs.{$label}", "a list of folders no other tab names, and [{$folder}] is in [{$owners[$name]}]");
+                }
+
+                $owners[$name] = (string) $label;
+            }
+        }
+
+        $first = (string) array_key_first($tabs);
+
+        /** @var array<string, array<string, mixed>> $folders */
+        $folders = array_fill_keys(array_map(strval(...), array_keys($tabs)), []);
+
+        foreach ($tree['folders'] as $name => $folder) {
+            $folders[$owners[(string) $name] ?? $first][$name] = $folder;
+        }
+
+        $navigation = [];
+
+        foreach ($folders as $label => $owned) {
+            $items = $this->items(['files' => $label === $first ? $tree['files'] : [], 'folders' => $owned], '', $groups);
+
+            if ($items !== []) {
+                $navigation[] = new NavigationTab(
+                    label: $label,
+                    items: $items,
+                    folders: array_map(fn (int|string $name): string => self::slug((string) $name), array_keys($owned)),
+                );
+            }
+        }
+
+        return $navigation;
+    }
+
+    /**
+     * The name of the top-level folder a tab names, with or without its prefix.
+     *
+     * @param  array{files: array<string, Page>, folders: array<string, mixed>}  $tree
+     */
+    private function topLevelFolder(array $tree, string $folder): ?string
+    {
+        foreach (array_keys($tree['folders']) as $name) {
+            if ((string) $name === $folder || self::strip((string) $name) === $folder) {
+                return (string) $name;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * @param  array{files: array<string, Page>, folders: array<string, mixed>}  $node
-     * @param  array<string, string>  $groups
+     * @param  array<string, array{label?: string, style?: string, collapsed?: bool}>  $groups
      * @return list<NavigationItem|NavigationGroup>
      */
     private function items(array $node, string $path, array $groups): array
@@ -171,16 +245,40 @@ final class Loader
         foreach ($entries as $name => [$type, $entry]) {
             if ($type === 'file') {
                 /** @var Page $entry */
-                $items[] = new NavigationItem(title: $entry->title, slug: $entry->slug, badge: $entry->frontMatter->badge);
+                if (! $entry->frontMatter->hidden) {
+                    $items[] = new NavigationItem(title: $entry->frontMatter->sidebarLabel ?? $entry->title, slug: $entry->slug, badge: $entry->frontMatter->badge);
+                }
 
                 continue;
             }
 
             /** @var array{files: array<string, Page>, folders: array<string, mixed>} $entry */
             $folder = ltrim($path.'/'.$name, '/');
-            $label = $groups[$folder] ?? $groups[self::slug($folder)] ?? $this->humanize(self::strip((string) $name));
+            $group = $groups[$folder] ?? $groups[self::slug($folder)] ?? [];
 
-            $items[] = new NavigationGroup($label, $this->items($entry, $folder, $groups));
+            // Top-level folders are headings; folders inside them collapse.
+            $collapsible = ($group['style'] ?? ($path === '' ? 'heading' : 'collapsible')) === 'collapsible';
+            $children = $this->items($entry, $folder, $groups);
+            $first = $children[0] ?? null;
+            $index = null;
+
+            // A collapsible group's label links to the folder's index page.
+            if ($collapsible && $first instanceof NavigationItem && $first->slug === self::slug($folder)) {
+                $index = $first;
+                $children = array_slice($children, 1);
+            }
+
+            if ($children === [] && $index === null) {
+                continue;
+            }
+
+            $items[] = new NavigationGroup(
+                label: $group['label'] ?? $this->humanize(self::strip((string) $name)),
+                items: $children,
+                collapsible: $collapsible,
+                collapsed: $collapsible && ($group['collapsed'] ?? true),
+                index: $index,
+            );
         }
 
         return $items;
@@ -226,21 +324,21 @@ final class Loader
     /**
      * Reads the optional docs.yaml at the docs root.
      *
-     * @return array{groups: array<string, string>, pinned: list<array{title: string, url: string}>, redirects: array<string, string>}
+     * @return array{groups: array<string, array{label?: string, style?: string, collapsed?: bool}>, pinned: list<array{title: string, url: string}>, redirects: array<string, string>, tabs: array<array-key, list<string>>}
      */
     private function config(Source $source): array
     {
         $data = $this->yaml($source);
-        $config = ['groups' => [], 'pinned' => [], 'redirects' => []];
+        $config = ['groups' => [], 'pinned' => [], 'redirects' => [], 'tabs' => []];
 
         $groups = $data['groups'] ?? [];
 
-        if (! is_array($groups) || array_filter($groups, is_string(...)) !== $groups) {
-            throw InvalidContent::invalidValue('docs.yaml', 'groups', 'a map of folder names to labels');
+        if (! is_array($groups)) {
+            throw InvalidContent::invalidValue('docs.yaml', 'groups', 'a map of folder names to labels or group settings');
         }
 
-        foreach ($groups as $folder => $label) {
-            $config['groups'][trim((string) $folder, '/')] = $label;
+        foreach ($groups as $folder => $group) {
+            $config['groups'][trim((string) $folder, '/')] = $this->group((string) $folder, $group);
         }
 
         $pinned = $data['pinned'] ?? [];
@@ -267,7 +365,63 @@ final class Loader
             $config['redirects'][trim((string) $from, '/')] = self::isUrl($to) ? $to : trim($to, '/');
         }
 
+        $tabs = $data['tabs'] ?? [];
+
+        if (! is_array($tabs) || ($tabs !== [] && array_is_list($tabs))) {
+            throw InvalidContent::invalidValue('docs.yaml', 'tabs', 'a map of tab labels to lists of folders');
+        }
+
+        foreach ($tabs as $label => $folders) {
+            if (! is_array($folders) || ! array_is_list($folders) || array_filter($folders, is_string(...)) !== $folders) {
+                throw InvalidContent::invalidValue('docs.yaml', "tabs.{$label}", 'a list of folder names');
+            }
+
+            $config['tabs'][$label] = array_map(fn (string $folder): string => trim($folder, '/'), $folders);
+        }
+
         return $config;
+    }
+
+    /**
+     * One entry of `groups` in docs.yaml: a label, or a map of settings.
+     *
+     * @return array{label?: string, style?: string, collapsed?: bool}
+     */
+    private function group(string $folder, mixed $group): array
+    {
+        if (is_string($group)) {
+            return ['label' => $group];
+        }
+
+        $key = "groups.{$folder}";
+
+        if (! is_array($group) || ($group !== [] && array_is_list($group))) {
+            throw InvalidContent::invalidValue('docs.yaml', $key, 'a label or a map of group settings');
+        }
+
+        foreach (array_keys($group) as $setting) {
+            if (! in_array($setting, self::GROUP_KEYS, true)) {
+                throw InvalidContent::unknownKey('docs.yaml', "{$key}.{$setting}", array_map(fn (string $name): string => "{$key}.{$name}", self::GROUP_KEYS));
+            }
+        }
+
+        $settings = [];
+
+        if (isset($group['label'])) {
+            $settings['label'] = is_string($group['label']) ? $group['label'] : throw InvalidContent::invalidValue('docs.yaml', "{$key}.label", 'a string');
+        }
+
+        if (isset($group['style'])) {
+            $settings['style'] = in_array($group['style'], ['heading', 'collapsible'], true)
+                ? $group['style']
+                : throw InvalidContent::invalidValue('docs.yaml', "{$key}.style", 'heading or collapsible');
+        }
+
+        if (isset($group['collapsed'])) {
+            $settings['collapsed'] = is_bool($group['collapsed']) ? $group['collapsed'] : throw InvalidContent::invalidValue('docs.yaml', "{$key}.collapsed", 'true or false');
+        }
+
+        return $settings;
     }
 
     /**

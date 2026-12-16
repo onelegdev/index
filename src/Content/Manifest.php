@@ -73,6 +73,8 @@ final readonly class Manifest
                     'since' => $page->frontMatter->since,
                     'badge' => $page->frontMatter->badge,
                     'redirect_from' => $page->frontMatter->redirectFrom,
+                    'sidebar_label' => $page->frontMatter->sidebarLabel,
+                    'hidden' => $page->frontMatter->hidden,
                 ],
             ], $this->pages)),
             'pinned' => array_map(self::itemToArray(...), $this->navigation->pinned),
@@ -106,17 +108,43 @@ final readonly class Manifest
         /** @var array<string, string> $redirects */
         $redirects = is_array($data['redirects'] ?? null) ? $data['redirects'] : [];
 
-        return new self($pages, new Navigation($pinned, array_map(self::itemFromArray(...), self::list($data['items'] ?? null))), $redirects);
+        return new self($pages, new Navigation($pinned, array_map(self::entryFromArray(...), self::list($data['items'] ?? null))), $redirects);
     }
 
     /**
      * @return array<string, mixed>
      */
-    private static function itemToArray(NavigationItem|NavigationGroup $item): array
+    private static function itemToArray(NavigationItem|NavigationGroup|NavigationTab $item): array
     {
+        if ($item instanceof NavigationTab) {
+            return ['tab' => $item->label, 'items' => array_map(self::itemToArray(...), $item->items), 'folders' => $item->folders];
+        }
+
         return $item instanceof NavigationGroup
-            ? ['group' => $item->label, 'items' => array_map(self::itemToArray(...), $item->items)]
+            ? [
+                'group' => $item->label,
+                'items' => array_map(self::itemToArray(...), $item->items),
+                'collapsible' => $item->collapsible,
+                'collapsed' => $item->collapsed,
+                'index' => $item->index === null ? null : self::itemToArray($item->index),
+            ]
             : ['title' => $item->title, 'slug' => $item->slug, 'url' => $item->url, 'badge' => $item->badge];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     */
+    private static function entryFromArray(array $data): NavigationItem|NavigationGroup|NavigationTab
+    {
+        if (isset($data['tab'])) {
+            return new NavigationTab(
+                label: (string) $data['tab'],
+                items: array_map(self::itemFromArray(...), self::list($data['items'] ?? null)),
+                folders: array_values(array_map(strval(...), is_array($data['folders'] ?? null) ? $data['folders'] : [])),
+            );
+        }
+
+        return self::itemFromArray($data);
     }
 
     /**
@@ -125,7 +153,15 @@ final readonly class Manifest
     private static function itemFromArray(array $data): NavigationItem|NavigationGroup
     {
         if (isset($data['group'])) {
-            return new NavigationGroup((string) $data['group'], array_map(self::itemFromArray(...), self::list($data['items'] ?? null)));
+            $index = is_array($data['index'] ?? null) ? self::itemFromArray($data['index']) : null;
+
+            return new NavigationGroup(
+                label: (string) $data['group'],
+                items: array_map(self::itemFromArray(...), self::list($data['items'] ?? null)),
+                collapsible: ($data['collapsible'] ?? false) === true,
+                collapsed: ($data['collapsed'] ?? false) === true,
+                index: $index instanceof NavigationItem ? $index : null,
+            );
         }
 
         $string = fn (string $key): ?string => isset($data[$key]) ? (string) $data[$key] : null;
