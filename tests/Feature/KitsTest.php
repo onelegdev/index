@@ -227,7 +227,8 @@ it('keeps the markers Index and its tests rely on in every kit', function (strin
         ->and(html_entity_decode($render('<x-index::props-table :props="$props" />', $samples['props-table']), ENT_QUOTES))->toContain('data-prop="variant"', "'primary' | 'danger'")
         ->and($render('<x-index::search :project="$project" :query="$query" :results="$results" />', $samples['search']))->toContain('data-index-search-result', 'wire:model.live.debounce.200ms="query"', 'x-on:index-search.window')
         ->and($render('<x-index::search-trigger />'))->toContain('data-index-search-trigger', "\$dispatch('index-search')")
-        ->and($render('<x-index::page-actions :markdown="$markdown" />', $samples['page-actions']))->toContain('data-index-page-actions', '/docs/widgets/index.md', 'https://claude.ai/new?q=');
+        ->and($render('<x-index::page-actions :markdown="$markdown" />', $samples['page-actions']))->toContain('data-index-page-actions', '/docs/widgets/index.md', 'https://claude.ai/new?q=')
+        ->and(html_entity_decode($render('<x-index::toc :headings="$headings" />', $samples['toc']), ENT_QUOTES))->toContain('href="#install"', 'x-on:scroll.window.passive="update()"', "x-bind:aria-current=\"active === 'install' ? 'location' : null\"");
 })->with(['default', 'flux']);
 
 it('scaffolds a kit with every component stubbed', function () {
