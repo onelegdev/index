@@ -74,3 +74,18 @@ Gate::define('viewIndex', function (?User $user, Project $project, ?Version $ver
 ```
 
 Make the `$user` parameter nullable, or guests are always denied. Versions the gate denies are also left out of the version menu.
+
+## Other settings
+
+The rest of `config/index.php` applies to every project:
+
+| Key | Environment | Default | What it does |
+|---|---|---|---|
+| `storage.disk` | `INDEX_DISK` | `local` | The disk that keeps docs delivered by `index:publish` and `index:pull` |
+| `storage.path` | | `index` | The folder on that disk |
+| `cache.store` | `INDEX_CACHE_STORE` | the app's default | The cache store for manifests, search indexes, bundles and rendered pages |
+| `webhook.secret` | `INDEX_WEBHOOK_SECRET` | none | Enables the webhook and signs every request to it |
+| `webhook.path` | | `index/webhook` | The webhook's URL |
+| `search.driver` | | `local` | `local`, or a class that implements `SearchDriver` |
+
+[Delivering docs](/docs/serving/delivering-docs) covers storage and the webhook, and [search](/docs/serving/search) covers the cache and the driver.

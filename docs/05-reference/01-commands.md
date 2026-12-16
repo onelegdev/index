@@ -1,0 +1,68 @@
+---
+description: Every Artisan command Index adds.
+---
+
+# Commands
+
+| Command | Where it runs | What it does |
+|---|---|---|
+| `index:cache` | Production, during `optimize` | Builds the manifest and search index of every version of every project |
+| `index:clear` | During `optimize:clear` | Clears cached manifests, search indexes, bundles and rendered pages |
+| `index:check {project?}` | CI | Renders every page and example and follows every internal link, failing on anything broken |
+| `index:snapshot {project} {version}` | Before a version folder stops being installed | Stores static previews of a version's examples in its `.snapshots/` folder |
+| `index:publish {project}` | A package's CI | Bundles a version's docs and snapshots and delivers them to a docs site |
+| `index:pull {project?}` | The docs site | Fetches the docs folder of each configured git ref |
+| `index:kit {name}` | Once, in your app | Scaffolds a kit with every component stubbed |
+
+## index:cache and index:clear
+
+Index registers both with `optimize` and `optimize:clear`, so a deploy that runs `php artisan optimize` needs no extra step. Everything they build lives in the cache store set by `INDEX_CACHE_STORE`, and pages rebuild on their own when docs change, so neither is needed in local development. See [search](/docs/serving/search).
+
+## index:check
+
+```bash
+php artisan index:check
+php artisan index:check widgets
+```
+
+Fails on invalid frontmatter and `docs.yaml`, broken internal links and redirects, missing snippets, examples and playgrounds that throw, and kits that don't exist. Warns when a version that isn't installed has examples but no snapshots. Run it in CI so broken docs fail the build. See [live code](/docs/writing-docs/live-code#checking-docs).
+
+## index:snapshot
+
+```bash
+php artisan index:snapshot widgets 1.x
+```
+
+Renders every example and `+live` block of a version folder against the installed code and writes the HTML to that folder's `.snapshots/`. Commit the folder with the docs. See [versions that aren't installed](/docs/writing-docs/live-code#versions-that-arent-installed).
+
+## index:publish
+
+```bash
+vendor/bin/testbench index:publish widgets --url=https://docs.example.com/index/webhook
+```
+
+| Option | What it does |
+|---|---|
+| `--label=1.x` | The version to publish as. Read from the branch alias in `composer.json`, the branch or the tag when left out |
+| `--url=` | The docs site's webhook. The bundle is uploaded to it, or with `--disk` the webhook is told to clear its cache |
+| `--disk=s3` | Writes the bundle straight into a disk the docs site reads, such as a bucket |
+
+`INDEX_WEBHOOK_SECRET` must hold the docs site's secret. See [delivering docs](/docs/serving/delivering-docs#push-from-a-packages-ci).
+
+## index:pull
+
+```bash
+php artisan index:pull
+php artisan index:pull gadgets --ref=main
+```
+
+Shallow-clones each ref of every `git` project, or of one project, and keeps only its docs folder. Refs whose commit hasn't moved are skipped. `--ref` pulls only the versions on that branch or tag. See [pull from git](/docs/serving/delivering-docs#pull-from-git).
+
+## index:kit
+
+```bash
+php artisan index:kit mary
+php artisan index:kit mary --copy
+```
+
+Writes a view per component to `resources/views/vendor/index/kits/mary/`. `--copy` copies the default markup instead of including it, and `--force` overwrites views that exist. See [kits](/docs/customizing/kits#your-own-kit).

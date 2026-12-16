@@ -38,6 +38,8 @@ A package that keeps its docs in its own repository declares the same thing in t
 versions: folders
 ```
 
+The workbench preview and `index:snapshot` read version folders this way. `index:publish` doesn't bundle them yet, so a package that publishes to a docs site keeps one version per branch, as described under [delivering docs](/docs/serving/delivering-docs).
+
 ### Options
 
 | Option | What it does |

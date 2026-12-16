@@ -12,6 +12,18 @@
 
 Beautiful documentation for Livewire/Laravel.
 
+Index is a Livewire-native documentation engine. It renders Markdown docs inside your Laravel app, in your app's own layout, with runnable Blade and Livewire examples, several versions per project and several projects per site.
+
+- **Pages from files.** Folders become a sidebar, numeric prefixes set the order, and frontmatter is validated.
+- **Your layout.** Pages render inside `layouts::app` when it exists, or a standalone layout with a prebuilt stylesheet.
+- **Live code.** Examples run beside their highlighted source, props playgrounds let readers try a component, and older versions show static snapshots.
+- **Versions.** `0.x`, `1.3.x`, `2.x` and `3.0.0-beta.2` side by side, ordered as Composer orders them, with banners, aliases and a version menu that keeps the reader on the same page.
+- **Kits.** Every component renders through the default Tailwind kit, Flux, or a kit of your own.
+- **Search and agents.** A ⌘K search with no service to run, a Markdown twin of every page, `llms.txt` and sitemaps.
+- **Docs sites.** Packages publish their docs from CI to a docs site that serves many projects, or the site pulls them from git.
+
+Index requires PHP 8.3+, Laravel 12 or 13 and Livewire 4.
+
 ## Installation
 
 You can install the package via Composer:
@@ -20,41 +32,74 @@ You can install the package via Composer:
 composer require onelegdev/index
 ```
 
-You may publish all of the package's resources at once:
-
-```bash
-php artisan vendor:publish --tag="index"
-```
-
-Or, you may publish each resource individually:
-
-### Publishing the Configuration File
+Publish the config file:
 
 ```bash
 php artisan vendor:publish --tag="index-config"
 ```
 
-### Publishing the Views
-
-```bash
-php artisan vendor:publish --tag="index-views"
-```
-
-### Publishing the Translations
-
-```bash
-php artisan vendor:publish --tag="index-lang"
-```
-
-### Publishing the Public Assets
-
-```bash
-php artisan vendor:publish --tag="index-assets"
-```
+The views, translations and prebuilt stylesheet can be published with the `index-views`, `index-lang` and `index-assets` tags, or all at once with `index`.
 
 ## Usage
 
-<!-- Add a basic usage example here. -->
+Add a project to `config/index.php` and point it at a folder of Markdown files:
+
+```php
+'projects' => [
+    'handbook' => [
+        'title' => 'Handbook',
+        'prefix' => 'handbook',
+        'source' => ['driver' => 'path', 'path' => resource_path('docs/handbook')],
+    ],
+],
+```
+
+Create `resources/docs/handbook/index.md`, and `/handbook` renders it inside your app's layout. Every other `.md` file in the folder becomes a page:
+
+```text
+resources/docs/handbook/
+├── index.md                     /handbook
+└── 01-getting-started/
+    ├── 01-installation.md       /handbook/getting-started/installation
+    └── 02-configuration.md      /handbook/getting-started/configuration
+```
+
+Inside your own layout, let your Tailwind build scan Index's views:
+
+```css
+@source "../../vendor/onelegdev/index/resources/views";
+```
+
+Link to a page from anywhere in your app:
+
+```php
+use Onelegdev\Index\Facades\Index;
+
+Index::url('handbook', 'getting-started/installation');
+```
+
+Run `php artisan index:check` in CI to fail the build on broken links, invalid frontmatter and examples that throw. `php artisan optimize` builds Index's caches.
+
+### Previewing a package's docs
+
+Add `onelegdev/index` as a dev dependency of your package, keep your docs in `docs/`, set `workbench.start` to `/docs` in `testbench.yaml` and run `composer serve`. Index registers the folder at `/docs` and reloads the page when you save.
+
+## Documentation
+
+Index's documentation is written with Index, in [`docs/`](docs). Run `composer serve` in this repository to read it rendered, with its live examples.
+
+- [Installation](docs/01-getting-started/01-installation.md) and [configuration](docs/01-getting-started/02-configuration.md)
+- [Pages and navigation](docs/02-writing-docs/01-pages-and-navigation.md), [Markdown](docs/02-writing-docs/03-markdown.md) and [versions](docs/02-writing-docs/04-versions.md)
+- [Live code](docs/02-writing-docs/05-live-code.md) and [playgrounds](docs/02-writing-docs/06-playgrounds.md)
+- [Kits](docs/03-customizing/01-kits.md)
+- [Search](docs/04-serving/01-search.md), [agents and SEO](docs/04-serving/02-agents-and-seo.md) and [delivering docs](docs/04-serving/03-delivering-docs.md)
+- [Commands](docs/05-reference/01-commands.md)
+
+## Testing
+
+```bash
+composer test
+```
 
 ## Changelog
 
