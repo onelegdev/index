@@ -1,10 +1,10 @@
 # Oneleg Index
 
-`onelegstudios/index` · package plan · 13 September 2026
+`onelegdev/index` · package plan · 13 September 2026
 
 A Livewire-native documentation engine for Laravel. It renders Markdown docs inside a real Laravel app: in that app's layout, with runnable component examples, several versions per project and several projects per site.
 
-This page collects what comparable tools do well and proposes how the package is structured. Nothing is implemented yet — the repository is still the package skeleton (Laravel 12 and 13, PHP 8.3+, Testbench workbench).
+This page collects what comparable tools do well and proposes how the package is structured. M0 (groundwork) is done: skeleton placeholders are gone, the dependencies in §13 are installed, the config shape in §9 is in place and fixture projects live in `tests/Fixtures/projects`. Nothing renders yet (Laravel 12 and 13, PHP 8.3+, Testbench workbench).
 
 ## Contents
 
@@ -224,7 +224,7 @@ Only component tags survive as live Blade. Everything else — including `{{ $us
 Proposed layout, following the skeleton's conventions: explicit wiring in `IndexServiceProvider`, `index-*` publish tags, and no `spatie/laravel-package-tools`.
 
 ```
-onelegstudios/index
+onelegdev/index
 ├── config/index.php                   projects, kits, search, cache
 ├── routes/index.php                   one route group per project
 ├── resources/
@@ -484,7 +484,7 @@ return [
 
 For package authors, previewing docs takes three steps:
 
-1. Add `onelegstudios/index` as a dev dependency of the package.
+1. Add `onelegdev/index` as a dev dependency of the package.
 2. Set `workbench.start` to `/docs` in `testbench.yaml`.
 3. Run `composer serve`.
 
@@ -514,7 +514,7 @@ This repository uses the same path: Index's own `docs/` folder is what `composer
 
 ## §13 Dependencies
 
-Five runtime additions. The repository's `package-scaffold` skill treats dependency changes as needing approval, so these wait for yours.
+Five runtime additions, approved and added in M0.
 
 | Package | Constraint | Used for | Checked |
 |---|---|---|---|

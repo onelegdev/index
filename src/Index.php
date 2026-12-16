@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegstudios\Index;
+namespace Onelegdev\Index;
 
 class Index
 {

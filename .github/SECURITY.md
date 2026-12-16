@@ -8,4 +8,4 @@ Only the latest major version receives security fixes.
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability within Index, please send an email to Oneleggedswede at oneleggedswede@onelegstudios.com. All security vulnerabilities will be promptly addressed.
+If you discover a security vulnerability within Index, please send an email to Oneleggedswede at oneleggedswede@onelegdev.com. All security vulnerabilities will be promptly addressed.

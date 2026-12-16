@@ -2,10 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Onelegstudios\Index;
+namespace Onelegdev\Index;
 
 use Illuminate\Support\ServiceProvider;
-use Onelegstudios\Index\Console\Commands\IndexCommand;
 
 class IndexServiceProvider extends ServiceProvider
 {
@@ -49,13 +48,5 @@ class IndexServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__.'/../public' => public_path('vendor/index'),
         ], ['index', 'index-assets']);
-
-        $this->publishesMigrations([
-            __DIR__.'/../database/migrations' => database_path('migrations'),
-        ], ['index', 'index-migrations']);
-
-        $this->commands([
-            IndexCommand::class,
-        ]);
     }
 }
