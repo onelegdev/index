@@ -23,7 +23,7 @@ it('merges the default config', function () {
         'projects' => [],
         'storage' => ['disk' => 'local', 'path' => 'index'],
         'cache' => ['store' => null],
-        'webhook' => ['secret' => null],
+        'webhook' => ['secret' => null, 'path' => 'index/webhook'],
         'search' => ['driver' => 'local'],
     ]);
 });

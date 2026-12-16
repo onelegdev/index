@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Onelegdev\Index\Projects;
 
 use InvalidArgumentException;
+use Onelegdev\Index\Sources\BundleStore;
+use Onelegdev\Index\Sources\DiskSource;
 use Onelegdev\Index\Sources\PathSource;
 use Onelegdev\Index\Sources\Source;
 
@@ -19,6 +21,9 @@ final readonly class Project
      *                                                         declares versions), 'folders', a list of folders or
      *                                                         a map of labels to options
      * @param  string|null  $default  The version served at unversioned URLs; the highest stable one when null
+     * @param  string  $driver  path, git or disk; git and disk projects are read from the storage disk
+     * @param  string|null  $repository  The git URL a git project is pulled from
+     * @param  string  $repositoryPath  The docs folder inside that repository
      */
     public function __construct(
         public string $handle,
@@ -33,22 +38,43 @@ final readonly class Project
         public bool $trusted = true,
         public string|array|null $versions = null,
         public ?string $default = null,
+        public string $driver = 'path',
+        public ?string $repository = null,
+        public string $repositoryPath = 'docs',
     ) {}
 
     /**
-     * @param  array<array-key, mixed>  $config
+     * Whether the docs are delivered to the storage disk, by push or pull,
+     * rather than read from a folder of this app.
      */
-    public static function fromConfig(string $handle, array $config): self
+    public function isDelivered(): bool
+    {
+        return $this->driver !== 'path';
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $config
+     * @param  BundleStore|null  $store  Where git and disk projects are delivered to
+     */
+    public static function fromConfig(string $handle, array $config, ?BundleStore $store = null): self
     {
         $source = is_array($config['source'] ?? null) ? $config['source'] : [];
         $driver = $source['driver'] ?? 'path';
 
-        if ($driver !== 'path') {
-            throw new InvalidArgumentException("The [{$driver}] source driver of Index project [{$handle}] is not supported yet.");
+        if (! in_array($driver, ['path', 'git', 'disk'], true)) {
+            throw new InvalidArgumentException('The source driver of Index project ['.$handle.'] must be path, git or disk.');
         }
 
-        if (! is_string($source['path'] ?? null)) {
+        if ($driver === 'path' && ! is_string($source['path'] ?? null)) {
             throw new InvalidArgumentException("Index project [{$handle}] needs a source path.");
+        }
+
+        if ($driver === 'git' && (! is_string($source['url'] ?? null) || $source['url'] === '')) {
+            throw new InvalidArgumentException("Index project [{$handle}] needs the [url] of its git repository.");
+        }
+
+        if ($driver !== 'path' && $store === null) {
+            throw new InvalidArgumentException("Index project [{$handle}] is read from the storage disk, which needs a bundle store.");
         }
 
         $middleware = $config['middleware'] ?? ['web'];
@@ -62,15 +88,21 @@ final readonly class Project
             handle: $handle,
             title: self::string($config, 'title') ?? ucfirst($handle),
             prefix: trim(is_string($config['prefix'] ?? null) ? $config['prefix'] : 'docs/'.$handle, '/'),
-            source: new PathSource($source['path']),
+            source: $driver === 'path' && is_string($source['path'] ?? null)
+                ? new PathSource($source['path'])
+                : new DiskSource($store ?? throw new InvalidArgumentException('No bundle store.'), $handle),
             domain: self::string($config, 'domain'),
             middleware: is_array($middleware) ? array_values(array_filter($middleware, is_string(...))) : ['web'],
             layout: self::string($config, 'layout'),
             kit: self::string($config, 'kit') ?? 'default',
             package: self::string($config, 'package'),
-            trusted: (bool) ($config['trusted'] ?? true),
+            // Docs that arrive from elsewhere run as PHP only when the app says so.
+            trusted: (bool) ($config['trusted'] ?? $driver === 'path'),
             versions: $versions,
             default: self::string($config, 'default'),
+            driver: $driver,
+            repository: $driver === 'git' ? self::string($source, 'url') : null,
+            repositoryPath: trim(self::string($source, 'path') ?? 'docs', '/'),
         );
     }
 

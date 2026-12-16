@@ -53,6 +53,94 @@ final readonly class Manifest
         return null;
     }
 
+    /**
+     * The manifest as plain arrays, for a cache store that may refuse to
+     * unserialize objects.
+     *
+     * @return array{pages: list<array<string, mixed>>, pinned: list<array<string, mixed>>, items: list<array<string, mixed>>, redirects: array<string, string>}
+     */
+    public function toArray(): array
+    {
+        return [
+            'pages' => array_values(array_map(fn (Page $page): array => [
+                'file' => $page->file,
+                'slug' => $page->slug,
+                'title' => $page->title,
+                'body' => $page->body,
+                'front_matter' => [
+                    'title' => $page->frontMatter->title,
+                    'description' => $page->frontMatter->description,
+                    'since' => $page->frontMatter->since,
+                    'badge' => $page->frontMatter->badge,
+                    'redirect_from' => $page->frontMatter->redirectFrom,
+                ],
+            ], $this->pages)),
+            'pinned' => array_map(self::itemToArray(...), $this->navigation->pinned),
+            'items' => array_map(self::itemToArray(...), $this->navigation->items),
+            'redirects' => $this->redirects,
+        ];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data  As toArray() returns it
+     */
+    public static function fromArray(array $data): self
+    {
+        $pages = [];
+
+        foreach (self::list($data['pages'] ?? null) as $page) {
+            $frontMatter = is_array($page['front_matter'] ?? null) ? $page['front_matter'] : [];
+
+            $pages[(string) $page['slug']] = new Page(
+                file: (string) $page['file'],
+                slug: (string) $page['slug'],
+                title: (string) $page['title'],
+                frontMatter: FrontMatter::fromArray(array_filter($frontMatter, fn (mixed $value): bool => $value !== null && $value !== []), (string) $page['file']),
+                body: (string) $page['body'],
+            );
+        }
+
+        /** @var list<NavigationItem> $pinned */
+        $pinned = array_map(self::itemFromArray(...), self::list($data['pinned'] ?? null));
+
+        /** @var array<string, string> $redirects */
+        $redirects = is_array($data['redirects'] ?? null) ? $data['redirects'] : [];
+
+        return new self($pages, new Navigation($pinned, array_map(self::itemFromArray(...), self::list($data['items'] ?? null))), $redirects);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function itemToArray(NavigationItem|NavigationGroup $item): array
+    {
+        return $item instanceof NavigationGroup
+            ? ['group' => $item->label, 'items' => array_map(self::itemToArray(...), $item->items)]
+            : ['title' => $item->title, 'slug' => $item->slug, 'url' => $item->url, 'badge' => $item->badge];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     */
+    private static function itemFromArray(array $data): NavigationItem|NavigationGroup
+    {
+        if (isset($data['group'])) {
+            return new NavigationGroup((string) $data['group'], array_map(self::itemFromArray(...), self::list($data['items'] ?? null)));
+        }
+
+        $string = fn (string $key): ?string => isset($data[$key]) ? (string) $data[$key] : null;
+
+        return new NavigationItem((string) $data['title'], $string('slug'), $string('url'), $string('badge'));
+    }
+
+    /**
+     * @return list<array<array-key, mixed>>
+     */
+    private static function list(mixed $value): array
+    {
+        return is_array($value) ? array_values(array_filter($value, is_array(...))) : [];
+    }
+
     public function page(string $slug): ?Page
     {
         return $this->pages[trim($slug, '/')] ?? null;

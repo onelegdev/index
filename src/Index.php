@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Onelegdev\Index;
 
 use Illuminate\Contracts\Auth\Access\Gate;
+use Illuminate\Contracts\Cache\Factory as Cache;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
@@ -22,13 +25,17 @@ use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Markdown\RenderedMarkdown;
 use Onelegdev\Index\Markdown\Renderer;
 use Onelegdev\Index\Projects\Project;
+use Onelegdev\Index\Search\Indexer;
 use Onelegdev\Index\Search\SearchDriver;
 use Onelegdev\Index\Search\SearchResult;
+use Onelegdev\Index\Sources\BundleSource;
+use Onelegdev\Index\Sources\BundleStore;
 use Onelegdev\Index\Sources\PathSource;
 use Onelegdev\Index\Sources\Source;
 use Onelegdev\Index\Versions\Installed;
 use Onelegdev\Index\Versions\Version;
 use Onelegdev\Index\Versions\VersionSet;
+use Throwable;
 
 /**
  * The registry of documented projects.
@@ -38,6 +45,9 @@ class Index
     /** @var array<string, true> */
     private array $registered = [];
 
+    /** @var array<string, Manifest> */
+    private array $manifests = [];
+
     public function __construct(
         private readonly Repository $config,
         private readonly Loader $loader,
@@ -46,6 +56,7 @@ class Index
         private readonly KitResolver $kits,
         private readonly Gate $gate,
         private readonly Container $container,
+        private readonly Cache $cache,
     ) {}
 
     /**
@@ -60,7 +71,7 @@ class Index
         $projects = [];
 
         foreach (is_array($configured) ? $configured : [] as $handle => $config) {
-            $projects[(string) $handle] = Project::fromConfig((string) $handle, is_array($config) ? $config : []);
+            $projects[(string) $handle] = Project::fromConfig((string) $handle, is_array($config) ? $config : [], $this->bundles());
         }
 
         if ($projects === [] && ($workbench = $this->workbenchProject()) !== null) {
@@ -78,11 +89,24 @@ class Index
 
     /**
      * The project's versions, from its config or else from the docs.yaml at
-     * its docs root. Unversioned projects return an empty set.
+     * its docs root. Unversioned projects return an empty set. Delivered
+     * projects serve the versions that have been delivered, with options
+     * from their config.
      */
     public function versions(Project|string $project): VersionSet
     {
         $project = is_string($project) ? $this->project($project) : $project;
+
+        if ($project->isDelivered()) {
+            $options = is_array($project->versions) ? $project->versions : [];
+            $declaration = [];
+
+            foreach ($project->source->folders() as $label) {
+                $declaration[$label] = is_array($options[$label] ?? null) ? $options[$label] : [];
+            }
+
+            return VersionSet::declare($declaration, [], $project->default, Date::now(), "config index.projects.{$project->handle}");
+        }
 
         [$declaration, $where] = $project->versions !== null
             ? [$project->versions, "config index.projects.{$project->handle}"]
@@ -103,8 +127,82 @@ class Index
     public function manifest(Project|string $project, Version|string|null $version = null): Manifest
     {
         $project = is_string($project) ? $this->project($project) : $project;
+        $version = $this->version($project, $version);
+        $source = $this->source($project, $version);
 
-        return $this->loader->load($this->source($project, $version));
+        // Local development reads the docs on every request.
+        if ($this->container instanceof Application && $this->container->environment('local')) {
+            return $this->loader->load($source);
+        }
+
+        $key = self::manifestKey($project, $version);
+        $fingerprint = $source->fingerprint();
+
+        if (isset($this->manifests[$key.'|'.$fingerprint])) {
+            return $this->manifests[$key.'|'.$fingerprint];
+        }
+
+        $cached = $this->store()->get($key);
+
+        if (is_array($cached) && ($cached['fingerprint'] ?? null) === $fingerprint && is_array($cached['manifest'] ?? null)) {
+            $manifest = Manifest::fromArray($cached['manifest']);
+        } else {
+            $manifest = $this->loader->load($source);
+
+            // Plain arrays, because the cache store may refuse to unserialize objects.
+            $this->store()->forever($key, ['fingerprint' => $fingerprint, 'manifest' => $manifest->toArray()]);
+        }
+
+        return $this->manifests[$key.'|'.$fingerprint] = $manifest;
+    }
+
+    /**
+     * Forgets the cached manifests, search indexes, rendered pages and
+     * delivered bundles of a project, or of one of its versions.
+     */
+    public function forget(Project|string $project, ?string $version = null): void
+    {
+        $project = is_string($project) ? $this->project($project) : $project;
+
+        if ($project->isDelivered()) {
+            $this->bundles()->forget($project->handle, $version);
+        }
+
+        try {
+            $versions = $this->versions($project);
+            $targets = match (true) {
+                ! $versions->isVersioned() => [null],
+                $version !== null => [$versions->find($version) ?? Version::fromLabel($version)],
+                default => $versions->all(),
+            };
+        } catch (InvalidArgumentException) {
+            // Versions that no longer resolve have nothing cached under a known key.
+            $targets = [null];
+        }
+
+        $indexer = $this->container->make(Indexer::class);
+
+        foreach ($targets as $target) {
+            $this->store()->forget(self::manifestKey($project, $target));
+            $indexer->forget($project, $target);
+        }
+
+        $this->manifests = [];
+        $this->flushPages();
+    }
+
+    /**
+     * Rendered pages are cached under a generation, so all of them can be
+     * dropped at once when views or kits may have changed.
+     */
+    public function flushPages(): void
+    {
+        $this->store()->forever('index:pages:generation', bin2hex(random_bytes(8)));
+    }
+
+    public static function manifestKey(Project $project, ?Version $version): string
+    {
+        return 'index:manifest:'.$project->handle.($version === null ? '' : ':'.$version->label);
     }
 
     /**
@@ -231,13 +329,46 @@ class Index
         $versions = $this->versions($project);
 
         $examples = $this->examples($project, $version);
+        $linkVersion = $version !== null && ! $versions->isLatest($version) ? $version->label : null;
 
-        return $this->kits->using($project->kit, fn (): RenderedMarkdown => $this->renderer->render(
+        $render = fn (): RenderedMarkdown => $this->kits->using($project->kit, fn (): RenderedMarkdown => $this->renderer->render(
             $page->body,
             $project->trusted,
-            $version !== null && ! $versions->isLatest($version) ? $version->label : null,
+            $linkVersion,
             $examples,
         ));
+
+        // Delivered docs change only with their revision, so their pages are
+        // cached; pages where Blade ran render on every request.
+        if (! $examples->source instanceof BundleSource) {
+            return $render();
+        }
+
+        $generation = $this->store()->get('index:pages:generation');
+        $key = 'index:page:'.hash('xxh128', implode('|', [
+            is_string($generation) ? $generation : '',
+            $project->handle,
+            $examples->source->fingerprint(),
+            $project->kit,
+            $project->trusted ? 'trusted' : 'untrusted',
+            $examples->mode->name,
+            $linkVersion ?? '',
+            $page->slug,
+        ]));
+
+        $cached = $this->store()->get($key);
+
+        if (is_array($cached) && ($rendered = RenderedMarkdown::fromArray($cached)) !== null) {
+            return $rendered;
+        }
+
+        $rendered = $render();
+
+        if (! $rendered->live) {
+            $this->store()->put($key, $rendered->toArray(), now()->addWeek());
+        }
+
+        return $rendered;
     }
 
     /**
@@ -261,11 +392,17 @@ class Index
 
         $namespace = self::namespace($project, $version);
 
-        // Only a folder on this server can be rendered live.
+        // Only a folder on this server can be rendered live, so a delivered
+        // version's examples are written to one first.
         if ($mode === ExampleMode::Live) {
-            $source instanceof PathSource
-                ? $this->register($namespace, $source->root.'/'.ExampleRepository::FOLDER)
-                : $mode = ExampleMode::Snapshot;
+            match (true) {
+                $source instanceof PathSource => $this->register($namespace, $source->root.'/'.ExampleRepository::FOLDER),
+                $source instanceof BundleSource => $this->register($namespace, $source->materialize(
+                    ExampleRepository::FOLDER,
+                    storage_path('framework/index/'.$namespace),
+                )),
+                default => $mode = ExampleMode::Snapshot,
+            };
         }
 
         return new ExampleRepository($source, $mode, $namespace, $project->handle, $version?->label);
@@ -274,22 +411,26 @@ class Index
     /**
      * The version whose examples run live: the one that covers the installed
      * version of the project's `package`, or latest when no package is set.
+     * A delivered project runs examples only for its installed package,
+     * because its code isn't part of this app otherwise.
      */
     public function liveVersion(Project|string $project): ?Version
     {
         $project = is_string($project) ? $this->project($project) : $project;
         $versions = $this->versions($project);
 
-        return $project->package === null
-            ? $versions->latest()
-            : $versions->installed(Installed::versions($project->package));
+        return match (true) {
+            $project->package !== null => $versions->installed(Installed::versions($project->package)),
+            $project->isDelivered() => null,
+            default => $versions->latest(),
+        };
     }
 
     /**
      * Registers the namespaces of every live version's examples, so Livewire
      * finds their components again when a reader interacts with them.
-     * Projects whose config or docs are invalid are skipped here; their
-     * pages report the problem.
+     * Projects whose config or docs are invalid, or whose storage disk
+     * can't be reached, are skipped here; their pages report the problem.
      */
     public function registerExamples(): void
     {
@@ -305,7 +446,7 @@ class Index
                 if (! $versions->isVersioned() || $live !== null) {
                     $this->examples($project, $live);
                 }
-            } catch (InvalidArgumentException) {
+            } catch (Throwable) {
                 continue;
             }
         }
@@ -346,6 +487,22 @@ class Index
 
         return $versions->find($version instanceof Version ? $version->label : $version)
             ?? throw new InvalidArgumentException("Index project [{$project->handle}] has no version [".($version instanceof Version ? $version->label : $version).'].');
+    }
+
+    /**
+     * Resolved on use, because the store remembers what it read for one
+     * request only.
+     */
+    private function bundles(): BundleStore
+    {
+        return $this->container->make(BundleStore::class);
+    }
+
+    private function store(): CacheRepository
+    {
+        $store = $this->config->get('index.cache.store');
+
+        return $this->cache->store(is_string($store) && $store !== '' ? $store : null);
     }
 
     private function workbenchProject(): ?Project

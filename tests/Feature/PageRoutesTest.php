@@ -114,8 +114,14 @@ it('serves the prebuilt stylesheet', function () {
         ->and($response->headers->get('Cache-Control'))->toContain('immutable');
 });
 
-it('rejects source drivers that are not supported yet', function () {
-    config(['index.projects' => ['remote' => ['source' => ['driver' => 'git', 'url' => 'https://example.com/repo.git']]]]);
+it('rejects unknown source drivers', function () {
+    config(['index.projects' => ['remote' => ['source' => ['driver' => 'ftp', 'url' => 'ftp://example.com/docs']]]]);
 
     app(Onelegdev\Index\Index::class)->projects();
-})->throws(InvalidArgumentException::class, 'The [git] source driver of Index project [remote] is not supported yet.');
+})->throws(InvalidArgumentException::class, 'The source driver of Index project [remote] must be path, git or disk.');
+
+it('needs the url of a git project', function () {
+    config(['index.projects' => ['remote' => ['source' => ['driver' => 'git']]]]);
+
+    app(Onelegdev\Index\Index::class)->projects();
+})->throws(InvalidArgumentException::class, 'Index project [remote] needs the [url] of its git repository.');

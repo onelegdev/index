@@ -8,9 +8,17 @@ use Onelegdev\Index\Http\Controllers\MarkdownController;
 use Onelegdev\Index\Http\Controllers\PageController;
 use Onelegdev\Index\Http\Controllers\SitemapController;
 use Onelegdev\Index\Http\Controllers\StylesheetController;
+use Onelegdev\Index\Http\Controllers\WebhookController;
 use Onelegdev\Index\Index;
 
 Route::get('vendor/index/index.css', StylesheetController::class)->name('index.assets.css');
+
+// Signed requests only, so it needs no session or CSRF token.
+if (is_string($secret = config('index.webhook.secret')) && $secret !== '') {
+    $path = config('index.webhook.path');
+
+    Route::post(is_string($path) && $path !== '' ? $path : 'index/webhook', WebhookController::class)->name('index.webhook');
+}
 
 foreach (app(Index::class)->projects() as $project) {
     $group = Route::middleware($project->middleware)

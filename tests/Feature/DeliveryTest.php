@@ -1,0 +1,265 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+use Onelegdev\Index\Delivery\PullDocs;
+use Onelegdev\Index\Delivery\Signature;
+use Onelegdev\Index\Sources\Bundle;
+use Onelegdev\Index\Sources\PathSource;
+use Onelegdev\Index\Tests\TestCase;
+
+/**
+ * Configures this app as a docs site that receives two projects.
+ *
+ * @param  array<string, mixed>  $widgets  Extra config for the widgets project
+ */
+function docsSite(TestCase $test, string $disk = 'local', array $widgets = []): void
+{
+    Storage::fake($disk);
+
+    config(['index.storage.disk' => $disk, 'index.webhook.secret' => 'secret']);
+
+    $test->withProjects([
+        'widgets' => ['title' => 'Widgets', 'source' => ['driver' => 'disk'], ...$widgets],
+        'gadgets' => ['title' => 'Gadgets', 'prefix' => 'docs/gadgets', 'source' => ['driver' => 'disk']],
+    ]);
+}
+
+function bundleOf(string $folder, string $project, string $version): Bundle
+{
+    return Bundle::fromSource(new PathSource($folder), $project, $version);
+}
+
+/**
+ * @param  array<string, string>  $headers
+ */
+function webhook(TestCase $test, string $event, string $body, ?string $signature = null, array $headers = []): TestResponse
+{
+    return $test->call('POST', '/index/webhook', server: [
+        'HTTP_X_INDEX_EVENT' => $event,
+        'HTTP_X_INDEX_SIGNATURE' => $signature ?? Signature::sign($body, 'secret'),
+        'HTTP_ACCEPT' => 'application/json',
+        'CONTENT_TYPE' => 'application/octet-stream',
+        ...$headers,
+    ], content: $body);
+}
+
+it('serves two projects delivered from separate repositories on any disk', function (string $disk) {
+    docsSite($this, $disk);
+
+    $this->get('/docs/widgets')->assertNotFound();
+
+    webhook($this, 'bundle', bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode())
+        ->assertOk()
+        ->assertJson(['project' => 'widgets', 'version' => '2.x']);
+
+    webhook($this, 'bundle', bundleOf(TestCase::fixture('widgets/1.3.x'), 'widgets', '1.3.x')->encode())->assertOk();
+    webhook($this, 'bundle', bundleOf(TestCase::fixture('handbook'), 'gadgets', '1.x')->encode())->assertOk();
+
+    $this->get('/docs/widgets')->assertOk()->assertSee('Widgets 2.x');
+    $this->get('/docs/widgets/getting-started/installation')->assertOk();
+    $this->get('/docs/widgets/1.3.x')->assertOk()->assertSee('documentation for an older version');
+    $this->get('/docs/gadgets/onboarding/first-day')->assertOk();
+
+    Storage::disk($disk)->assertExists(['index/widgets/versions.json', 'index/gadgets/versions.json']);
+})->with(['one server' => 'local', 'Laravel Cloud' => 's3']);
+
+it('puts a docs change live without a deploy', function () {
+    docsSite($this);
+
+    $first = bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x');
+    webhook($this, 'bundle', $first->encode())->assertOk();
+    $this->get('/docs/widgets')->assertSee('Start with');
+
+    $folder = docsFolder(['index.md' => "# Widgets 2.x\n\nA freshly published introduction."]);
+    $second = bundleOf($folder, 'widgets', '2.x');
+    webhook($this, 'bundle', $second->encode())->assertOk()->assertJson(['revision' => $second->revision]);
+
+    $this->get('/docs/widgets')->assertSee('A freshly published introduction.')->assertDontSee('Start with');
+    $this->get('/docs/widgets/getting-started/installation')->assertNotFound();
+
+    Storage::disk('local')->assertMissing("index/widgets/2.x/{$first->revision}.bundle");
+    Storage::disk('local')->assertExists("index/widgets/2.x/{$second->revision}.bundle");
+
+    File::deleteDirectory($folder);
+});
+
+it('reads the storage disk once per revision', function () {
+    docsSite($this);
+
+    webhook($this, 'bundle', bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode())->assertOk();
+    $this->get('/docs/widgets/components/modal')->assertOk();
+
+    // The cache still has everything, so the disk isn't read.
+    Storage::disk('local')->deleteDirectory('index');
+
+    $this->get('/docs/widgets/components/modal')->assertOk();
+    $this->get('/docs/widgets/getting-started/configuration')->assertOk();
+
+    webhook($this, 'clear', (string) json_encode(['project' => 'widgets']))->assertOk();
+
+    $this->get('/docs/widgets/components/modal')->assertNotFound();
+});
+
+it('refuses unsigned, expired and misdirected requests', function () {
+    docsSite($this);
+    config(['index.projects.handbook' => ['source' => ['driver' => 'path', 'path' => TestCase::fixture('handbook')]]]);
+
+    $body = bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode();
+
+    webhook($this, 'bundle', $body, '')->assertUnauthorized();
+    webhook($this, 'bundle', $body, Signature::sign($body, 'wrong'))->assertUnauthorized();
+    webhook($this, 'bundle', $body, Signature::sign($body, 'secret', time() - 3_600))->assertUnauthorized();
+    webhook($this, 'bundle', 'not a bundle')->assertUnprocessable()->assertJson(['message' => 'The payload is not an Index bundle of format 1.']);
+    webhook($this, 'bundle', bundleOf(TestCase::fixture('widgets/2.x'), 'unknown', '2.x')->encode())->assertUnprocessable()->assertJson(['message' => 'Index has no project [unknown].']);
+    webhook($this, 'bundle', bundleOf(TestCase::fixture('widgets/2.x'), 'handbook', '2.x')->encode())->assertUnprocessable()->assertJsonPath('message', fn (string $message): bool => str_contains($message, "doesn't take bundles"));
+    webhook($this, 'dance', '{}')->assertUnprocessable();
+
+    Storage::disk('local')->assertMissing('index/widgets/versions.json');
+});
+
+it('has no webhook without a secret', function () {
+    Storage::fake('local');
+    config(['index.webhook.secret' => null]);
+    $this->withProjects(['widgets' => ['source' => ['driver' => 'disk']]]);
+
+    webhook($this, 'bundle', 'x')->assertNotFound();
+});
+
+it('queues pulls when asked and when GitHub reports a push', function () {
+    Bus::fake();
+    docsSite($this);
+    config(['index.projects.gizmos' => [
+        'source' => ['driver' => 'git', 'url' => 'git@github.com:acme/gizmos.git'],
+        'versions' => ['2.x' => ['ref' => 'main'], '1.x' => ['ref' => '1.x']],
+    ]]);
+
+    webhook($this, 'pull', (string) json_encode(['project' => 'gizmos']))->assertStatus(202);
+    Bus::assertDispatched(PullDocs::class, fn (PullDocs $job): bool => $job->project === 'gizmos' && $job->ref === null);
+
+    webhook($this, 'pull', (string) json_encode(['project' => 'widgets']))->assertUnprocessable();
+
+    $push = fn (string $ref, string $url): TestResponse => $this->call('POST', '/index/webhook', server: [
+        'HTTP_X_GITHUB_EVENT' => 'push',
+        'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body = (string) json_encode(['ref' => $ref, 'repository' => ['clone_url' => $url]]), 'secret'),
+        'CONTENT_TYPE' => 'application/json',
+    ], content: $body);
+
+    $push('refs/heads/1.x', 'https://github.com/acme/gizmos.git')->assertStatus(202)->assertJson(['projects' => ['gizmos']]);
+    Bus::assertDispatched(PullDocs::class, fn (PullDocs $job): bool => $job->ref === '1.x');
+
+    $push('refs/heads/feature', 'https://github.com/acme/gizmos.git')->assertStatus(202)->assertJson(['projects' => []]);
+    $push('refs/heads/main', 'https://github.com/acme/other.git')->assertStatus(202)->assertJson(['projects' => []]);
+
+    Bus::assertDispatchedTimes(PullDocs::class, 2);
+
+    $this->call('POST', '/index/webhook', server: [
+        'HTTP_X_GITHUB_EVENT' => 'ping',
+        'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', '{}', 'secret'),
+    ], content: '{}')->assertOk();
+});
+
+it('runs the examples of the installed version and shows snapshots for the others', function () {
+    // Livewire 4 is installed, so delivered 4.x docs run their examples here.
+    docsSite($this, widgets: ['trusted' => true, 'package' => 'livewire/livewire']);
+
+    webhook($this, 'bundle', bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '4.x')->encode())->assertOk();
+    webhook($this, 'bundle', bundleOf(TestCase::fixture('widgets/1.3.x'), 'widgets', '3.x')->encode())->assertOk();
+
+    $this->get('/docs/widgets/components/button')
+        ->assertOk()
+        ->assertSee('wire:click="increment"', false)
+        ->assertSee('Clicked 0 times')
+        ->assertDontSee('data-index-static', false);
+
+    $this->get('/docs/widgets/3.x/components/button')
+        ->assertOk()
+        ->assertSee('data-index-static', false)
+        ->assertDontSee('wire:click="increment"', false);
+});
+
+it('shows the examples of untrusted delivered docs as source', function () {
+    docsSite($this, widgets: ['package' => 'livewire/livewire']);
+
+    webhook($this, 'bundle', bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '4.x')->encode())->assertOk();
+
+    $this->get('/docs/widgets/components/button')
+        ->assertOk()
+        ->assertDontSee('Clicked 0 times')
+        ->assertDontSee('data-index-static', false);
+});
+
+it('publishes a version with fresh snapshots that the docs site serves', function () {
+    config(['index.webhook.secret' => 'secret']);
+    $this->withProjects(['widgets' => ['title' => 'Widgets', 'source' => ['driver' => 'path', 'path' => TestCase::fixture('widgets/2.x')]]]);
+
+    Http::fake(['docs.test/*' => Http::response(['message' => 'Stored.'])]);
+
+    $this->artisan('index:publish', ['project' => 'widgets', '--label' => '2.x', '--url' => 'https://docs.test/index/webhook'])
+        ->expectsOutputToContain('Captured 3 snapshots.')
+        ->expectsOutputToContain('Published Widgets 2.x')
+        ->assertSuccessful();
+
+    $sent = null;
+
+    Http::assertSent(function (ClientRequest $request) use (&$sent): bool {
+        $sent = $request->body();
+
+        return $request->url() === 'https://docs.test/index/webhook'
+            && $request->header('X-Index-Event') === ['bundle']
+            && Signature::verify($request->header(Signature::HEADER)[0], $request->body(), 'secret');
+    });
+
+    $bundle = Bundle::decode((string) $sent);
+
+    expect($bundle->version)->toBe('2.x')
+        ->and($bundle->files)->toHaveKeys(['index.md', 'examples/counter.blade.php', '.snapshots/counter.html'])
+        ->and($bundle->files['.snapshots/counter.html'])->toContain('Clicked 0 times')->not->toContain('wire:');
+
+    // The docs site has no package installed for widgets, so it shows the snapshots.
+    docsSite($this, widgets: ['trusted' => true]);
+    webhook($this, 'bundle', (string) $sent)->assertOk();
+
+    $this->get('/docs/widgets/components/button')
+        ->assertOk()
+        ->assertSee('data-index-static', false)
+        ->assertSee('Clicked 0 times');
+});
+
+it('writes a bundle straight into a bucket and asks the docs site to clear its cache', function () {
+    Storage::fake('s3');
+    config(['index.webhook.secret' => 'secret']);
+    $this->withProjects(['widgets' => ['source' => ['driver' => 'path', 'path' => TestCase::fixture('widgets/2.x')]]]);
+
+    Http::fake(['docs.test/*' => Http::response(['message' => 'Cleared.'])]);
+
+    $this->artisan('index:publish', ['project' => 'widgets', '--label' => '2.x', '--disk' => 's3', '--url' => 'https://docs.test/index/webhook'])
+        ->expectsOutputToContain('to the [s3] disk')
+        ->assertSuccessful();
+
+    Storage::disk('s3')->assertExists('index/widgets/versions.json');
+
+    Http::assertSent(fn (ClientRequest $request): bool => $request->header('X-Index-Event') === ['clear']
+        && $request->data() === ['project' => 'widgets', 'version' => '2.x']);
+});
+
+it('tells the publisher what is missing', function (array $options, array $config, string $message) {
+    config(['index.webhook.secret' => null, ...$config]);
+    $this->withProjects([
+        'widgets' => ['source' => ['driver' => 'path', 'path' => TestCase::fixture('widgets/2.x')]],
+        'versioned' => ['source' => ['driver' => 'path', 'path' => TestCase::fixture('widgets')], 'versions' => 'folders'],
+    ]);
+
+    $this->artisan('index:publish', $options)->expectsOutputToContain($message)->assertFailed();
+})->with([
+    'nowhere to deliver' => [['project' => 'widgets', '--label' => '2.x'], [], 'Give the docs site\'s webhook with --url'],
+    'no secret' => [['project' => 'widgets', '--label' => '2.x', '--url' => 'https://docs.test/index/webhook'], [], 'Set INDEX_WEBHOOK_SECRET'],
+    'version folders' => [['project' => 'versioned', '--label' => '2.x', '--disk' => 'local'], [], 'keeps its versions as folders'],
+    'no version number' => [['project' => 'widgets', '--label' => 'main', '--disk' => 'local'], [], 'is not a version number'],
+]);

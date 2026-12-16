@@ -13,6 +13,8 @@ use Onelegdev\Index\Console\Commands\CacheCommand;
 use Onelegdev\Index\Console\Commands\CheckCommand;
 use Onelegdev\Index\Console\Commands\ClearCommand;
 use Onelegdev\Index\Console\Commands\KitCommand;
+use Onelegdev\Index\Console\Commands\PublishCommand;
+use Onelegdev\Index\Console\Commands\PullCommand;
 use Onelegdev\Index\Console\Commands\SnapshotCommand;
 use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Livewire\LiveReload;
@@ -21,6 +23,7 @@ use Onelegdev\Index\Livewire\Search;
 use Onelegdev\Index\Markdown\Renderer;
 use Onelegdev\Index\Search\LocalDriver;
 use Onelegdev\Index\Search\SearchDriver;
+use Onelegdev\Index\Sources\BundleStore;
 
 class IndexServiceProvider extends ServiceProvider
 {
@@ -34,6 +37,9 @@ class IndexServiceProvider extends ServiceProvider
         $this->app->singleton(Index::class);
         $this->app->singleton(Renderer::class);
         $this->app->singleton(KitResolver::class);
+
+        // Remembers delivered versions for one request, then reads the cache again.
+        $this->app->scoped(BundleStore::class);
 
         $this->app->bind(SearchDriver::class, function (Application $app): SearchDriver {
             $driver = $app->make(Repository::class)->get('index.search.driver', 'local');
@@ -76,6 +82,8 @@ class IndexServiceProvider extends ServiceProvider
             CheckCommand::class,
             ClearCommand::class,
             KitCommand::class,
+            PublishCommand::class,
+            PullCommand::class,
             SnapshotCommand::class,
         ]);
 

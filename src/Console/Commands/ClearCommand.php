@@ -7,7 +7,6 @@ namespace Onelegdev\Index\Console\Commands;
 use Illuminate\Console\Command;
 use InvalidArgumentException;
 use Onelegdev\Index\Index;
-use Onelegdev\Index\Search\Indexer;
 use Symfony\Component\Console\Attribute\AsCommand;
 
 #[AsCommand(name: 'index:clear')]
@@ -15,21 +14,19 @@ final class ClearCommand extends Command
 {
     protected $signature = 'index:clear';
 
-    protected $description = 'Remove the cached search indexes; runs as part of optimize:clear';
+    protected $description = 'Remove the cached manifests, search indexes, bundles and pages; runs as part of optimize:clear';
 
-    public function handle(Index $index, Indexer $indexer): int
+    public function handle(Index $index): int
     {
         foreach ($index->projects() as $project) {
             try {
-                $versions = $index->versions($project);
+                $index->forget($project);
             } catch (InvalidArgumentException) {
                 continue;
             }
-
-            foreach ($versions->isVersioned() ? $versions->all() : [null] as $version) {
-                $indexer->forget($project, $version);
-            }
         }
+
+        $index->flushPages();
 
         $this->components->info('Index caches cleared.');
 

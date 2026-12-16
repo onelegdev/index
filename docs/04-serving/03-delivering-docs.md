@@ -1,0 +1,129 @@
+---
+description: Publish docs from a package's CI or pull them from git into a docs site.
+---
+
+# Delivering docs
+
+A package keeps its docs next to its code, one branch per version. A docs site, a separate Laravel app, serves many such packages. Docs get there in one of two ways:
+
+- **Push.** The package's CI runs `php artisan index:publish`, which bundles the docs and example snapshots and sends the bundle to the docs site's webhook.
+- **Pull.** The docs site runs `php artisan index:pull`, which fetches the docs folder of configured git refs.
+
+Either way the docs site keeps the docs on a storage disk and serves them without a deploy.
+
+## The docs site
+
+Set a webhook secret, choose a storage disk and add a project for each package:
+
+```dotenv title=".env"
+INDEX_DISK=local
+INDEX_WEBHOOK_SECRET=a-long-random-string
+```
+
+```php title="config/index.php"
+'projects' => [
+    'widgets' => [
+        'title' => 'Widgets',
+        'prefix' => 'docs/widgets',
+        'source' => ['driver' => 'disk'],
+        'trusted' => true,
+    ],
+],
+```
+
+A `disk` project serves the versions it receives, so its config needs no `versions` list. Add one only for options such as `'1.x' => ['status' => 'unmaintained']`.
+
+The webhook listens at `POST /index/webhook` (`index.webhook.path`) once the secret is set. Every request must be signed with the secret, so it needs no session or CSRF token.
+
+### Storage disk
+
+`INDEX_DISK` names any filesystem disk in `config/filesystems.php`:
+
+| Host | `INDEX_DISK` |
+|---|---|
+| Your own server, or one Forge server | `local` |
+| Several Forge servers behind a load balancer | A bucket, such as `s3` |
+| Laravel Cloud, whose filesystem resets on every deploy | An object storage bucket attached to the app |
+
+Each version is stored as one bundle file next to a `versions.json` that names its current revision. Bundles, manifests and rendered pages are kept in the cache store (`INDEX_CACHE_STORE`), so the disk is read once per revision, not on every request. Use a cache store that every server shares, such as Redis or the database, when there is more than one.
+
+## Push from a package's CI
+
+Add `onelegdev/index` as a dev dependency of the package, and the same secret to its CI. On every push to a version branch, publish from the workbench:
+
+```yaml title=".github/workflows/docs.yml"
+name: docs
+
+on:
+  push:
+    branches: [main, '*.x']
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.4
+      - run: composer install --no-interaction
+      - run: vendor/bin/testbench index:publish widgets --url=https://docs.example.com/index/webhook
+        env:
+          INDEX_WEBHOOK_SECRET: ${{ secrets.INDEX_WEBHOOK_SECRET }}
+```
+
+`widgets` is the project's handle on the docs site. In the workbench, Index's own project for the package's `docs/` folder is named after the package, so use the package's name without its vendor, or configure a project of that name.
+
+`index:publish` renders every example and `+live` block against the code that is installed, so readers of this version see static previews of them on the docs site, even after newer versions are released.
+
+### Which version a branch publishes
+
+The label comes from where Composer keeps it:
+
+1. `--label=1.x`, when given;
+2. the branch alias in the package's `composer.json`, so `"dev-main": "1.x-dev"` publishes `main` as `1.x`;
+3. a branch named like a version, such as `1.x` or `1.3.x`;
+4. a tag, such as `v3.0.0-beta.2`, which publishes as `3.0.0-beta.2`.
+
+On GitHub Actions the branch or tag comes from `GITHUB_REF_TYPE` and `GITHUB_REF_NAME`, so detached checkouts work too.
+
+### Writing into a bucket
+
+Uploads can be large, and some hosts limit request sizes. CI can instead write the bundle straight into the docs site's bucket and then ask the site to clear its cache for that version:
+
+```bash
+vendor/bin/testbench index:publish widgets --disk=s3 --url=https://docs.example.com/index/webhook
+```
+
+The `s3` disk must be configured in the workbench with the bucket's credentials, and `index.storage.path` must match the docs site's.
+
+## Pull from git
+
+A `git` project maps each version to a branch or tag:
+
+```php title="config/index.php"
+'gadgets' => [
+    'title' => 'Gadgets',
+    'source' => [
+        'driver' => 'git',
+        'url' => 'https://github.com/acme/gadgets.git',
+        'path' => 'docs',
+    ],
+    'versions' => [
+        '2.x' => ['ref' => 'main'],
+        '1.x' => ['ref' => '1.x', 'status' => 'maintained'],
+    ],
+],
+```
+
+`php artisan index:pull` shallow-clones each ref and keeps only its docs folder. A ref whose commit hasn't moved is skipped without cloning, and versions taken out of the config stop being served. `--ref=main` pulls only the versions on one ref, and naming a project pulls only that one.
+
+Run it from the scheduler, a deploy script or the webhook. GitHub can call the webhook directly: add a webhook with the payload URL `https://docs.example.com/index/webhook`, content type `application/json`, the same secret and the push event. A push to a configured ref queues a pull on your queue worker.
+
+For a private repository, give the server read access with an SSH key or a token in the URL, read from the environment. Index hides credentials in URLs when it reports errors.
+
+Pulled docs never run anywhere before they reach the site, so their examples show as source, or as the snapshots committed with `index:snapshot`.
+
+## Live examples
+
+Delivered docs run PHP only when the project sets `trusted`. A trusted project runs the examples of the version that matches its installed `package`; other versions show their snapshots. Without `package`, no version runs live, because the package's code isn't part of the docs site.

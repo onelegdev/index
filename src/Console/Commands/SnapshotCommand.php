@@ -6,13 +6,10 @@ namespace Onelegdev\Index\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
-use Illuminate\View\Compilers\BladeCompiler;
 use InvalidArgumentException;
-use Onelegdev\Index\Examples\ExampleMode;
 use Onelegdev\Index\Examples\ExampleRepository;
+use Onelegdev\Index\Examples\Snapshotter;
 use Onelegdev\Index\Index;
-use Onelegdev\Index\Kits\KitResolver;
-use Onelegdev\Index\Markdown\Renderer;
 use Onelegdev\Index\Sources\PathSource;
 use Symfony\Component\Console\Attribute\AsCommand;
 
@@ -25,7 +22,7 @@ final class SnapshotCommand extends Command
 
     protected $description = 'Render every example of a version against the installed code and store them as static previews';
 
-    public function handle(Index $index, Renderer $renderer, Filesystem $files, KitResolver $kits): int
+    public function handle(Index $index, Snapshotter $snapshotter, Filesystem $files): int
     {
         try {
             $project = $index->project((string) $this->argument('project'));
@@ -43,40 +40,23 @@ final class SnapshotCommand extends Command
             return self::FAILURE;
         }
 
-        $examples = $index->examples($project, $version, ExampleMode::Live);
+        $source = $index->source($project, $version);
 
-        if (! $examples->source instanceof PathSource) {
+        if (! $source instanceof PathSource) {
             $this->components->error("Snapshots are written next to the docs, so [{$project->handle}] needs a path source.");
 
             return self::FAILURE;
         }
 
-        // Examples may use Index's components, which render in the project's kit.
-        $snapshots = $kits->using($project->kit, function () use ($index, $renderer, $examples, $project, $version): array {
-            $snapshots = [];
-
-            foreach ($examples->all() as $example) {
-                $snapshots[$example->name] = BladeCompiler::render($examples->fragment($example));
-            }
-
-            foreach ($index->manifest($project, $version)->pages as $page) {
-                foreach ($renderer->liveBlocks($page->body) as $code) {
-                    $snapshots[ExampleRepository::liveKey($code)] = BladeCompiler::render($code);
-                }
-            }
-
-            return $snapshots;
-        });
+        $snapshots = $snapshotter->capture($project, $version);
 
         // Snapshots of examples that no longer exist go with the old folder.
-        $folder = $examples->source->root.'/'.ExampleRepository::SNAPSHOTS;
+        $folder = $source->root.'/'.ExampleRepository::SNAPSHOTS;
         $files->deleteDirectory($folder);
 
-        foreach ($snapshots as $key => $html) {
-            $path = $examples->source->root.'/'.ExampleRepository::snapshotPath($key);
-
-            $files->ensureDirectoryExists(dirname($path));
-            $files->put($path, ExampleRepository::clean($html));
+        foreach ($snapshots as $path => $html) {
+            $files->ensureDirectoryExists(dirname($source->root.'/'.$path));
+            $files->put($source->root.'/'.$path, $html);
         }
 
         $this->components->info(sprintf(
