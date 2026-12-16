@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Onelegdev\Index\Tests;
 
+use Livewire\LivewireServiceProvider;
 use Onelegdev\Index\IndexServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 
@@ -12,7 +13,38 @@ abstract class TestCase extends Orchestra
     protected function getPackageProviders($app): array
     {
         return [
+            LivewireServiceProvider::class,
             IndexServiceProvider::class,
         ];
+    }
+
+    protected function defineEnvironment($app): void
+    {
+        // Page routes use the web middleware group, which encrypts cookies.
+        $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
+    }
+
+    /**
+     * Configures Index projects and registers their routes, as booting an
+     * app with this config would.
+     *
+     * @param  array<string, array<string, mixed>>  $projects
+     */
+    public function withProjects(array $projects): static
+    {
+        config(['index.projects' => $projects]);
+
+        require __DIR__.'/../routes/index.php';
+
+        $routes = $this->app['router']->getRoutes();
+        $routes->refreshNameLookups();
+        $routes->refreshActionLookups();
+
+        return $this;
+    }
+
+    public static function fixture(string $path = ''): string
+    {
+        return rtrim(__DIR__.'/Fixtures/projects/'.$path, '/');
     }
 }

@@ -9,3 +9,5 @@ composer.lock
 .DS_Store
 .idea
 .vscode
+/node_modules
+package-lock.json

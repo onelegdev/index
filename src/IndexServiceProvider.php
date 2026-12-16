@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Onelegdev\Index;
 
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
+use Onelegdev\Index\Livewire\LiveReload;
+use Onelegdev\Index\Markdown\Renderer;
 
 class IndexServiceProvider extends ServiceProvider
 {
@@ -16,6 +19,7 @@ class IndexServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/index.php', 'index');
 
         $this->app->singleton(Index::class);
+        $this->app->singleton(Renderer::class);
     }
 
     /**
@@ -28,6 +32,8 @@ class IndexServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'index');
 
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'index');
+
+        Livewire::component('index-live-reload', LiveReload::class);
 
         if (! $this->app->runningInConsole()) {
             return;

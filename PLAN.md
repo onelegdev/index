@@ -4,7 +4,7 @@
 
 A Livewire-native documentation engine for Laravel. It renders Markdown docs inside a real Laravel app: in that app's layout, with runnable component examples, several versions per project and several projects per site.
 
-This page collects what comparable tools do well and proposes how the package is structured. M0 (groundwork) is done: skeleton placeholders are gone, the dependencies in §13 are installed, the config shape in §9 is in place and fixture projects live in `tests/Fixtures/projects`. Nothing renders yet (Laravel 12 and 13, PHP 8.3+, Testbench workbench).
+This page collects what comparable tools do well and proposes how the package is structured. M0 (groundwork) and M1 (one version renders) are done. Index's own `docs/` renders at `/docs` under `composer serve`, with a generated sidebar, containers, Phiki highlighting, a table of contents, the default kit, app and standalone layouts and live reload (Laravel 12 and 13, PHP 8.3+, Testbench workbench).
 
 ## Contents
 
@@ -535,6 +535,7 @@ Remove skeleton placeholders, add the approved dependencies, settle the config s
 **M1 — One version renders**
 Path source, loader, typed frontmatter, folder navigation, CommonMark with Phiki, containers, table of contents, default kit, app and standalone layouts, workbench auto-project, live reload.
 *Done when* this repository's `docs/` renders at `/docs` under `composer serve`.
+*Shipped:* Markdown output is not compiled as Blade until M3 adds the escaper. Containers and code frames render the kit's Blade views while the Markdown is rendered, and everything else stays inert HTML. Kit views are fixed to `default` until the M4 resolver.
 
 **M2 — Versions and projects**
 Version value object, declared version folders, roles, banners, aliases, version menu, `{{version}}` links, redirects, per-project route groups, `viewIndex` gate.
@@ -601,6 +602,7 @@ Should a package be able to keep every version as a folder on one branch instead
 ### Risks to test first
 
 - Registering Livewire single-file components from a docs folder per version. `Livewire::addNamespace()` is documented for packages; confirm it accepts paths added at runtime.
+- Phiki 2.2.1 calls `mb_ereg_*`, which PHP 8.6 deprecates. Highlighting works, but each call raises deprecation notices that Laravel logs. Watch for a Phiki release that drops `mb_ereg`.
 - Escaping edge cases: `@` in `@tailwindcss/vite` and email addresses, `{{` in Alpine and Vue samples, `@verbatim` inside examples.
 - App layouts vary. Some have no `title` slot or `head` stack; `index:install` should detect that and explain the fix.
 - Tailwind in host apps: kit views must be scannable, and an app's prefix or theme can clash with the defaults.
