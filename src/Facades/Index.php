@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Onelegstudios\Index\Facades;
+namespace Onelegdev\Index\Facades;
 
 use Illuminate\Support\Facades\Facade;
 
 /**
- * @see \Onelegstudios\Index\Index
+ * @see \Onelegdev\Index\Index
  */
 class Index extends Facade
 {
     protected static function getFacadeAccessor(): string
     {
-        return \Onelegstudios\Index\Index::class;
+        return \Onelegdev\Index\Index::class;
     }
 }

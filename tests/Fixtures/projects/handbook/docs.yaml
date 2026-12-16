@@ -1,0 +1,7 @@
+groups:
+  01-onboarding: Getting started
+pinned:
+  - title: Status page
+    url: https://status.example.com
+redirects:
+  welcome: onboarding/first-day

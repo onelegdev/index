@@ -13,7 +13,7 @@ Use this skill when a Laravel application needs to integrate the Index package.
 
 ## Primary Goal
 
-- apply the `onelegstudios/index` package's public API in the smallest correct way
+- apply the `onelegdev/index` package's public API in the smallest correct way
 
 ## Workflow
 

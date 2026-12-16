@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Onelegstudios\Index\Tests;
+namespace Onelegdev\Index\Tests;
 
-use Onelegstudios\Index\IndexServiceProvider;
+use Onelegdev\Index\IndexServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 
 abstract class TestCase extends Orchestra
