@@ -159,6 +159,7 @@ final readonly class Puller
     private function git(array $arguments, string $action, string $url): string
     {
         $result = $this->process
+            ->newPendingProcess()
             ->timeout(300)
             ->env(['GIT_TERMINAL_PROMPT' => '0'])
             ->run(['git', ...$arguments]);

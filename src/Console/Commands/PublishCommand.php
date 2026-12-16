@@ -183,7 +183,7 @@ final class PublishCommand extends Command
      */
     private function git(Process $process, array $command): ?string
     {
-        $result = $process->path($this->root())->run($command);
+        $result = $process->newPendingProcess()->path($this->root())->run($command);
         $output = trim($result->output());
 
         return $result->successful() && $output !== '' ? $output : null;
