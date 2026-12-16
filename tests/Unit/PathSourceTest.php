@@ -56,5 +56,5 @@ it('lists its visible folders and roots itself at one', function () {
 
     expect($source->folders())->toBe(['guide'])
         ->and($source->folder('/guide/')->files())->toBe(['intro.md'])
-        ->and($source->folder('guide')->root)->toBe($this->docs.'/guide');
+        ->and($source->folder('guide')->root)->toBe(str_replace('\\', '/', $this->docs).'/guide');
 });
