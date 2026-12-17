@@ -292,7 +292,7 @@ docs/                                  a branch in a package repo, or docs/{vers
 
 - Folders become sidebar groups. Numeric prefixes set the order and never reach URLs.
 - Titles come from frontmatter or the first heading, so `docs.yaml` is only needed for pinned links, group labels, redirects and the version layout.
-- Frontmatter is validated into a typed object, so a misspelled key fails `index:check` instead of silently doing nothing.
+- Frontmatter is validated into a typed object, so a misspelled key fails `index:check` instead of silently doing nothing. Project config is held to the same rule: an unknown key or a value of the wrong type makes the project invalid, and `index:check` also checks the global settings.
 
 ### Version folders
 
@@ -521,7 +521,7 @@ This repository uses the same path: Index's own `docs/` folder is what `composer
 | `index:publish {project} {--label=} {--url=} {--disk=}` | Runs in the package's CI. Builds a bundle — Markdown, assets, snapshots, manifest — labelled from the branch alias in `composer.json`, the branch or tag name, or `--label`. With `--url` it uploads the bundle to the docs site's webhook. With `--disk` it writes the bundle into a bucket, then calls the webhook. With `versions: folders` in `docs.yaml` it bundles every version folder instead |
 | `index:pull {project?} {--ref=}` | Runs on the docs site, from the scheduler, a deploy script or a queued webhook job. Fetches configured git refs, docs folder only, onto the storage disk |
 | `index:snapshot {project} {version}` | Renders every example in a version folder against the installed code and writes the snapshots to that folder's `.snapshots/`, to be committed. Then forgets that version's cached pages. Run it just before a newer version takes over |
-| `index:check` | Fails on broken links, invalid frontmatter, missing redirects and examples that throw. Warns when a version that isn't installed has examples but no snapshots |
+| `index:check` | Fails on invalid config, broken links, invalid frontmatter, missing redirects and examples that throw. Warns when a version that isn't installed has examples but no snapshots, and when no version matches the installed `package` |
 | `index:kit {name}` | Scaffolds a kit with every semantic component stubbed |
 
 `php artisan about` has an Index section, read from config alone: the cache store, storage disk, queue, search driver, whether pages are cached and the webhook is on, and each project's driver, URL, kit and trust, with invalid projects marked. It never reads docs, the disk or the cache store, so it works when those are what's broken; secrets are never shown.
@@ -642,7 +642,6 @@ Checked against the code on 16 December 2026, after M7. `composer test` passes (
 
 **Promised but not built**
 - `index:install` (§12): publish config, detect the app layout and print the Tailwind `@source` line. It should also explain a layout without a `title` slot or `head` stack (risks above). The README and installation page describe these steps by hand for now.
-- `index:check` doesn't warn when a project sets `package` and no version folder matches the installed version (§5). Today it warns only about versions with examples but no snapshots.
 - Components from §7 that don't exist: `breadcrumbs`, `card`, `link-card`, `table`, `tabs`, `code-group`, `steps` and `file-tree`. With them, `::: code-group` (§5) still needs parsing; the container parser accepts only note, info, tip, warning, danger and details.
 - The Flux kit's search uses the default dialog, not `flux:modal` or `flux:command` (§7).
 - Example assertions for package test suites (`src/Testing`, §4).
