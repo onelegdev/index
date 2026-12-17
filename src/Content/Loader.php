@@ -437,6 +437,18 @@ final class Loader
     }
 
     /**
+     * Whether a redirect target leaves the site: a URL with a scheme, or a
+     * protocol-relative one. Browsers drop control characters and whitespace
+     * and read `\` as `/` in a Location header, so `/\evil.com` counts too.
+     */
+    public static function isExternal(string $target): bool
+    {
+        $normalized = str_replace('\\', '/', preg_replace('/[\x00-\x20\x7F]+/', '', $target) ?? '');
+
+        return str_starts_with($normalized, '//') || preg_match('#^[a-z][a-z0-9+.-]*:#i', $normalized) === 1;
+    }
+
+    /**
      * Whether a link from docs.yaml may go into an href: http, https or a
      * relative URL. Browsers drop control characters and whitespace before
      * reading the scheme, so `java\tscript:` is checked as `javascript:`.

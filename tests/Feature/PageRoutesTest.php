@@ -107,6 +107,25 @@ it('escapes raw HTML in untrusted projects', function () {
     File::deleteDirectory($docs);
 });
 
+it('only lets trusted projects redirect off the site', function (bool $trusted, int $status) {
+    $docs = docsFolder([
+        'index.md' => '# Guide',
+        'docs.yaml' => "redirects:\n  url: https://evil.example.com\n  relative: //evil.example.com\n  backslash: /\\evil.example.com\n  local: /pricing\n",
+    ]);
+
+    $this->withProjects(['guide' => ['trusted' => $trusted, 'source' => ['driver' => 'path', 'path' => $docs]]]);
+
+    $this->get('/docs/guide/url')->assertStatus($status);
+    $this->get('/docs/guide/relative')->assertStatus($status);
+    $this->get('/docs/guide/backslash')->assertStatus($status);
+    $this->get('/docs/guide/local')->assertRedirect('/pricing')->assertStatus(301);
+
+    File::deleteDirectory($docs);
+})->with([
+    'trusted' => [true, 301],
+    'untrusted' => [false, 404],
+]);
+
 it('serves the prebuilt stylesheet', function () {
     $response = $this->get(route('index.assets.css'))->assertOk();
 

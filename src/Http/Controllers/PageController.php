@@ -49,7 +49,9 @@ final class PageController
         if ($page === null) {
             $target = $manifest->redirect($location->slug);
 
-            abort_if($target === null, 404);
+            // Untrusted docs may only redirect within the site, so their
+            // URLs can't be used as an open redirect.
+            abort_if($target === null || (! $project->trusted && Loader::isExternal($target)), 404);
 
             return redirect(Loader::isUrl($target) ? $target : $url($target), 301);
         }

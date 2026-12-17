@@ -94,7 +94,7 @@ redirects:
 - `groups` maps folder names to sidebar labels, or to [group settings](#headings-and-collapsible-groups).
 - `pinned` adds links above the generated sidebar.
 - `tabs` splits the sidebar into [tabs](#tabs).
-- `redirects` maps old paths to new ones, or to absolute URLs.
+- `redirects` maps old paths to new ones, or to absolute URLs. Only trusted projects may redirect to another site; in an untrusted project such a redirect is a 404 and fails `index:check`.
 - `versions`, at the root of the docs folder only, declares [version folders](/docs/writing-docs/versions).
 
 An unknown key fails loudly instead of being ignored.
