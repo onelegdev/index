@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Onelegdev\Index\Delivery;
 
+use Illuminate\Support\Facades\Date;
+
 /**
  * Signs and verifies webhook requests with the shared secret.
  *
@@ -23,7 +25,7 @@ final class Signature
 
     public static function sign(string $body, string $secret, ?int $timestamp = null): string
     {
-        $timestamp ??= time();
+        $timestamp ??= Date::now()->getTimestamp();
 
         return 't='.$timestamp.',v1='.hash_hmac('sha256', $timestamp.'.'.$body, $secret);
     }
@@ -34,7 +36,7 @@ final class Signature
             return false;
         }
 
-        if (abs(($now ?? time()) - (int) $match[1]) > self::TOLERANCE) {
+        if (abs(($now ?? Date::now()->getTimestamp()) - (int) $match[1]) > self::TOLERANCE) {
             return false;
         }
 

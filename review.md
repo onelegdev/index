@@ -25,7 +25,7 @@ Alla fyra är små ändringar med stor effekt.
   *Åtgärd:* inför hemligheter per projekt och dokumentera tydligt att hemligheten i det fallet ger kodkörning.
 - ✅ ~~1.4 🟠 **Ingen gräns för uppackning.**~~ *Åtgärdat i `86ad640`.* `gzdecode()` körs utan maxlängd ([Bundle.php:109](src/Sources/Bundle.php#L109)), vilket öppnar för en gzip-bomb. Hela bundlen hålls också i minnet.
   *Åtgärd:* sätt en maxstorlek som går att konfigurera, både för request-kroppen och för den uppackade datan.
-- ✅ ~~1.5 🟢 **Replay.**~~ *Åtgärdat.* Index egna signaturer kunde spelas upp igen inom fem minuter. Den verkliga risken var att en uppfångad bundle skickades igen efter en nyare och rullade tillbaka versionen. Webhooken sparar nu varje signatur i cachen medan den är giltig och svarar `409` om den kommer igen. Om den första requesten gav 5xx släpps signaturen, så att ett nytt försök med samma request går igenom.
+- ✅ ~~1.5 🟢 **Replay.**~~ *Åtgärdat i `e2fc1c9`.* Index egna signaturer kunde spelas upp igen inom fem minuter. Den verkliga risken var att en uppfångad bundle skickades igen efter en nyare och rullade tillbaka versionen. Webhooken sparar nu varje signatur i cachen medan den är giltig och svarar `409` om den kommer igen. Om den första requesten gav 5xx släpps signaturen, så att ett nytt försök med samma request går igenom.
   GitHub-signaturer avdupliceras inte: `X-GitHub-Delivery` ingår inte i signaturen och kan bytas ut fritt, och en uppspelad push köar bara en pull, som hoppar över commits som redan är lagrade. Throttle (1.7) begränsar resten.
 - 1.6 🟢 **Playground kontrollerar inte `viewIndex` vid uppdateringar.** Search gör det, men [Playground.php](src/Livewire/Playground.php) inte. LiveReload saknar också ett skydd på serversidan som bara tillåter local-miljön.
 - 1.7 🟢 **Ingen rate limiting.** Varken sök, `llms-full.txt`, sitemap eller webhook har throttle.
@@ -92,7 +92,7 @@ Alla fyra är små ändringar med stor effekt.
 - 7.2 🟢 **Konfiguration för kön.** Låt `PullDocs` köras på en kö och connection som går att konfigurera, och lägg till `$backoff`.
 - 7.3 🟢 **Integration med `php artisan about`** via `AboutCommand::add`, som visar projekt, drivrutiner, kit och cache store.
 - 7.4 🟢 **Validera config i `index:check`**, inte bara dokumentationen, så att fel syns före deploy.
-- 7.5 🟢 **Retries i `PublishCommand`.** `Http::retry()` gör CI mindre sköra.
+- ✅ ~~7.5 🟢 **Retries i `PublishCommand`.**~~ *Åtgärdat.* Nätverksfel, 429 och 5xx försöks två gånger till, efter 1 och 5 sekunder. Andra svar ger fel direkt. Eftersom webhooken tar emot varje signatur bara en gång (1.5) signeras varje försök på nytt i en request-middleware. Ett vanligt `Http::retry()` hade skickat samma signatur igen och fått `409` när det första försöket nått servern men klienten tappat svaret. `Signature` läser tiden via `Date::now()`, så att testerna kan styra klockan.
 
 ## 8. Tillgänglighet och UX
 

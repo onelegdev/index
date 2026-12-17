@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use Onelegdev\Index\Delivery\PullDocs;
 use Onelegdev\Index\Delivery\Signature;
@@ -372,6 +373,40 @@ it('writes a bundle straight into a bucket and asks the docs site to clear its c
 
     Http::assertSent(fn (ClientRequest $request): bool => $request->header('X-Index-Event') === ['clear']
         && $request->data() === ['project' => 'widgets', 'version' => '2.x']);
+});
+
+it('tries a delivery again, signed anew, when the docs site or the network fails', function () {
+    Sleep::fake(syncWithCarbon: true);
+    config(['index.webhook.secret' => 'secret']);
+    $this->withProjects(['widgets' => ['source' => ['driver' => 'path', 'path' => TestCase::fixture('widgets/2.x')]]]);
+
+    Http::fakeSequence('docs.test/*')
+        ->pushStatus(503)
+        ->pushStatus(429)
+        ->push(['message' => 'Stored.']);
+
+    $this->artisan('index:publish', ['project' => 'widgets', '--label' => '2.x', '--url' => 'https://docs.test/index/webhook'])
+        ->assertSuccessful();
+
+    $signatures = Http::recorded()->map(fn (array $pair): string => $pair[0]->header(Signature::HEADER)[0]);
+
+    expect($signatures)->toHaveCount(3)
+        ->and($signatures->unique())->toHaveCount(3)
+        ->and($signatures->every(fn (string $signature, int $i): bool => Signature::verify($signature, Http::recorded()[$i][0]->body(), 'secret')))->toBeTrue();
+});
+
+it('gives up on a delivery the docs site refuses', function () {
+    Sleep::fake();
+    config(['index.webhook.secret' => 'secret']);
+    $this->withProjects(['widgets' => ['source' => ['driver' => 'path', 'path' => TestCase::fixture('widgets/2.x')]]]);
+
+    Http::fake(['docs.test/*' => Http::response(['message' => 'Index has no project [widgets].'], 422)]);
+
+    $this->artisan('index:publish', ['project' => 'widgets', '--label' => '2.x', '--url' => 'https://docs.test/index/webhook'])
+        ->expectsOutputToContain('The docs site answered 422: Index has no project [widgets].')
+        ->assertFailed();
+
+    Http::assertSentCount(1);
 });
 
 it('tells the publisher what is missing', function (array $options, array $config, string $message) {
