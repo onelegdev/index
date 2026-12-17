@@ -13,6 +13,8 @@ use Illuminate\View\ComponentAttributeBag;
 use Illuminate\View\Factory;
 use Livewire\Livewire;
 use Onelegdev\Index\Content\Loader;
+use Onelegdev\Index\Content\Navigation;
+use Onelegdev\Index\Content\NavigationTab;
 use Onelegdev\Index\Content\Page;
 use Onelegdev\Index\Content\PageRenderer;
 use Onelegdev\Index\Index;
@@ -69,6 +71,10 @@ final class PageController
         $menu = $version === null ? [] : $this->menu($project, $versions, $version, $page);
         $canonical = $this->canonical($project, $versions, $version, $page, $url);
 
+        // With tabs, the sidebar lists the tab that holds the page.
+        $navigation = $manifest->navigation;
+        $tab = $navigation->tab($page->slug);
+
         // Links between pages use wire:navigate, which needs Livewire's scripts.
         Livewire::forceAssetInjection();
 
@@ -78,13 +84,15 @@ final class PageController
             'status' => $status,
             'versions' => $menu,
             'banner' => $status?->hasBanner() ? $this->latestHref($menu) : null,
-            'navigation' => $manifest->navigation,
+            'tabs' => $this->tabs($navigation, $tab, $url),
+            'sidebar' => $navigation->within($tab),
+            'persist' => $this->persistKey($project, $version, $navigation, $tab),
             'page' => $page,
             'rendered' => $rendered,
             'url' => $url,
             'markdown' => $markdown,
-            'previous' => $manifest->previous($page),
-            'next' => $manifest->next($page),
+            'previous' => $this->link($manifest->previous($page), $url),
+            'next' => $this->link($manifest->next($page), $url),
             'liveReload' => $this->index->liveReloads($project),
         ])->render());
 
@@ -138,6 +146,51 @@ final class PageController
         $slug = $this->index->manifest($project, $latest)->counterpart($page);
 
         return $slug === null ? $url($page->slug) : $this->index->url($project->handle, $slug);
+    }
+
+    /**
+     * The tabs above the page, each linking to its first page.
+     *
+     * @param  Closure(string): string  $url
+     * @return list<array{label: string, href: string, current: bool}>
+     */
+    private function tabs(Navigation $navigation, ?NavigationTab $current, Closure $url): array
+    {
+        return array_map(fn (NavigationTab $tab): array => [
+            'label' => $tab->label,
+            'href' => $url((string) $tab->first()),
+            'current' => $tab === $current,
+        ], $navigation->tabs());
+    }
+
+    /**
+     * The key the sidebar persists under: it keeps its scroll position while
+     * the reader stays in one version and tab.
+     */
+    private function persistKey(Project $project, ?Version $version, Navigation $navigation, ?NavigationTab $tab): string
+    {
+        $key = 'index-sidebar-'.$project->handle;
+
+        if ($version !== null) {
+            $key .= '-'.$version->label;
+        }
+
+        if ($tab !== null) {
+            $key .= '-'.array_search($tab, $navigation->tabs(), true);
+        }
+
+        return $key;
+    }
+
+    /**
+     * A previous or next link for the pager.
+     *
+     * @param  Closure(string): string  $url
+     * @return array{title: string, href: string}|null
+     */
+    private function link(?Page $page, Closure $url): ?array
+    {
+        return $page === null ? null : ['title' => $page->title, 'href' => $url($page->slug)];
     }
 
     /**
