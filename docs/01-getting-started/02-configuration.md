@@ -73,7 +73,7 @@ Gate::define('viewIndex', function (?User $user, Project $project, ?Version $ver
 });
 ```
 
-Make the `$user` parameter nullable, or guests are always denied. Versions the gate denies are also left out of the version menu.
+Make the `$user` parameter nullable, or guests are always denied. Versions the gate denies are also left out of the version menu. Search and props playgrounds ask the gate again on every Livewire update, so a reader who loses access can't keep using a page that is already open.
 
 ## Other settings
 

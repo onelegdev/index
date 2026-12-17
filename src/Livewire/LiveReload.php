@@ -9,11 +9,14 @@ use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Onelegdev\Index\Index;
+use Onelegdev\Index\Sources\PathSource;
 
 /**
  * Polls a fingerprint of the docs folder in local development and reloads
  * the page when a file changes: softly through wire:navigate when only
- * content changed, fully when the sidebar changed too.
+ * content changed, fully when the sidebar changed too. Pages place it only
+ * for path projects in the local environment, and the component refuses to
+ * run anywhere else, so an update request can't walk the docs elsewhere.
  */
 final class LiveReload extends Component
 {
@@ -34,6 +37,8 @@ final class LiveReload extends Component
 
     public function mount(Index $index, string $project, string $url, ?string $version = null): void
     {
+        self::ensureLocal($index, $project);
+
         $this->project = $project;
         $this->version = $version;
         $this->url = $url;
@@ -43,6 +48,8 @@ final class LiveReload extends Component
 
     public function check(Index $index): void
     {
+        self::ensureLocal($index, $this->project);
+
         if ($index->project($this->project)->source->fingerprint() === $this->fingerprint) {
             $this->skipRender();
 
@@ -55,6 +62,11 @@ final class LiveReload extends Component
     public function render(): View
     {
         return view('index::livewire.live-reload');
+    }
+
+    private static function ensureLocal(Index $index, string $project): void
+    {
+        abort_unless(app()->environment('local') && $index->project($project)->source instanceof PathSource, 404);
     }
 
     private function navigationHash(Index $index): string
