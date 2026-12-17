@@ -9,7 +9,7 @@ Prioritet: 🔴 hög · 🟠 medel · 🟢 låg. Åtgärdade punkter är bockade
 ## Börja här
 
 - ✅ ~~**1.1** XSS via `pinned`-länkar i `docs.yaml` (säkerhet).~~
-- **2.1** `PullDocs` tappar pushar som kommer under en pågående pull (korrekthet).
+- ✅ ~~**2.1** `PullDocs` tappar pushar som kommer under en pågående pull (korrekthet).~~
 - **3.1** `registerExamples()` körs vid varje request i hela värdappen (prestanda).
 - **3.2** `PathSource::fingerprint()` går igenom hela katalogträdet vid varje request (prestanda).
 
@@ -37,8 +37,10 @@ Alla fyra är små ändringar med stor effekt.
 
 ## 2. Korrekthet och robusthet
 
-- 2.1 🔴 **`PullDocs` implementerar `ShouldBeUnique`** ([PullDocs.php:18](src/Delivery/PullDocs.php#L18)). En push som kommer medan en pull körs kastas bort, och dokumentationen kan bli kvar på den äldre committen.
-  *Åtgärd:* använd `ShouldBeUniqueUntilProcessing` och sätt `$uniqueFor`, annars kan låset bli kvar för alltid om en worker dör.
+- ✅ ~~2.1 🔴 **`PullDocs` implementerar `ShouldBeUnique`** ([PullDocs.php:18](src/Delivery/PullDocs.php#L18)).~~ *Åtgärdat.* En push som kom medan en pull kördes kastades bort, och dokumentationen kunde bli kvar på den äldre committen.
+  Jobbet använder nu `ShouldBeUniqueUntilProcessing` med `$uniqueFor` på en timme. Pushar som kommer medan en pull väntar i kön slås fortfarande ihop till en, men en push som kommer när pullen har börjat köar en ny, eftersom den pågående pullen redan kan ha läst den gamla committen.
+  Det räckte inte att bara byta interface: två pulls av samma projekt kunde då köra samtidigt, och den äldre kunde skriva sist och rulla tillbaka versionen (jfr 1.5). Pulls av ett projekt turas därför om via `WithoutOverlapping`, med ett lås som släpper om en worker dör. Att vänta på sin tur räknas som ett försök, så jobbet begränsas med `retryUntil` och `$maxExceptions = 3` i stället för `$tries`. Båda delarna har regressionstester mot en riktig databaskö och ett riktigt git-repo.
+  `index:pull` från schemaläggaren går fortfarande direkt till `Puller`, utanför jobbets lås. Kör den samtidigt som ett köat jobb för samma ref kan den äldre pullen fortfarande skriva sist, men tiden det kan hända på är kort.
 - 2.2 🟠 **Låsets timeout blir en 500:a.** `block(30)` ([BundleStore.php:269](src/Sources/BundleStore.php#L269)) kastar `LockTimeoutException`.
   *Åtgärd:* svara med 409 eller 503 och `Retry-After`.
 - 2.3 🟠 **Kapplöpning i `materialize()`** ([BundleSource.php:87](src/Sources/BundleSource.php#L87)). Parallella requests skriver samma filer och tar bort gamla revisioner som andra workers fortfarande läser.
@@ -108,6 +110,6 @@ Alla fyra är små ändringar med stor effekt.
 ## 9. Tester och CI
 
 - 9.1 🟠 **Säkerhetsfynden saknar regressionstester.** Det gäller XSS via `pinned`, omdirigering för obetrodda projekt, storleksgräns för bundles och unikhet för pulls.
-  *Delvis åtgärdat:* tester finns nu för `pinned`, omdirigeringar och storleksgränsen. Unikhet för pulls återstår (2.1).
+  *Åtgärdat:* tester finns nu för `pinned`, omdirigeringar, storleksgränsen och pushar som kommer under en pågående pull (2.1).
 - 9.2 🟢 **Ingen kodtäckning i CI.** Lägg till ett jobb med `--coverage --min=…`, och prova `pest --mutate` på `Signature`, `Bundle::assertPath` och `PlaygroundProp::accept`.
 - 9.3 🟢 **Produktionens cachevägar testas sparsamt.** Testa `fingerprint`, sidcachen och manifest-cachen utanför `local`.

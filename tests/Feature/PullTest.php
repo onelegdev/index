@@ -2,11 +2,17 @@
 
 declare(strict_types=1);
 
+use Illuminate\Process\PendingProcess;
+use Illuminate\Process\ProcessResult;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Onelegdev\Index\Delivery\PullDocs;
 use Onelegdev\Index\Sources\Bundle;
+use Symfony\Component\Process\Process as SymfonyProcess;
 
 /**
  * Runs git in a repository with a throwaway identity and no signing.
@@ -106,6 +112,59 @@ it('pulls only the versions on one ref, as a push to it asks', function () {
     ($this->gizmos)(['2.x' => ['ref' => 'main'], '1.x' => ['ref' => '1.x']]);
 
     PullDocs::dispatchSync('gizmos', '1.x');
+
+    expect(array_keys(json_decode((string) Storage::disk('local')->get('index/gizmos/versions.json'), true)))->toBe(['1.x']);
+});
+
+it('queues a push that arrives while a pull runs, and pulls it after', function () {
+    ($this->gizmos)(['2.x' => ['ref' => 'main']]);
+    $this->loadLaravelMigrations();
+    config(['queue.default' => 'database']);
+
+    // A push lands once the running pull has read its commit.
+    $pushed = false;
+    Process::fake(['*rev-parse*' => function (PendingProcess $process) use (&$pushed): ProcessResult {
+        $result = new ProcessResult(tap(new SymfonyProcess((array) $process->command))->run());
+
+        if (! $pushed) {
+            $pushed = true;
+            commit($this->repository, ['docs/index.md' => "# Gizmos 2.x\n\nPushed during the pull."]);
+            PullDocs::dispatch('gizmos', 'main');
+        }
+
+        return $result;
+    }]);
+
+    PullDocs::dispatch('gizmos', 'main');
+    PullDocs::dispatch('gizmos', 'main');
+    expect(Queue::size())->toBe(1);
+
+    $this->artisan('queue:work', ['--once' => true])->assertSuccessful();
+    $this->get('/docs/gizmos')->assertSee('The current docs.');
+    expect(Queue::size())->toBe(1);
+
+    $this->artisan('queue:work', ['--once' => true])->assertSuccessful();
+    $this->get('/docs/gizmos')->assertSee('Pushed during the pull.');
+    expect(Queue::size())->toBe(0);
+});
+
+it('lets pulls of one project take turns', function () {
+    ($this->gizmos)(['2.x' => ['ref' => 'main'], '1.x' => ['ref' => '1.x']]);
+    $this->loadLaravelMigrations();
+    config(['queue.default' => 'database']);
+
+    $running = Cache::lock((new WithoutOverlapping('gizmos'))->getLockKey(new PullDocs('gizmos')), 60);
+    $running->get();
+
+    PullDocs::dispatch('gizmos', '1.x');
+    $this->artisan('queue:work', ['--once' => true])->assertSuccessful();
+
+    Storage::disk('local')->assertMissing('index/gizmos/versions.json');
+    expect(Queue::size())->toBe(1);
+
+    $running->release();
+    $this->travel(15)->seconds();
+    $this->artisan('queue:work', ['--once' => true])->assertSuccessful();
 
     expect(array_keys(json_decode((string) Storage::disk('local')->get('index/gizmos/versions.json'), true)))->toBe(['1.x']);
 });
