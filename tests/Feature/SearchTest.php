@@ -13,6 +13,7 @@ use Illuminate\Support\HtmlString;
 use Illuminate\Support\Once;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use Onelegdev\Index\Cache\Chunked;
 use Onelegdev\Index\Facades\Index;
 use Onelegdev\Index\Http\RateLimits;
 use Onelegdev\Index\Livewire\Search;
@@ -126,7 +127,7 @@ it('normalizes the words of each section when it builds the index, not on every 
     $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
 
     Index::search('guide', null, 'cafe');
-    $cached = Cache::get('index:search:guide');
+    $cached = Chunked::get(Cache::store(), 'index:search:guide');
 
     expect($cached['sections'][1])->toMatchArray([
         'heading' => 'Über alles',
@@ -137,7 +138,7 @@ it('normalizes the words of each section when it builds the index, not on every 
 
     // A search matches the stored words and never normalizes the text again.
     $cached['sections'][1]['textWords'] = ' stored words ';
-    Cache::forever('index:search:guide', $cached);
+    Chunked::put(Cache::store(), 'index:search:guide', $cached);
 
     expect(Index::search('guide', null, 'naive'))->toBe([])
         ->and(Index::search('guide', null, 'stored'))->toHaveCount(1)
@@ -149,12 +150,12 @@ it('builds an index again when it was cached without its words', function () {
     $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
 
     Index::search('guide', null, 'alpha');
-    $cached = Cache::get('index:search:guide');
+    $cached = Chunked::get(Cache::store(), 'index:search:guide');
     $cached['sections'] = array_map(fn (array $section): array => array_diff_key($section, array_flip(['titleWords', 'headingWords', 'textWords'])), $cached['sections']);
-    Cache::forever('index:search:guide', $cached);
+    Chunked::put(Cache::store(), 'index:search:guide', $cached);
 
     expect(Index::search('guide', null, 'alpha'))->toHaveCount(1)
-        ->and(Cache::get('index:search:guide')['sections'][0]['textWords'])->toBe(' alpha ');
+        ->and(Chunked::get(Cache::store(), 'index:search:guide')['sections'][0]['textWords'])->toBe(' alpha ');
 });
 
 it('builds and clears search indexes with index:cache and index:clear', function () {

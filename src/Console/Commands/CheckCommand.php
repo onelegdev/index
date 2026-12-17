@@ -136,7 +136,7 @@ final class CheckCommand extends Command
 
         if ($version !== null) {
             $examples = $index->examples($project, $version);
-            $hasExamples = $examples->all() !== [] || array_filter($manifest->pages, fn (Page $page): bool => $renderer->liveBlocks($page->body) !== []) !== [];
+            $hasExamples = $examples->all() !== [] || array_filter($manifest->pages, fn (Page $page): bool => $renderer->liveBlocks($page->body()) !== []) !== [];
 
             if ($examples->mode === ExampleMode::Snapshot && $hasExamples && ! $examples->hasSnapshots()) {
                 $this->warnings[] = "[{$where}] is not installed and has no snapshots, so its examples show as source. Run [php artisan index:snapshot {$project->handle} {$version->label}] while it is installed.";

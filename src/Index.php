@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Livewire\Livewire;
+use Onelegdev\Index\Cache\Chunked;
 use Onelegdev\Index\Content\Loader;
 use Onelegdev\Index\Content\Location;
 use Onelegdev\Index\Content\Manifest;
@@ -199,15 +200,15 @@ class Index
             return $this->manifests[$key.'|'.$fingerprint];
         }
 
-        $cached = $this->store()->get($key);
+        $cached = Chunked::get($this->store(), $key);
 
         if (is_array($cached) && ($cached['fingerprint'] ?? null) === $fingerprint && is_array($cached['manifest'] ?? null)) {
-            $manifest = Manifest::fromArray($cached['manifest']);
+            $manifest = Manifest::fromArray($cached['manifest'], fn (string $file): string => $this->loader->body($source, $file));
         } else {
             $manifest = $this->loader->load($source);
 
             // Plain arrays, because the cache store may refuse to unserialize objects.
-            $this->store()->forever($key, ['fingerprint' => $fingerprint, 'manifest' => $manifest->toArray()]);
+            Chunked::put($this->store(), $key, ['fingerprint' => $fingerprint, 'manifest' => $manifest->toArray()]);
         }
 
         return $this->manifests[$key.'|'.$fingerprint] = $manifest;
@@ -243,7 +244,7 @@ class Index
         $indexer = $this->container->make(Indexer::class);
 
         foreach ($targets as $target) {
-            $this->store()->forget(self::manifestKey($project, $target));
+            Chunked::forget($this->store(), self::manifestKey($project, $target));
             $this->store()->forget(self::fingerprintKey($project, $target));
             $indexer->forget($project, $target);
         }
@@ -431,7 +432,7 @@ class Index
         $examples = $this->examples($project, $version, ExampleMode::Source);
         $linkVersion = $version !== null && ! $this->versions($project)->isLatest($version) ? $version->label : null;
 
-        $export = fn (): string => $this->renderer->export($page->body, $linkVersion, $examples, $page->title);
+        $export = fn (): string => $this->renderer->export($page->body(), $linkVersion, $examples, $page->title);
 
         // Cached as rendered pages are, so `llms-full.txt` doesn't parse every page on every request.
         $key = $this->pageKey('markdown', $project, $version, $examples, $linkVersion, $page);
@@ -440,14 +441,14 @@ class Index
             return $export();
         }
 
-        $cached = $this->store()->get($key);
+        $cached = Chunked::get($this->store(), $key);
 
         if (is_string($cached)) {
             return $cached;
         }
 
         $markdown = $export();
-        $this->store()->put($key, $markdown, now()->addWeek());
+        Chunked::put($this->store(), $key, $markdown, now()->addWeek());
 
         return $markdown;
     }
@@ -466,7 +467,7 @@ class Index
         $linkVersion = $version !== null && ! $versions->isLatest($version) ? $version->label : null;
 
         $render = fn (): RenderedMarkdown => $this->kits->using($project->kit, fn (): RenderedMarkdown => $this->renderer->render(
-            $page->body,
+            $page->body(),
             $project->trusted,
             $linkVersion,
             $examples,
@@ -479,7 +480,7 @@ class Index
             return $render();
         }
 
-        $cached = $this->store()->get($key);
+        $cached = Chunked::get($this->store(), $key);
 
         if (is_array($cached) && ($rendered = RenderedMarkdown::fromArray($cached)) !== null) {
             return $rendered;
@@ -488,7 +489,7 @@ class Index
         $rendered = $render();
 
         if (! $rendered->live) {
-            $this->store()->put($key, $rendered->toArray(), now()->addWeek());
+            Chunked::put($this->store(), $key, $rendered->toArray(), now()->addWeek());
         }
 
         return $rendered;

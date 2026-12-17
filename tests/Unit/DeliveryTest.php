@@ -6,6 +6,7 @@ use Onelegdev\Index\Delivery\Puller;
 use Onelegdev\Index\Delivery\Signature;
 use Onelegdev\Index\Delivery\VersionLabel;
 use Onelegdev\Index\Sources\Bundle;
+use Onelegdev\Index\Sources\BundleFiles;
 use Onelegdev\Index\Sources\BundleSource;
 use Onelegdev\Index\Sources\BundleTooLargeException;
 use Onelegdev\Index\Sources\PathSource;
@@ -76,11 +77,11 @@ it('refuses truncated or trailing gzip as not a bundle', function (string $paylo
 ]);
 
 it('reads a bundle as a docs folder', function () {
-    $source = new BundleSource(new Bundle('widgets', '2.x', [
+    $source = new BundleSource(BundleFiles::of(new Bundle('widgets', '2.x', [
         'index.md' => '# Home',
         'guide/intro.md' => '# Intro',
         '_partials/x.md' => 'x',
-    ], 'rev1'));
+    ], 'rev1')));
 
     expect($source->files())->toBe(['_partials/x.md', 'guide/intro.md', 'index.md'])
         ->and($source->folders())->toBe(['guide'])
@@ -93,11 +94,11 @@ it('reads a bundle as a docs folder', function () {
 
 it('writes a folder of a bundle to disk once per revision, without leaving staging folders', function () {
     $parent = docsFolder([]);
-    $source = new BundleSource(new Bundle('widgets', '2.x', [
+    $source = new BundleSource(BundleFiles::of(new Bundle('widgets', '2.x', [
         'examples/counter.blade.php' => '<div>Counter</div>',
         'examples/nested/button.blade.php' => '<button>Button</button>',
         'index.md' => '# Home',
-    ], 'rev1'));
+    ], 'rev1')));
 
     $directory = $source->materialize('examples', $parent);
 
@@ -116,9 +117,9 @@ it('writes a folder of a bundle to disk once per revision, without leaving stagi
 
 it('keeps the revision before the current one for requests still reading it', function () {
     $parent = docsFolder([]);
-    $write = fn (string $revision) => (new BundleSource(new Bundle('widgets', '2.x', [
+    $write = fn (string $revision) => (new BundleSource(BundleFiles::of(new Bundle('widgets', '2.x', [
         'examples/counter.blade.php' => $revision,
-    ], $revision)))->materialize('examples', $parent);
+    ], $revision))))->materialize('examples', $parent);
 
     $write('rev1');
     touch($parent.'/rev1/.complete', time() - 120);
@@ -141,7 +142,7 @@ it('removes staging folders left by a worker that died, but not ones still being
     ]);
     touch($parent.'/.staging-rev0-dead', time() - BundleSource::STALE_STAGING - 60);
 
-    (new BundleSource(new Bundle('widgets', '2.x', ['examples/a.blade.php' => 'a'], 'rev1')))->materialize('examples', $parent);
+    (new BundleSource(BundleFiles::of(new Bundle('widgets', '2.x', ['examples/a.blade.php' => 'a'], 'rev1'))))->materialize('examples', $parent);
 
     expect(is_dir($parent.'/.staging-rev0-dead'))->toBeFalse()
         ->and(is_dir($parent.'/.staging-rev2-busy'))->toBeTrue();
@@ -150,10 +151,10 @@ it('removes staging folders left by a worker that died, but not ones still being
 it('replaces a revision directory that a worker left unfinished', function () {
     $parent = docsFolder(['rev1/counter.blade.php' => '<div>Cou']);
 
-    $directory = (new BundleSource(new Bundle('widgets', '2.x', [
+    $directory = (new BundleSource(BundleFiles::of(new Bundle('widgets', '2.x', [
         'examples/counter.blade.php' => '<div>Counter</div>',
         'examples/button.blade.php' => '<button>Button</button>',
-    ], 'rev1')))->materialize('examples', $parent);
+    ], 'rev1'))))->materialize('examples', $parent);
 
     expect(file_get_contents($directory.'/counter.blade.php'))->toBe('<div>Counter</div>')
         ->and(file_get_contents($directory.'/button.blade.php'))->toBe('<button>Button</button>')

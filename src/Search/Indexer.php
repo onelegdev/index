@@ -7,6 +7,7 @@ namespace Onelegdev\Index\Search;
 use Illuminate\Contracts\Cache\Factory as Cache;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Contracts\Config\Repository as Config;
+use Onelegdev\Index\Cache\Chunked;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Markdown\Renderer;
 use Onelegdev\Index\Projects\Project;
@@ -33,7 +34,7 @@ final readonly class Indexer
     public function sections(Project $project, ?Version $version): array
     {
         $fingerprint = $this->index->fingerprint($project, $version);
-        $cached = $this->store()->get(self::key($project, $version));
+        $cached = Chunked::get($this->store(), self::key($project, $version));
 
         if (! is_array($cached) || ($cached['fingerprint'] ?? null) !== $fingerprint || ! is_array($cached['sections'] ?? null)) {
             return $this->build($project, $version, $fingerprint);
@@ -68,7 +69,7 @@ final readonly class Indexer
         foreach ($this->index->manifest($project, $version)->pages as $page) {
             $intro = $page->frontMatter->description;
 
-            foreach ($this->renderer->sections($page->body) as [$heading, $anchor, $text]) {
+            foreach ($this->renderer->sections($page->body()) as [$heading, $anchor, $text]) {
                 if ($heading === null && $intro !== null) {
                     $text = trim($intro.' '.$text);
                 }
@@ -78,7 +79,7 @@ final readonly class Indexer
         }
 
         // Plain arrays, because the cache store may refuse to unserialize objects.
-        $this->store()->forever(self::key($project, $version), [
+        Chunked::put($this->store(), self::key($project, $version), [
             'fingerprint' => $fingerprint,
             'sections' => array_map(fn (Section $section): array => (array) $section, $sections),
         ]);
@@ -88,7 +89,7 @@ final readonly class Indexer
 
     public function forget(Project $project, ?Version $version): void
     {
-        $this->store()->forget(self::key($project, $version));
+        Chunked::forget($this->store(), self::key($project, $version));
     }
 
     public static function key(Project $project, ?Version $version): string

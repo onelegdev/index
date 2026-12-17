@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Http\Client\Request as ClientRequest;
@@ -16,6 +17,7 @@ use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use Onelegdev\Index\Delivery\PullDocs;
 use Onelegdev\Index\Delivery\Signature;
+use Onelegdev\Index\Facades\Index;
 use Onelegdev\Index\Http\RateLimits;
 use Onelegdev\Index\Sources\Bundle;
 use Onelegdev\Index\Sources\BundleStore;
@@ -38,6 +40,49 @@ function docsSite(TestCase $test, string $disk = 'local', array $widgets = []): 
         'widgets' => ['title' => 'Widgets', 'source' => ['driver' => 'disk'], ...$widgets],
         'gadgets' => ['title' => 'Gadgets', 'prefix' => 'docs/gadgets', 'source' => ['driver' => 'disk']],
     ]);
+}
+
+/**
+ * Makes Index cache in an array store that, as memcached does, refuses an
+ * entry larger than 1 MB without an error.
+ */
+function memcachedLikeStore(): ArrayStore
+{
+    $store = new class extends ArrayStore
+    {
+        public int $largest = 0;
+
+        public function put($key, $value, $seconds)
+        {
+            $size = strlen(serialize($value));
+            $this->largest = max($this->largest, $size);
+
+            return $size > 1024 * 1024 ? false : parent::put($key, $value, $seconds);
+        }
+
+        /** @return list<string> */
+        public function keys(): array
+        {
+            return array_map(strval(...), array_keys($this->storage));
+        }
+    };
+
+    Cache::extend('memcached-like', fn () => Cache::repository($store));
+    config(['cache.stores.memcached-like' => ['driver' => 'memcached-like'], 'index.cache.store' => 'memcached-like']);
+
+    return $store;
+}
+
+/**
+ * A large docs folder: one page of about 1.5 MB, besides a small home page.
+ *
+ * @return array{string, string}
+ */
+function largeDocs(): array
+{
+    $large = "# Reference\n\n".str_repeat("Every option of every widget, described at length.\n\n", 30_000)."The last line.\n";
+
+    return [docsFolder(['index.md' => "# Widgets 2.x\n\nStart with the reference.", 'reference.md' => $large]), $large];
 }
 
 function bundleOf(string $folder, string $project, string $version): Bundle
@@ -114,6 +159,94 @@ it('reads the storage disk once per revision', function () {
     webhook($this, 'clear', (string) json_encode(['project' => 'widgets']))->assertOk();
 
     $this->get('/docs/widgets/components/modal')->assertNotFound();
+});
+
+it('caches a large bundle in entries a store limited to 1 MB accepts', function () {
+    docsSite($this);
+    $store = memcachedLikeStore();
+    [$folder, $large] = largeDocs();
+
+    webhook($this, 'bundle', bundleOf($folder, 'widgets', '2.x')->encode())->assertOk();
+
+    // The bundle, the manifest, the search index and the page are each
+    // larger than 1 MB, and the store takes every entry Index writes.
+    $this->get('/docs/widgets/reference')->assertOk()->assertSee('The last line.');
+    $this->get('/docs/widgets/reference.md')->assertOk()->assertSee('The last line.');
+    expect(Index::search('widgets', null, 'last line'))->not->toBeEmpty();
+
+    expect($store->largest)->toBeLessThan(1024 * 1024);
+
+    // A later request finds every file in the cache, so the disk isn't read.
+    Storage::disk('local')->deleteDirectory('index');
+    app()->forgetScopedInstances();
+
+    expect(app(BundleStore::class)->files('widgets', '2.x')?->get('reference.md'))->toBe($large);
+
+    File::deleteDirectory($folder);
+});
+
+it('reads no file of a delivered version for a page it has cached', function () {
+    docsSite($this);
+    $store = memcachedLikeStore();
+    [$folder] = largeDocs();
+
+    webhook($this, 'bundle', bundleOf($folder, 'widgets', '2.x')->encode())->assertOk();
+    $this->get('/docs/widgets')->assertOk();
+
+    // Without the files, in the cache or on the disk, the page is still served.
+    Storage::disk('local')->deleteDirectory('index');
+    app()->forgetScopedInstances();
+
+    foreach ($store->keys() as $key) {
+        if (str_starts_with($key, BundleStore::bundleKey('widgets', '2.x'))) {
+            $store->forget($key);
+        }
+    }
+
+    $this->get('/docs/widgets')->assertOk()->assertSee('Start with the reference.');
+
+    File::deleteDirectory($folder);
+});
+
+it('reads a bundle from the disk again when the cache lost part of a file', function () {
+    docsSite($this);
+    $store = memcachedLikeStore();
+    [$folder, $large] = largeDocs();
+    $bundle = bundleOf($folder, 'widgets', '2.x');
+
+    webhook($this, 'bundle', $bundle->encode())->assertOk();
+    app(BundleStore::class)->bundle('widgets', '2.x');
+    app()->forgetScopedInstances();
+
+    $evicted = BundleStore::chunkKey('widgets', '2.x', $bundle->revision, 'reference.md', 3);
+    expect($store->forget($evicted))->toBeTrue();
+
+    expect(app(BundleStore::class)->files('widgets', '2.x')?->get('reference.md'))->toBe($large)
+        ->and($store->get($evicted))->toBeString();
+
+    File::deleteDirectory($folder);
+});
+
+it('forgets the cached files of a revision when a new one arrives', function () {
+    docsSite($this);
+    $store = memcachedLikeStore();
+    [$folder] = largeDocs();
+    $first = bundleOf($folder, 'widgets', '2.x');
+
+    webhook($this, 'bundle', $first->encode())->assertOk();
+    $this->get('/docs/widgets/reference')->assertOk();
+
+    $cached = fn (string $revision): array => array_values(array_filter($store->keys(), fn (string $key): bool => str_contains($key, ':'.$revision.':')));
+    expect($cached($first->revision))->not->toBeEmpty();
+
+    $second = bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x');
+    webhook($this, 'bundle', $second->encode())->assertOk();
+    $this->get('/docs/widgets')->assertOk()->assertSee('Start with');
+
+    expect($cached($first->revision))->toBe([])
+        ->and($cached($second->revision))->not->toBeEmpty();
+
+    File::deleteDirectory($folder);
 });
 
 it('refuses unsigned, expired and misdirected requests', function () {

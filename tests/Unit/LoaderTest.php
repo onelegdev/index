@@ -9,6 +9,7 @@ use Onelegdev\Index\Content\Manifest;
 use Onelegdev\Index\Content\NavigationGroup;
 use Onelegdev\Index\Content\NavigationItem;
 use Onelegdev\Index\Content\NavigationTab;
+use Onelegdev\Index\Content\Page;
 use Onelegdev\Index\Sources\PathSource;
 use Onelegdev\Index\Tests\TestCase;
 
@@ -83,7 +84,7 @@ it('takes titles from frontmatter, then the first heading', function () {
 
     expect($pages['onboarding/first-day']->title)->toBe('Your first day')
         ->and($pages['onboarding/tools']->title)->toBe('Tools')
-        ->and($pages['onboarding/tools']->body)->toBe("# Tools\n");
+        ->and($pages['onboarding/tools']->body())->toBe("# Tools\n");
 });
 
 it('carries frontmatter badges into the sidebar', function () {
@@ -305,9 +306,7 @@ it('round-trips group settings through the cached manifest', function () {
         'guides/setup.md' => '# Setup',
     ]);
 
-    $manifest = (new Loader)->load(new PathSource($this->docs));
-
-    expect(Manifest::fromArray($manifest->toArray()))->toEqual($manifest);
+    expectRoundTrip(new PathSource($this->docs));
 });
 
 it('fails on malformed group settings', function (string $yaml, string $message) {
@@ -352,9 +351,7 @@ it('round-trips tabs through the cached manifest', function () {
         'api/index.md' => '# API',
     ]);
 
-    $manifest = (new Loader)->load(new PathSource($this->docs));
-
-    expect(Manifest::fromArray($manifest->toArray()))->toEqual($manifest);
+    expectRoundTrip(new PathSource($this->docs));
 });
 
 it('fails on malformed tabs', function (string $yaml, string $message) {
@@ -367,3 +364,32 @@ it('fails on malformed tabs', function (string $yaml, string $message) {
     'a missing folder' => ["tabs:\n  Guide: [guide]\n", 'The [tabs.Guide] key in [docs.yaml] must be a list of top-level folders, and [guide] is not one.'],
     'a folder twice' => ["tabs:\n  Guide: [guides]\n  API: [api, guides]\n", 'The [tabs.API] key in [docs.yaml] must be a list of folders no other tab names, and [guides] is in [Guide].'],
 ]);
+
+it('leaves page bodies out of the cached manifest and reads them when asked', function () {
+    $this->docs = docsFolder([
+        'index.md' => "---\ntitle: Home\n---\n# Welcome\n\nHello.",
+        'guide.md' => '# Guide',
+    ]);
+
+    $manifest = (new Loader)->load(new PathSource($this->docs));
+
+    expect($manifest->toArray()['pages'])->each->not->toHaveKey('body');
+
+    expectRoundTrip(new PathSource($this->docs));
+});
+
+/**
+ * A manifest read back from its cached array has the same pages and
+ * navigation, and reads each page's body from its file.
+ */
+function expectRoundTrip(PathSource $source): void
+{
+    $loader = new Loader;
+    $manifest = $loader->load($source);
+    $cached = Manifest::fromArray($manifest->toArray(), fn (string $file): string => $loader->body($source, $file));
+    $bodies = fn (Manifest $manifest): array => array_map(fn (Page $page): string => $page->body(), $manifest->pages);
+
+    expect($cached->toArray())->toBe($manifest->toArray())
+        ->and($cached->navigation)->toEqual($manifest->navigation)
+        ->and($bodies($cached))->toBe($bodies($manifest));
+}

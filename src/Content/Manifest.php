@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Onelegdev\Index\Content;
 
+use Closure;
+
 /**
  * Everything Index knows about one docs folder: its pages, navigation and
  * redirects.
@@ -66,7 +68,6 @@ final readonly class Manifest
                 'file' => $page->file,
                 'slug' => $page->slug,
                 'title' => $page->title,
-                'body' => $page->body,
                 'front_matter' => [
                     'title' => $page->frontMatter->title,
                     'description' => $page->frontMatter->description,
@@ -85,8 +86,9 @@ final readonly class Manifest
 
     /**
      * @param  array<array-key, mixed>  $data  As toArray() returns it
+     * @param  Closure(string): string  $body  Reads the Markdown of a page, given its file, when the page needs it
      */
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data, Closure $body): self
     {
         $pages = [];
 
@@ -98,7 +100,7 @@ final readonly class Manifest
                 slug: (string) $page['slug'],
                 title: (string) $page['title'],
                 frontMatter: FrontMatter::fromArray(array_filter($frontMatter, fn (mixed $value): bool => $value !== null && $value !== []), (string) $page['file']),
-                body: (string) $page['body'],
+                body: fn (): string => $body((string) $page['file']),
             );
         }
 
