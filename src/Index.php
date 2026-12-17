@@ -9,6 +9,7 @@ use Illuminate\Contracts\Cache\Factory as Cache;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
@@ -18,6 +19,7 @@ use Onelegdev\Index\Cache\Store;
 use Onelegdev\Index\Content\Loader;
 use Onelegdev\Index\Content\Location;
 use Onelegdev\Index\Content\Manifest;
+use Onelegdev\Index\Events\CachesCleared;
 use Onelegdev\Index\Projects\InvalidProjectException;
 use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Sources\BundleStore;
@@ -205,7 +207,8 @@ class Index
 
     /**
      * Forgets the cached manifests, search indexes, rendered pages and
-     * delivered bundles of a project, or of one of its versions.
+     * delivered bundles of a project, or of one of its versions, and fires
+     * CachesCleared, so the app can act on docs that changed without a deploy.
      */
     public function forget(Project|string $project, ?string $version = null): void
     {
@@ -238,6 +241,10 @@ class Index
 
         $this->manifests = [];
         $this->flushPages();
+
+        // Resolved when fired, as the registry may be resolved before a test
+        // fakes the dispatcher, and the app's listeners are tested that way.
+        $this->container->make(Dispatcher::class)->dispatch(new CachesCleared($project, $version));
     }
 
     /**

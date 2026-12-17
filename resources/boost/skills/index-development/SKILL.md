@@ -67,15 +67,17 @@ Use this skill when a Laravel app or package documents itself with `onelegdev/in
 
 ### 6. Check and cache
 
-- Run `php artisan index:check` in CI; it renders every page and example and fails on broken links, frontmatter, redirects, snippets and examples.
+- Run `php artisan index:check` in CI; it renders every page and example and fails on broken links, frontmatter, redirects, snippets and examples, and on unknown or mistyped keys in `config/index.php`.
 - `php artisan optimize` runs `index:cache`; `optimize:clear` runs `index:clear`. Outside `local`, `index:cache` records each path version's fingerprint, so requests stop reading docs folders until the next `index:cache` or `index:clear`; without it, each folder is read once per request. Set `INDEX_CACHE_STORE` to a store every server shares when there are several.
+- `php artisan about --only=index` shows the settings a server reads (cache store, disk, queue, webhook) and each project's driver, URL and kit, with invalid projects marked; it reads config only.
 
 ### 7. Preview and deliver a package's docs
 
 - In a package: require `onelegdev/index` as a dev dependency, keep docs in `docs/`, set `workbench.start: '/docs'` in `testbench.yaml` and run `composer serve`.
 - On the docs site: set `INDEX_DISK` (`local`, or a bucket on Laravel Cloud or behind a load balancer) and `INDEX_WEBHOOK_SECRET`, and add a project with `'source' => ['driver' => 'disk']`. The webhook listens at `POST /index/webhook`.
 - In the package's CI, with the same secret: `vendor/bin/testbench index:publish {project} --url=https://docs.example.com/index/webhook`. The label comes from `--label`, the `branch-alias` in `composer.json`, a version-named branch or a tag. `--disk=s3` writes into the site's bucket instead of uploading.
-- Or pull: a project with `'source' => ['driver' => 'git', 'url' => '…', 'path' => 'docs']` and `versions` mapping labels to `ref`s, fetched by `php artisan index:pull {project?} --ref=`. GitHub push webhooks to the same URL queue a pull.
+- Or pull: a project with `'source' => ['driver' => 'git', 'url' => '…', 'path' => 'docs']` and `versions` mapping labels to `ref`s, fetched by `php artisan index:pull {project?} --ref=`. GitHub push webhooks to the same URL queue a pull, on `index.queue.connection` and `index.queue.queue` (`INDEX_QUEUE_CONNECTION`, `INDEX_QUEUE`) when set; that connection's `retry_after` should exceed the job's 600-second timeout.
+- To act when delivered docs change (notify, reindex an external search), listen for `Onelegdev\Index\Events\CachesCleared` (`project`, `version` or `null` for all). It fires after a stored bundle, a `clear` request, a pull that changed something, `index:snapshot` and `index:clear`, never on `index:cache`. Use a queued listener for slow work.
 
 ## References
 

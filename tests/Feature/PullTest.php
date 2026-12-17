@@ -6,11 +6,14 @@ use Illuminate\Process\PendingProcess;
 use Illuminate\Process\ProcessResult;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Onelegdev\Index\Delivery\PullDocs;
+use Onelegdev\Index\Events\CachesCleared;
+use Onelegdev\Index\Index;
 use Onelegdev\Index\Sources\Bundle;
 use Symfony\Component\Process\Process as SymfonyProcess;
 
@@ -108,6 +111,30 @@ it('skips refs whose commit has not moved and pulls the ones that have', functio
     $this->get('/docs/gizmos/1.x')->assertSee('The old docs.');
 });
 
+it('tells the app when a pull changed something, and keeps every cache when it did not', function () {
+    ($this->gizmos)(['2.x' => ['ref' => 'main']]);
+    Event::fake([CachesCleared::class]);
+
+    $this->artisan('index:pull')->assertSuccessful();
+    Event::assertDispatchedTimes(CachesCleared::class, 1);
+    Event::assertDispatched(CachesCleared::class, fn (CachesCleared $event): bool => $event->project->handle === 'gizmos' && $event->version === null);
+
+    $this->get('/docs/gizmos')->assertOk();
+    $generation = app(Index::class)->store()->get(Index::PAGE_GENERATION_KEY);
+
+    // A scheduled pull that finds no new commit changes nothing.
+    $this->artisan('index:pull')->expectsOutputToContain('unchanged')->assertSuccessful();
+
+    Event::assertDispatchedTimes(CachesCleared::class, 1);
+    expect(app(Index::class)->store()->get(Index::PAGE_GENERATION_KEY))->toBe($generation);
+
+    // Taking a version out of the config removes it, which is a change.
+    ($this->gizmos)(['1.x' => ['ref' => '1.x']]);
+    $this->artisan('index:pull')->assertSuccessful();
+
+    Event::assertDispatchedTimes(CachesCleared::class, 2);
+});
+
 it('pulls only the versions on one ref, as a push to it asks', function () {
     ($this->gizmos)(['2.x' => ['ref' => 'main'], '1.x' => ['ref' => '1.x']]);
 
@@ -146,6 +173,47 @@ it('queues a push that arrives while a pull runs, and pulls it after', function 
     $this->artisan('queue:work', ['--once' => true])->assertSuccessful();
     $this->get('/docs/gizmos')->assertSee('Pushed during the pull.');
     expect(Queue::size())->toBe(0);
+});
+
+it('queues pulls on the configured connection and queue', function () {
+    $this->loadLaravelMigrations();
+    config(['queue.default' => 'sync', 'index.queue' => ['connection' => 'database', 'queue' => 'docs']]);
+
+    PullDocs::dispatch('gizmos', 'main');
+
+    expect(Queue::connection('database')->size('docs'))->toBe(1)
+        ->and(Queue::connection('database')->size('default'))->toBe(0);
+});
+
+it('leaves the connection and queue to the app when none is configured', function () {
+    $job = new PullDocs('gizmos', 'main');
+
+    expect($job->connection)->toBeNull()->and($job->queue)->toBeNull();
+});
+
+it('waits before trying a failed pull again', function () {
+    ($this->gizmos)(['2.x' => ['ref' => 'main']]);
+    $this->loadLaravelMigrations();
+    config(['queue.default' => 'database']);
+    $tries = 0;
+    Process::fake(['*' => function () use (&$tries) {
+        $tries++;
+
+        return Process::result(errorOutput: 'Could not resolve host', exitCode: 128);
+    }]);
+
+    PullDocs::dispatch('gizmos', 'main');
+    $this->artisan('queue:work', ['--once' => true]);
+
+    expect(Queue::size())->toBe(1);
+
+    $this->travel(29)->seconds();
+    $this->artisan('queue:work', ['--once' => true]);
+    expect($tries)->toBe(1);
+
+    $this->travel(2)->seconds();
+    $this->artisan('queue:work', ['--once' => true]);
+    expect($tries)->toBe(2);
 });
 
 it('lets pulls of one project take turns', function () {

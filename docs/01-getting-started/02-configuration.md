@@ -29,6 +29,8 @@ Each entry under `projects` in `config/index.php` is one documented project with
 
 The `path` driver reads docs from a folder of this app. The `disk` and `git` drivers serve docs that a package's CI publishes or that the app pulls from git, as described under [delivering docs](/docs/serving/delivering-docs). Their `source.secret` gives the project a webhook secret of its own, in place of `webhook.secret`.
 
+Every key is checked. A misspelled key, such as `trust` for `trusted`, a `source` key its driver doesn't use, such as `secret` on a `path` source, or a value of the wrong type, such as `'middleware' => 'auth'` or `'trusted' => 'no'`, makes the project's config unreadable rather than being ignored. Empty strings read as unset, as an unset environment variable leaves them.
+
 A project whose config can't be read, such as one with an unknown `driver` or a `git` source without a `url`, doesn't take the rest of the app down. Its URLs answer with the error as a server error, and `Index::url()` and `Index::project()` throw it. `index:check` and `index:cache` fail on it, so `php artisan optimize` stops the deploy before the mistake reaches production. Every other project keeps working.
 
 ## Routes
@@ -114,6 +116,20 @@ The rest of `config/index.php` applies to every project:
 | `cache.store` | `INDEX_CACHE_STORE` | the app's default | The cache store for manifests, search indexes, bundles and rendered pages. Entries larger than 256 KB are split into chunks, so stores with a size limit such as memcached work |
 | `webhook.secret` | `INDEX_WEBHOOK_SECRET` | none | Enables the webhook and signs requests for every project without a `source.secret` |
 | `webhook.path` | | `index/webhook` | The webhook's URL |
+| `queue.connection` | `INDEX_QUEUE_CONNECTION` | the app's default | The queue connection for pulls that the webhook queues |
+| `queue.queue` | `INDEX_QUEUE` | the connection's default | The queue for those pulls |
 | `search.driver` | | `local` | `local`, or a class that implements `SearchDriver` |
 
 [Delivering docs](/docs/serving/delivering-docs) covers storage and the webhook, and [search](/docs/serving/search) covers the cache and the driver.
+
+`index:check` fails on an unknown key, a value of the wrong type, and a disk, cache store or queue connection that isn't defined in the app's `filesystems`, `cache` or `queue` config. It reads config only, so an unreachable bucket or store doesn't fail it.
+
+## Checking a server's settings
+
+`php artisan about` has an Index section. It shows the settings above as the server reads them, whether pages are cached (never in the `local` environment), whether the webhook is on, and each project's driver, URL, kit and trust. A project whose config can't be read is marked `INVALID` with its error. Secrets are never shown.
+
+The section reads config only, so it answers even when the storage disk or cache store is unreachable. `php artisan index:check` is what reads and checks the docs themselves.
+
+```bash
+php artisan about --only=index
+```

@@ -93,6 +93,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Queue
+    |--------------------------------------------------------------------------
+    |
+    | Where the pulls that the webhook queues run. A pull clones a git ref
+    | and may take up to ten minutes, so a connection whose `retry_after`
+    | is longer than that keeps a slow pull from being handed to a second
+    | worker. Null leaves the choice to the application's defaults.
+    |
+    */
+
+    'queue' => [
+        'connection' => env('INDEX_QUEUE_CONNECTION'),
+        'queue' => env('INDEX_QUEUE'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Search
     |--------------------------------------------------------------------------
     |

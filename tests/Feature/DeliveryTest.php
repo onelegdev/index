@@ -9,6 +9,7 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -18,6 +19,7 @@ use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use Onelegdev\Index\Delivery\PullDocs;
 use Onelegdev\Index\Delivery\Signature;
+use Onelegdev\Index\Events\CachesCleared;
 use Onelegdev\Index\Facades\Index;
 use Onelegdev\Index\Http\RateLimits;
 use Onelegdev\Index\Sources\Bundle;
@@ -143,6 +145,24 @@ it('puts a docs change live without a deploy', function () {
     Storage::disk('local')->assertExists("index/widgets/2.x/{$second->revision}.bundle");
 
     File::deleteDirectory($folder);
+});
+
+it('tells the app when a delivery or a clear request changed a version', function () {
+    docsSite($this);
+    Event::fake([CachesCleared::class]);
+
+    webhook($this, 'bundle', bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode())->assertOk();
+
+    Event::assertDispatchedTimes(CachesCleared::class, 1);
+    Event::assertDispatched(CachesCleared::class, fn (CachesCleared $event): bool => $event->project->handle === 'widgets' && $event->version === '2.x');
+
+    // `index:publish --disk` writes into the bucket and then asks for this.
+    webhook($this, 'clear', (string) json_encode(['project' => 'gadgets', 'version' => '1.x']))->assertOk();
+    webhook($this, 'clear', (string) json_encode(['project' => 'gadgets']))->assertOk();
+
+    Event::assertDispatched(CachesCleared::class, fn (CachesCleared $event): bool => $event->project->handle === 'gadgets' && $event->version === '1.x');
+    Event::assertDispatched(CachesCleared::class, fn (CachesCleared $event): bool => $event->project->handle === 'gadgets' && $event->version === null);
+    Event::assertDispatchedTimes(CachesCleared::class, 3);
 });
 
 it('reads the storage disk once per revision', function () {

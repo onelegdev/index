@@ -128,4 +128,4 @@ The command renders every example and `+live` block of `1.x` against the current
 php artisan index:check
 ```
 
-It also warns when a version that isn't installed has examples but no snapshots.
+It also warns when a version that isn't installed has examples but no snapshots, and when the project sets `package` but no version matches the installed version, so none runs live. It checks the project's config as well, so a misspelled key fails it too.

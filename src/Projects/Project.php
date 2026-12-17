@@ -15,6 +15,16 @@ use Onelegdev\Index\Sources\Source;
  */
 final readonly class Project
 {
+    /** The keys a project's config may set. */
+    public const array KEYS = ['title', 'domain', 'prefix', 'middleware', 'layout', 'kit', 'package', 'trusted', 'source', 'versions', 'default'];
+
+    /** The keys each driver's `source` may set. */
+    public const array SOURCE_KEYS = [
+        'path' => ['driver', 'path'],
+        'git' => ['driver', 'url', 'path', 'secret'],
+        'disk' => ['driver', 'secret'],
+    ];
+
     /**
      * @param  list<string>  $middleware
      * @param  string|array<array-key, mixed>|null  $versions  null (unversioned, unless the docs root's docs.yaml
@@ -60,12 +70,23 @@ final readonly class Project
      */
     public static function fromConfig(string $handle, array $config, ?BundleStore $store = null): self
     {
-        $source = is_array($config['source'] ?? null) ? $config['source'] : [];
+        // A misspelled key would otherwise do nothing, silently: `trust`
+        // leaves a project untrusted, and a misspelled `secret` lets the
+        // global secret sign for it.
+        self::assertKnown($config, self::KEYS, "Index project [{$handle}]");
+
+        if (isset($config['source']) && ! is_array($config['source'])) {
+            throw new InvalidArgumentException("The [source] of Index project [{$handle}] must be an array with a [driver].");
+        }
+
+        $source = $config['source'] ?? [];
         $driver = $source['driver'] ?? 'path';
 
-        if (! in_array($driver, ['path', 'git', 'disk'], true)) {
+        if (! is_string($driver) || ! isset(self::SOURCE_KEYS[$driver])) {
             throw new InvalidArgumentException('The source driver of Index project ['.$handle.'] must be path, git or disk.');
         }
+
+        self::assertKnown($source, self::SOURCE_KEYS[$driver], "the {$driver} source of Index project [{$handle}]");
 
         if ($driver === 'path' && ! is_string($source['path'] ?? null)) {
             throw new InvalidArgumentException("Index project [{$handle}] needs a source path.");
@@ -79,34 +100,43 @@ final readonly class Project
             throw new InvalidArgumentException("Index project [{$handle}] is read from the storage disk, which needs a bundle store.");
         }
 
-        $middleware = $config['middleware'] ?? ['web'];
         $versions = $config['versions'] ?? null;
 
         if ($versions !== null && ! is_array($versions) && $versions !== 'folders') {
             throw new InvalidArgumentException("The [versions] of Index project [{$handle}] must be null, 'folders', a list of folders or a map of versions to options.");
         }
 
+        if (isset($config['prefix']) && ! is_string($config['prefix'])) {
+            throw new InvalidArgumentException("The [prefix] option of Index project [{$handle}] must be a string.");
+        }
+
+        $trusted = $config['trusted'] ?? null;
+
+        if ($trusted !== null && ! is_bool($trusted)) {
+            throw new InvalidArgumentException("The [trusted] option of Index project [{$handle}] must be true or false.");
+        }
+
         return new self(
             handle: $handle,
-            title: self::string($config, 'title') ?? ucfirst($handle),
+            title: self::string($config, 'title', $handle) ?? ucfirst($handle),
             prefix: self::prefix($handle, $config),
             source: $driver === 'path' && is_string($source['path'] ?? null)
                 ? new PathSource($source['path'])
                 : new DiskSource($store ?? throw new InvalidArgumentException('No bundle store.'), $handle),
-            domain: self::domain($config),
-            middleware: is_array($middleware) ? array_values(array_filter($middleware, is_string(...))) : ['web'],
-            layout: self::string($config, 'layout'),
-            kit: self::string($config, 'kit') ?? 'default',
-            package: self::string($config, 'package'),
+            domain: self::string($config, 'domain', $handle),
+            middleware: self::middleware($config, $handle),
+            layout: self::string($config, 'layout', $handle),
+            kit: self::string($config, 'kit', $handle) ?? 'default',
+            package: self::string($config, 'package', $handle),
             // Docs that arrive from elsewhere run as PHP only when the app says so.
-            trusted: (bool) ($config['trusted'] ?? $driver === 'path'),
+            trusted: $trusted ?? $driver === 'path',
             versions: $versions,
-            default: self::string($config, 'default'),
+            default: self::string($config, 'default', $handle),
             driver: $driver,
-            repository: $driver === 'git' ? self::string($source, 'url') : null,
-            repositoryPath: trim(self::string($source, 'path') ?? 'docs', '/'),
+            repository: $driver === 'git' ? self::string($source, 'url', $handle) : null,
+            repositoryPath: trim(self::string($source, 'path', $handle) ?? 'docs', '/'),
             // Only delivered docs arrive through the webhook.
-            secret: $driver === 'path' ? null : self::string($source, 'secret'),
+            secret: $driver === 'path' ? null : self::string($source, 'secret', $handle),
         );
     }
 
@@ -133,12 +163,51 @@ final readonly class Project
     }
 
     /**
+     * A string option, or null when it is unset or empty, as an unset
+     * environment variable leaves it. Without a handle, other types read as
+     * null, for prefix() and domain(), which validate nothing.
+     *
      * @param  array<array-key, mixed>  $config
      */
-    private static function string(array $config, string $key): ?string
+    private static function string(array $config, string $key, ?string $handle = null): ?string
     {
         $value = $config[$key] ?? null;
 
+        if ($handle !== null && $value !== null && ! is_string($value)) {
+            throw new InvalidArgumentException("The [{$key}] option of Index project [{$handle}] must be a string.");
+        }
+
         return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $config
+     * @return list<string>
+     */
+    private static function middleware(array $config, string $handle): array
+    {
+        $middleware = $config['middleware'] ?? ['web'];
+
+        // Dropping a value that isn't a name would also drop, say, the
+        // `auth` that keeps private docs private.
+        if (! is_array($middleware) || ! array_is_list($middleware) || array_filter($middleware, fn (mixed $name): bool => ! is_string($name)) !== []) {
+            throw new InvalidArgumentException("The [middleware] of Index project [{$handle}] must be a list of middleware names, such as ['web'].");
+        }
+
+        /** @var list<string> $middleware */
+        return $middleware;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $config
+     * @param  list<string>  $known
+     */
+    private static function assertKnown(array $config, array $known, string $where): void
+    {
+        foreach (array_keys($config) as $key) {
+            if (! in_array($key, $known, true)) {
+                throw new InvalidArgumentException("Unknown key [{$key}] in {$where}. Known keys: ".implode(', ', $known).'.');
+            }
+        }
     }
 }
