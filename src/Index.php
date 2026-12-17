@@ -428,13 +428,28 @@ class Index
     {
         $project = is_string($project) ? $this->project($project) : $project;
         $version = $this->version($project, $version);
+        $examples = $this->examples($project, $version, ExampleMode::Source);
+        $linkVersion = $version !== null && ! $this->versions($project)->isLatest($version) ? $version->label : null;
 
-        return $this->renderer->export(
-            $page->body,
-            $version !== null && ! $this->versions($project)->isLatest($version) ? $version->label : null,
-            $this->examples($project, $version, ExampleMode::Source),
-            $page->title,
-        );
+        $export = fn (): string => $this->renderer->export($page->body, $linkVersion, $examples, $page->title);
+
+        // Cached as rendered pages are, so `llms-full.txt` doesn't parse every page on every request.
+        $key = $this->pageKey('markdown', $project, $version, $examples, $linkVersion, $page);
+
+        if ($key === null) {
+            return $export();
+        }
+
+        $cached = $this->store()->get($key);
+
+        if (is_string($cached)) {
+            return $cached;
+        }
+
+        $markdown = $export();
+        $this->store()->put($key, $markdown, now()->addWeek());
+
+        return $markdown;
     }
 
     /**
@@ -457,29 +472,12 @@ class Index
             $examples,
         ));
 
-        // Pages are cached under the fingerprint of their version's docs, as
-        // manifests are: a delivered revision, or a folder's files. Local
-        // development renders every request, and so do pages where Blade ran.
-        $source = $examples->source;
-        $local = $this->container instanceof Application && $this->container->environment('local');
+        // Pages where Blade ran are rendered on every request.
+        $key = $this->pageKey('page', $project, $version, $examples, $linkVersion, $page);
 
-        if (! $source instanceof BundleSource && ! ($source instanceof PathSource && ! $local)) {
+        if ($key === null) {
             return $render();
         }
-
-        $generation = $this->store()->get('index:pages:generation');
-        $key = 'index:page:'.hash('xxh128', implode('|', [
-            is_string($generation) ? $generation : '',
-            $project->handle,
-            // A folder's root too, so a release deployed to its own folder renders afresh.
-            $source instanceof PathSource ? $source->root : '',
-            $this->fingerprintOf($project, $version, $source),
-            $project->kit,
-            $project->trusted ? 'trusted' : 'untrusted',
-            $examples->mode->name,
-            $linkVersion ?? '',
-            $page->slug,
-        ]));
 
         $cached = $this->store()->get($key);
 
@@ -494,6 +492,38 @@ class Index
         }
 
         return $rendered;
+    }
+
+    /**
+     * Where one page's HTML or Markdown is cached: under the fingerprint of
+     * its version's docs, as manifests are (a delivered revision, or a
+     * folder's files), and under the generation `index:cache` and
+     * `index:clear` replace. Null in local development, which renders every
+     * request.
+     */
+    private function pageKey(string $kind, Project $project, ?Version $version, ExampleRepository $examples, ?string $linkVersion, Page $page): ?string
+    {
+        $source = $examples->source;
+        $local = $this->container instanceof Application && $this->container->environment('local');
+
+        if (! $source instanceof BundleSource && ! ($source instanceof PathSource && ! $local)) {
+            return null;
+        }
+
+        $generation = $this->store()->get('index:pages:generation');
+
+        return 'index:'.$kind.':'.hash('xxh128', implode('|', [
+            is_string($generation) ? $generation : '',
+            $project->handle,
+            // A folder's root too, so a release deployed to its own folder renders afresh.
+            $source instanceof PathSource ? $source->root : '',
+            $this->fingerprintOf($project, $version, $source),
+            $project->kit,
+            $project->trusted ? 'trusted' : 'untrusted',
+            $examples->mode->name,
+            $linkVersion ?? '',
+            $page->slug,
+        ]));
     }
 
     /**

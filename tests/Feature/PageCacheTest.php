@@ -80,3 +80,51 @@ it('renders every request in local development', function () {
 
     expect($this->renders)->toBe(2);
 });
+
+describe('Markdown twins and llms-full.txt', function () {
+    beforeEach(function () {
+        // The snippet is read while the page becomes Markdown, so a stale
+        // snippet shows that the export came from the cache.
+        File::put($this->docs.'/snippet.md', "# Snippet\n\n<<< examples/hello.php");
+        File::ensureDirectoryExists($this->docs.'/examples');
+        File::put($this->docs.'/examples/hello.php', "<?php echo 'first';");
+
+        $this->editSnippet = fn () => File::put($this->docs.'/examples/hello.php', "<?php echo 'second';");
+    });
+
+    it('exports a page once until its docs change', function () {
+        ($this->request)('/docs/guide/snippet.md')->assertSee("echo 'first'", false);
+
+        ($this->editSnippet)();
+        touch($this->docs.'/examples/hello.php', time() + 5);
+
+        // The fingerprint follows the folder, so the edit shows at once.
+        ($this->request)('/docs/guide/snippet.md')->assertSee("echo 'second'", false);
+    });
+
+    it('serves cached pages in llms-full.txt and Markdown twins after index:cache', function () {
+        $this->artisan('index:cache')->assertSuccessful();
+
+        ($this->request)('/docs/guide/llms-full.txt')->assertSee("echo 'first'", false);
+
+        // index:cache recorded the fingerprint, so the edit isn't read.
+        ($this->editSnippet)();
+
+        ($this->request)('/docs/guide/llms-full.txt')->assertSee("echo 'first'", false);
+        ($this->request)('/docs/guide/snippet.md')->assertSee("echo 'first'", false);
+
+        $this->artisan('index:cache')->assertSuccessful();
+
+        ($this->request)('/docs/guide/llms-full.txt')->assertSee("echo 'second'", false);
+    });
+
+    it('exports every request in local development', function () {
+        $this->app['env'] = 'local';
+
+        ($this->request)('/docs/guide/snippet.md')->assertSee("echo 'first'", false);
+
+        ($this->editSnippet)();
+
+        ($this->request)('/docs/guide/snippet.md')->assertSee("echo 'second'", false);
+    });
+});
