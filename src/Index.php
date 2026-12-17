@@ -429,9 +429,13 @@ class Index
             $examples,
         ));
 
-        // Delivered docs change only with their revision, so their pages are
-        // cached; pages where Blade ran render on every request.
-        if (! $examples->source instanceof BundleSource) {
+        // Pages are cached under the fingerprint of their version's docs, as
+        // manifests are: a delivered revision, or a folder's files. Local
+        // development renders every request, and so do pages where Blade ran.
+        $source = $examples->source;
+        $local = $this->container instanceof Application && $this->container->environment('local');
+
+        if (! $source instanceof BundleSource && ! ($source instanceof PathSource && ! $local)) {
             return $render();
         }
 
@@ -439,7 +443,9 @@ class Index
         $key = 'index:page:'.hash('xxh128', implode('|', [
             is_string($generation) ? $generation : '',
             $project->handle,
-            $examples->source->fingerprint(),
+            // A folder's root too, so a release deployed to its own folder renders afresh.
+            $source instanceof PathSource ? $source->root : '',
+            $this->fingerprintOf($project, $version, $source),
             $project->kit,
             $project->trusted ? 'trusted' : 'untrusted',
             $examples->mode->name,

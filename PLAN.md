@@ -218,7 +218,7 @@ HTML response  (Livewire only in search and examples)
 
 Only component tags, examples and `+live` fences survive as live Blade. Everything else — including `{{ $user->name }}` inside a code sample about Blade — reaches the view as data that is echoed and never compiled, so documentation about Blade can't execute by accident.
 
-- **Production.** `php artisan optimize` runs `index:cache`, registered through `ServiceProvider::optimizes()`. It compiles each project's search index and manifest (versions, navigation, redirects) into Laravel's cache store rather than local files, so it works on hosts whose filesystem is ephemeral (§2). Rendered pages are cached there too, so a `disk` source isn't read on every request. A `path` source's fingerprint, a stat of every file, is recorded by `index:cache` and trusted until the next `index:cache` or `index:clear`, as a cached config is; without a record, each folder is read once per request.
+- **Production.** `php artisan optimize` runs `index:cache`, registered through `ServiceProvider::optimizes()`. It compiles each project's search index and manifest (versions, navigation, redirects) into Laravel's cache store rather than local files, so it works on hosts whose filesystem is ephemeral (§2). Rendered pages are cached there too, under the same fingerprint, so a `disk` source isn't read and Markdown and Phiki don't run on every request; pages where Blade ran are never cached. A `path` source's fingerprint, a stat of every file, is recorded by `index:cache` and trusted until the next `index:cache` or `index:clear`, as a cached config is; without a record, each folder is read once per request. Pages also depend on views, kits and config, so `index:cache` starts a new generation of them.
 - **Local and workbench.** Nothing is cached. Pages rebuild on request, and a fingerprint of docs file modification times drives live reload.
 - **Navigation.** Links use `wire:navigate` and the sidebar sits inside `@persist`, so moving between pages keeps its scroll position without a full reload.
 
@@ -513,10 +513,10 @@ This repository uses the same path: Index's own `docs/` folder is what `composer
 | Command | What it does |
 |---|---|
 | `index:install` | Publishes config, detects the app layout and prints the Tailwind `@source` line |
-| `index:cache`, `index:clear` | Builds or clears manifests and search indexes; `index:clear` also drops delivered bundles and rendered pages. Runs as part of `optimize` and `optimize:clear` |
+| `index:cache`, `index:clear` | Builds or clears manifests and search indexes; both drop rendered pages, and `index:clear` also drops delivered bundles. Runs as part of `optimize` and `optimize:clear` |
 | `index:publish {project} {--label=} {--url=} {--disk=}` | Runs in the package's CI. Builds a bundle — Markdown, assets, snapshots, manifest — labelled from the branch alias in `composer.json`, the branch or tag name, or `--label`. With `--url` it uploads the bundle to the docs site's webhook. With `--disk` it writes the bundle into a bucket, then calls the webhook. With `versions: folders` in `docs.yaml` it bundles every version folder instead |
 | `index:pull {project?} {--ref=}` | Runs on the docs site, from the scheduler, a deploy script or a queued webhook job. Fetches configured git refs, docs folder only, onto the storage disk |
-| `index:snapshot {project} {version}` | Renders every example in a version folder against the installed code and writes the snapshots to that folder's `.snapshots/`, to be committed. Run it just before a newer version takes over |
+| `index:snapshot {project} {version}` | Renders every example in a version folder against the installed code and writes the snapshots to that folder's `.snapshots/`, to be committed. Then forgets that version's cached pages. Run it just before a newer version takes over |
 | `index:check` | Fails on broken links, invalid frontmatter, missing redirects and examples that throw. Warns when a version that isn't installed has examples but no snapshots |
 | `index:kit {name}` | Scaffolds a kit with every semantic component stubbed |
 
@@ -644,7 +644,6 @@ Checked against the code on 16 December 2026, after M7. `composer test` passes (
 
 **Plan text that no longer matches the code**
 - §4: there is no `GitSource`; `index:pull` stores refs through `Delivery/Puller`, and both drivers read through `DiskSource`. There is no `Livewire/Example`, and the tree doesn't show `Delivery/`, `WebhookController` or `StylesheetController`.
-- §3 says rendered pages are cached in production. M6 caches them only for delivered sources, and never when Blade ran.
 - §7 lists the missing components above as if they ship.
 
 **Still to check**

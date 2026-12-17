@@ -59,6 +59,9 @@ final class SnapshotCommand extends Command
             $files->put($source->root.'/'.$path, $html);
         }
 
+        // Rendered pages and a fingerprint index:cache recorded still show the old snapshots.
+        $index->forget($project, $version->label);
+
         $this->components->info(sprintf(
             'Stored %d %s for %s %s in [%s].',
             count($snapshots),

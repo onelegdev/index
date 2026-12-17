@@ -71,9 +71,16 @@ Alla fyra var små ändringar med stor effekt.
   - Varje versions mapp läses högst en gång per request. Det sker med Laravels `once()`, som Octane nollställer mellan requests, så en worker inte låser sig vid en gammal fingerprint.
   - `index:cache`, och därmed `optimize`, sparar varje versions fingerprint i cache store tillsammans med mappens sökväg. Efter det läser requests ingen mapp förrän nästa `index:cache` eller `index:clear`, på samma sätt som `config:cache` fungerar. Har ingen fingerprint sparats bevakas mappen som förut. En fingerprint som sparats för en annan sökväg, till exempel en tidigare release vid zero-downtime-deploy, räknas inte. I `local` används aldrig den sparade fingerprinten.
 
-  Avvägningen är att docs som ändras direkt på en server efter `optimize` syns först efter nästa `index:cache`. Kommandosidan och planen (§3) beskriver det. Regressionstester täcker en läsning per request, den sparade fingerprinten fram till `index:cache` och `index:clear`, en ny sökväg och local. Sökningen använder samma fingerprint. Sidcachen för path-källor (3.3) och memoisering av `projects()` och `versions()` (3.4) är kvar.
-- 3.3 🟠 **Sidor från path-källor cachas aldrig** ([Index.php:343](src/Index.php#L343)). Phiki-highlighting körs vid varje request.
-  *Åtgärd:* cacha sidor som inte är live, med fingerprint som nyckel, precis som för bundles.
+  Avvägningen är att docs som ändras direkt på en server efter `optimize` syns först efter nästa `index:cache`. Kommandosidan och planen (§3) beskriver det. Regressionstester täcker en läsning per request, den sparade fingerprinten fram till `index:cache` och `index:clear`, en ny sökväg och local. Sökningen använder samma fingerprint. Memoisering av `projects()` och `versions()` (3.4) är kvar.
+- ✅ ~~3.3 🟠 **Sidor från path-källor cachas aldrig** ([Index.php:343](src/Index.php#L343)). Phiki-highlighting körs vid varje request.~~ *Åtgärdat.* Fyndet stämde utanför `local`. Bara sidor från levererade källor cachades, så varje sidvisning av ett path-projekt körde CommonMark och Phiki på nytt. Planen (§3) lovade redan att renderade sidor cachas i produktion.
+  Sidor från path-källor cachas nu på samma sätt som levererade sidor, med versionens fingerprint från 3.2 som nyckel. Mappen läses alltså högst en gång per request, och inte alls efter `index:cache`. Det gäller med samma undantag som förut:
+  - Sidor där Blade körde, till exempel med live-exempel, renderas vid varje request.
+  - I `local` cachas ingenting, som planen säger.
+
+  Nyckeln innehåller också mappens sökväg, så en release som deployas till en egen katalog renderar sidorna på nytt.
+  En sida beror också på appens vyer, kit och config, inte bara på docs-filerna. En deploy som bara ändrar en override hade annars visat gammal HTML i upp till en vecka. Därför startar `index:cache`, och därmed `optimize`, en ny sidgeneration, som `index:clear` redan gjorde. Det gäller även levererade sidor, som hade samma lucka.
+  Ett befintligt test avslöjade ett hål till: `index:snapshot` skriver `.snapshots/` i versionens mapp men glömde inga cachar. Sidor och en sparad fingerprint visade därför de gamla förhandsvisningarna. Kommandot glömmer nu versionens cachar, som webhooken gör efter en leverans.
+  Kommandosidan och planen (§3, §12) beskriver det. Regressionstester täcker en rendering per ändring, `index:cache`, sidor där Blade körde och local.
 - 3.4 🟠 **`projects()` och `versions()` byggs om vid varje anrop**, många gånger per request.
   *Åtgärd:* memoisera per request.
 - 3.5 🟠 **`LocalDriver` normaliserar all text vid varje tangenttryckning** ([LocalDriver.php:79](src/Search/LocalDriver.php#L79)), med `Str::ascii` och regex på varje sektion.
