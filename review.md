@@ -217,7 +217,12 @@ Alla fyra var små ändringar med stor effekt.
   - En `role="status"`-region finns alltid i dialogen. Den läser upp antalet träffar, "inga resultat" och meddelandet om rate limiting.
 
   Urvalet ligger i DOM:en (`aria-selected`), inte i Alpine-tillstånd. Servern renderar första träffen som vald, och Livewires morph för med sig urvalet tillsammans med nya träffar. Tidigare kunde Alpines `active` och den serverrenderade `data-active` glida isär om läsaren tryckte på en piltangent under debounce, och då öppnade Enter en annan träff än den som visades. Sidan om sökning beskriver tangentbordet. Regressionstester täcker rollerna, kopplingen mellan fält och vald träff, och att statusregionen läser upp antal, inga träffar och rate limiting. Beteendet är dessutom kontrollerat i webbläsare: piltangenterna flyttar urvalet med fokus kvar i fältet, en ny fråga väljer första träffen igen och Enter öppnar den valda.
-- 8.2 🟢 **Global ⌘K/Ctrl+K med `.prevent`** kan krocka med webbläsarens och appens egna genvägar.
+- ✅ ~~8.2 🟢 **Global ⌘K/Ctrl+K med `.prevent`** kan krocka med webbläsarens och appens egna genvägar.~~ *Åtgärdat.* Själva genvägen behålls. ⌘K/Ctrl K är standard för dokumentationssök (DocSearch, VitePress, GitHub), och läsare förväntar sig den. Men lyssnaren tog mer än genvägen, och det spelar roll eftersom docs kan renderas i appens layout bredvid appens komponenter och live-exempel (planen §2 A, §6):
+  - Alpines `.meta.k` och `.ctrl.k` avvisar inte extra modifierare, så ⌘⇧K, ⌘⌥K och Ctrl+Shift+K (Firefox webbkonsol) togs också.
+  - Ctrl K togs även på macOS, där det raderar till radslut i textfält. Sidan om sökning lovade redan "Ctrl K outside macOS".
+  - En editor på sidan (textarea eller contenteditable, där ⌘K ofta infogar en länk) och en komponent som redan hanterat tangenten kördes över.
+
+  Dialogen lyssnar nu på `keydown` och öppnas bara för ⌘K på macOS och Ctrl K på andra system, utan andra modifierare. Den hoppar över händelser som redan har `defaultPrevented`, som pågår i en IME-komposition eller som kommer från en textarea eller contenteditable. Ändringen ligger i default-kitets vy, så Flux-kitet och kit från `index:kit` får den också. Kontrollerat i webbläsare: ⌘K öppnar dialogen, och övriga kombinationer och fallen ovan lämnas orörda. Sidan om sökning beskriver beteendet.
 
 ## 9. Tester och CI
 

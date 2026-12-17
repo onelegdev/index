@@ -25,9 +25,23 @@
             this.select((Math.max(current, 0) + step + options.length) % options.length)
         },
         go() { this.$refs.dialog.querySelector('[role=option][aria-selected=true]')?.click() },
+        shortcut(event) {
+            if (event.defaultPrevented || event.isComposing || event.key?.toLowerCase() !== 'k') return
+            if (event.shiftKey || event.altKey) return
+            const mac = /Mac|iPhone|iPad/.test(navigator.platform)
+            if (mac ? ! event.metaKey || event.ctrlKey : ! event.ctrlKey || event.metaKey) return
+            if (event.target.isContentEditable || event.target.closest?.('textarea')) return
+            event.preventDefault()
+            this.open()
+        },
     }"
-    x-on:keydown.window.meta.k.prevent="open()"
-    x-on:keydown.window.ctrl.k.prevent="open()"
+    {{--
+        ⌘K on macOS, Ctrl K elsewhere, and nothing else: on macOS Ctrl K deletes
+        to the end of a line, and other modifiers belong to the browser. Docs can
+        sit in an app's layout beside its components and live examples, so the
+        shortcut leaves editors and keys a component has already handled alone.
+    --}}
+    x-on:keydown.window="shortcut($event)"
     x-on:index-search.window="open()"
 >
     {{-- wire:ignore.self keeps the dialog open while Livewire updates its results. --}}

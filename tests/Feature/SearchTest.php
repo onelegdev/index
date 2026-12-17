@@ -244,7 +244,7 @@ it('renders the search dialog and its triggers on every page', function () {
 
     expect(substr_count($html, 'data-index-search-trigger'))->toBe(2)
         ->and(substr_count($html, 'data-index-search>'))->toBe(1)
-        ->and($html)->toContain('x-on:keydown.window.meta.k.prevent');
+        ->and($html)->toContain('x-on:keydown.window="shortcut($event)"');
 });
 
 it('asks the viewIndex gate before searching', function () {

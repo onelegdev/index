@@ -4,7 +4,7 @@ description: Search every version of a project with ⌘K, with no service to run
 
 # Search
 
-Every page has a search dialog. Open it with ⌘K, or Ctrl K outside macOS, or with the search button above the sidebar. It searches the version the reader is on, so results from an older version link to that version's pages.
+Every page has a search dialog. Open it with ⌘K, or Ctrl K outside macOS, or with the search button above the sidebar. The shortcut stays out of the way of text editors on the page, such as a textarea or a rich text editor, and of keys a component has already handled. It searches the version the reader is on, so results from an older version link to that version's pages.
 
 The arrow keys move through the results and Enter opens the selected one, while focus stays in the search field. The dialog follows the WAI-ARIA combobox pattern, so screen readers announce the selected result and how many results a query found, or that it found none.
 
