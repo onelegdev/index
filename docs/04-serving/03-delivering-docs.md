@@ -64,6 +64,8 @@ On a `trusted` project the secret is as good as access to your server: anyone ho
 
 Each version is stored as one bundle file next to a `versions.json` that names its current revision. Bundles, manifests and rendered pages are kept in the cache store (`INDEX_CACHE_STORE`), so the disk is read once per revision, not on every request. Use a cache store that every server shares, such as Redis or the database, when there is more than one.
 
+A bundle is read into memory whole, so the docs site takes bundles up to 32 MiB once unpacked. The webhook answers larger uploads with `413` before checking their signature, stops unpacking a bundle as soon as it passes the limit, and never reads a larger bundle from the disk. Docs rarely come near it; if yours do, raise `INDEX_MAX_BUNDLE_SIZE` (in bytes) together with PHP's `memory_limit`, which needs about three times the bundle's size. Your web server and PHP's `post_max_size` limit uploads too.
+
 ## Push from a package's CI
 
 Add `onelegdev/index` as a dev dependency of the package, and the same secret to its CI. On every push to a version branch, publish from the workbench:

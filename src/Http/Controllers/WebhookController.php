@@ -15,6 +15,7 @@ use Onelegdev\Index\Index;
 use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Sources\Bundle;
 use Onelegdev\Index\Sources\BundleStore;
+use Onelegdev\Index\Sources\BundleTooLargeException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
@@ -46,7 +47,19 @@ final class WebhookController
 
         abort_if($global === null && $own === [], 404);
 
+        // Checked before the signature, so an oversized body is refused
+        // without hashing it. Unpacking a bundle has the same limit.
+        $max = $this->store->maxSize();
+
+        if ((int) $request->headers->get('Content-Length', '0') > $max) {
+            return $this->answer(413, BundleTooLargeException::of($max)->getMessage());
+        }
+
         $body = $request->getContent();
+
+        if (strlen($body) > $max) {
+            return $this->answer(413, BundleTooLargeException::of($max)->getMessage());
+        }
         $github = $request->headers->get('X-GitHub-Event');
 
         $signed = fn (string $secret): bool => $github !== null
@@ -73,6 +86,8 @@ final class WebhookController
                 'ping' => $this->answer(200, 'Index is listening.'),
                 default => $this->answer($github !== null ? 202 : 422, 'Index ignores this event.'),
             };
+        } catch (BundleTooLargeException $e) {
+            return $this->answer(413, $e->getMessage());
         } catch (AccessDeniedHttpException $e) {
             return $this->answer(403, $e->getMessage());
         } catch (InvalidArgumentException $e) {
@@ -85,7 +100,7 @@ final class WebhookController
      */
     private function bundle(string $body, array $allowed): JsonResponse
     {
-        $bundle = Bundle::decode($body);
+        $bundle = Bundle::decode($body, $this->store->maxSize());
         $project = $this->project($bundle->project, $allowed);
 
         if ($project->driver !== 'disk') {

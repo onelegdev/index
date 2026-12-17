@@ -45,12 +45,15 @@ return [
     | The filesystem disk where pushed bundles and pulled git refs are kept:
     | "local" on a server with a persistent disk, a bucket where the disk
     | resets on deploy or isn't shared between servers, as on Laravel Cloud.
+    | Bundles larger than max_bundle_size, in bytes once unpacked, are
+    | refused by the webhook and never read from the disk.
     |
     */
 
     'storage' => [
         'disk' => env('INDEX_DISK', 'local'),
         'path' => 'index',
+        'max_bundle_size' => env('INDEX_MAX_BUNDLE_SIZE', 32 * 1024 * 1024),
     ],
 
     /*

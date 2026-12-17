@@ -464,7 +464,7 @@ return [
             'versions' => 'folders',        // handbook/1.x and handbook/2.x are versions
         ],
     ],
-    'storage' => ['disk' => env('INDEX_DISK', 'local'), 'path' => 'index'],
+    'storage' => ['disk' => env('INDEX_DISK', 'local'), 'path' => 'index', 'max_bundle_size' => 32 * 1024 * 1024],
     'webhook' => ['secret' => env('INDEX_WEBHOOK_SECRET')],
     'search' => ['driver' => 'local'],
 ];
@@ -474,6 +474,7 @@ return [
 - Version labels and git refs are separate. A pulled project maps each label to a ref, so `'2.x' => ['ref' => 'main']` serves `main` as 2.x. A pushed project (`'driver' => 'disk'`) needs no `versions` list: each bundle carries its label from the package's branch alias (§2).
 - A `path` project is unversioned unless it sets `versions`. `'folders'` makes each top-level folder a version; a list such as `['2.x', '1.x']` names them. A folder never becomes a version from its name alone (§5).
 - Pushed bundles and pulled refs both land on the `storage` disk: `local` on a server with a persistent disk, a bucket anywhere else (§2).
+- A bundle is read into memory whole, so `storage.max_bundle_size` caps it at 32 MiB once unpacked. The webhook refuses a larger body before checking its signature, unpacking stops as soon as a bundle passes the limit, and a larger bundle written straight into a bucket is never read.
 - The webhook is enabled when `INDEX_WEBHOOK_SECRET` is set, and every request must be signed with that secret. It does three things:
   - accepts an uploaded bundle;
   - queues `index:pull` when GitHub or the package's CI reports a push;

@@ -93,7 +93,7 @@ final class BundleStore
                 throw new InvalidArgumentException("The bundle of Index project [{$project}] {$version} is missing from the storage disk: deliver it again.");
             }
 
-            $bundle = Bundle::decode($payload);
+            $bundle = Bundle::decode($payload, $this->maxSize());
 
             // Plain arrays, because the cache store may refuse to unserialize objects.
             $this->store()->forever(self::bundleKey($project, $version), ['revision' => $bundle->revision, 'files' => $bundle->files]);
@@ -187,6 +187,17 @@ final class BundleStore
         $name ??= $this->config->get('index.storage.disk');
 
         return $this->filesystems->disk(is_string($name) && $name !== '' ? $name : null);
+    }
+
+    /**
+     * The largest bundle, in bytes, that this docs site reads or takes
+     * from the webhook (`index.storage.max_bundle_size`).
+     */
+    public function maxSize(): int
+    {
+        $size = $this->config->get('index.storage.max_bundle_size');
+
+        return is_numeric($size) && (int) $size > 0 ? (int) $size : Bundle::MAX_SIZE;
     }
 
     public static function versionsKey(string $project): string

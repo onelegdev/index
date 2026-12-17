@@ -7,6 +7,7 @@ use Onelegdev\Index\Delivery\Signature;
 use Onelegdev\Index\Delivery\VersionLabel;
 use Onelegdev\Index\Sources\Bundle;
 use Onelegdev\Index\Sources\BundleSource;
+use Onelegdev\Index\Sources\BundleTooLargeException;
 use Onelegdev\Index\Sources\PathSource;
 use Onelegdev\Index\Tests\TestCase;
 
@@ -43,6 +44,35 @@ it('refuses payloads that are not bundles', function (string $payload) {
 })->throws(InvalidArgumentException::class)->with([
     'plain text' => 'hello',
     'gzipped JSON of another shape' => (string) gzencode('{"format": 99}'),
+]);
+
+it('stops unpacking a payload as soon as it passes the size limit', function () {
+    // 2 MiB of spaces packs into about 2 KiB: a small gzip bomb.
+    $bomb = (string) gzencode(str_repeat(' ', 2 * 1024 * 1024), 9);
+
+    expect(strlen($bomb))->toBeLessThan(8 * 1024);
+
+    Bundle::decode($bomb, 1024 * 1024);
+})->throws(BundleTooLargeException::class, 'larger than 1 MiB');
+
+it('refuses a packed payload larger than the size limit without unpacking it', function () {
+    Bundle::decode(str_repeat('x', 2048), 1024);
+})->throws(BundleTooLargeException::class, 'larger than 1,024 bytes');
+
+it('unpacks a bundle that fits the size limit', function () {
+    $bundle = new Bundle('widgets', '2.x', ['index.md' => str_repeat('# Home ', 1000)], 'rev1');
+    $payload = $bundle->encode();
+    $size = strlen((string) gzdecode($payload));
+
+    expect(Bundle::decode($payload, $size)->files)->toBe($bundle->files)
+        ->and(fn () => Bundle::decode($payload, $size - 1))->toThrow(BundleTooLargeException::class);
+});
+
+it('refuses truncated or trailing gzip as not a bundle', function (string $payload) {
+    Bundle::decode($payload);
+})->throws(InvalidArgumentException::class, 'is not an Index bundle')->with([
+    'truncated' => fn () => substr((new Bundle('widgets', '2.x', ['index.md' => '# Home'], 'rev1'))->encode(), 0, -12),
+    'empty' => '',
 ]);
 
 it('reads a bundle as a docs folder', function () {

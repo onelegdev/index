@@ -83,6 +83,7 @@ The rest of `config/index.php` applies to every project:
 |---|---|---|---|
 | `storage.disk` | `INDEX_DISK` | `local` | The disk that keeps docs delivered by `index:publish` and `index:pull` |
 | `storage.path` | | `index` | The folder on that disk |
+| `storage.max_bundle_size` | `INDEX_MAX_BUNDLE_SIZE` | 32 MiB | The largest bundle the docs site takes or reads, in bytes once unpacked |
 | `cache.store` | `INDEX_CACHE_STORE` | the app's default | The cache store for manifests, search indexes, bundles and rendered pages |
 | `webhook.secret` | `INDEX_WEBHOOK_SECRET` | none | Enables the webhook and signs requests for every project without a `source.secret` |
 | `webhook.path` | | `index/webhook` | The webhook's URL |

@@ -11,6 +11,8 @@ use Illuminate\Testing\TestResponse;
 use Onelegdev\Index\Delivery\PullDocs;
 use Onelegdev\Index\Delivery\Signature;
 use Onelegdev\Index\Sources\Bundle;
+use Onelegdev\Index\Sources\BundleStore;
+use Onelegdev\Index\Sources\BundleTooLargeException;
 use Onelegdev\Index\Sources\PathSource;
 use Onelegdev\Index\Tests\TestCase;
 
@@ -123,6 +125,40 @@ it('refuses unsigned, expired and misdirected requests', function () {
 
     Storage::disk('local')->assertMissing('index/widgets/versions.json');
 });
+
+it('refuses bundles larger than the size limit', function () {
+    docsSite($this);
+
+    $body = bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode();
+    config(['index.storage.max_bundle_size' => strlen((string) gzdecode($body)) - 1]);
+
+    // Unpacked past the limit.
+    webhook($this, 'bundle', $body)->assertStatus(413)
+        ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'index.storage.max_bundle_size'));
+
+    // A gzip bomb, signed with the secret.
+    $bomb = (string) gzencode(str_repeat(' ', 8 * 1024 * 1024), 9);
+    webhook($this, 'bundle', $bomb)->assertStatus(413);
+
+    // A body larger than the limit is refused before its signature is checked.
+    config(['index.storage.max_bundle_size' => 1024]);
+    webhook($this, 'bundle', str_repeat('x', 2048), 'unsigned')->assertStatus(413);
+    webhook($this, 'bundle', 'x', 'unsigned', ['CONTENT_LENGTH' => '4096'])->assertStatus(413);
+
+    Storage::disk('local')->assertMissing('index/widgets/versions.json');
+});
+
+it('never reads a bundle from the disk that is larger than the size limit', function () {
+    docsSite($this);
+
+    // As index:publish --disk writes it, past the webhook.
+    $store = app(BundleStore::class);
+    $store->put(bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x'));
+    config(['index.storage.max_bundle_size' => 1024]);
+    app()->forgetScopedInstances();
+
+    app(BundleStore::class)->bundle('widgets', '2.x');
+})->throws(BundleTooLargeException::class);
 
 it('has no webhook without a secret', function () {
     Storage::fake('local');
