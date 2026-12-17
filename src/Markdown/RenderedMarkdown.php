@@ -45,13 +45,13 @@ final readonly class RenderedMarkdown
         $headings = [];
 
         foreach ($data['headings'] as $heading) {
-            if (! is_array($heading) || count($heading) !== 3) {
+            if (! is_array($heading) || ! is_int($heading[0] ?? null) || ! is_string($heading[1] ?? null) || ! is_string($heading[2] ?? null)) {
                 return null;
             }
 
-            $headings[] = new Heading((int) $heading[0], (string) $heading[1], (string) $heading[2]);
+            $headings[] = new Heading($heading[0], $heading[1], $heading[2]);
         }
 
-        return new self($data['html'], $headings, (bool) ($data['has_title'] ?? false));
+        return is_bool($data['has_title'] ?? null) ? new self($data['html'], $headings, $data['has_title']) : null;
     }
 }

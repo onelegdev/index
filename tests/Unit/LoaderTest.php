@@ -378,6 +378,61 @@ it('leaves page bodies out of the cached manifest and reads them when asked', fu
     expectRoundTrip(new PathSource($this->docs));
 });
 
+it('reads a cached manifest of another shape as missing', function (Closure $change) {
+    $this->docs = docsFolder([
+        'docs.yaml' => "pinned:\n  - { title: Changelog, url: 'https://example.com/changelog' }\nredirects:\n  old: guides/setup\n",
+        'index.md' => '# Home',
+        'guides/index.md' => '# Guides',
+        'guides/setup.md' => "---\nsince: '1.3'\n---\n# Setup",
+    ]);
+
+    $data = (new Loader)->load(new PathSource($this->docs))->toArray();
+
+    expect(Manifest::fromArray($data, fn (string $file): string => ''))->not->toBeNull()
+        ->and(Manifest::fromArray($change($data), fn (string $file): string => ''))->toBeNull();
+})->with([
+    'a page without a slug' => [function (array $data): array {
+        unset($data['pages'][0]['slug']);
+
+        return $data;
+    }],
+    'a title that is not a string' => [function (array $data): array {
+        $data['pages'][0]['title'] = ['Home'];
+
+        return $data;
+    }],
+    'a front matter key this release does not know' => [function (array $data): array {
+        $data['pages'][0]['front_matter']['layout'] = 'wide';
+
+        return $data;
+    }],
+    'no navigation' => [function (array $data): array {
+        unset($data['items']);
+
+        return $data;
+    }],
+    'a navigation entry that is not an array' => [function (array $data): array {
+        $data['items'][] = 'Guides';
+
+        return $data;
+    }],
+    'a group that is not collapsible or not' => [function (array $data): array {
+        $data['items'] = array_map(fn (array $item): array => isset($item['group']) ? [...$item, 'collapsible' => 'yes'] : $item, $data['items']);
+
+        return $data;
+    }],
+    'a pinned link without a title' => [function (array $data): array {
+        unset($data['pinned'][0]['title']);
+
+        return $data;
+    }],
+    'a redirect that is not a string' => [function (array $data): array {
+        $data['redirects']['old'] = null;
+
+        return $data;
+    }],
+]);
+
 /**
  * A manifest read back from its cached array has the same pages and
  * navigation, and reads each page's body from its file.
@@ -387,6 +442,9 @@ function expectRoundTrip(PathSource $source): void
     $loader = new Loader;
     $manifest = $loader->load($source);
     $cached = Manifest::fromArray($manifest->toArray(), fn (string $file): string => $loader->body($source, $file));
+
+    expect($cached)->not->toBeNull();
+
     $bodies = fn (Manifest $manifest): array => array_map(fn (Page $page): string => $page->body(), $manifest->pages);
 
     expect($cached->toArray())->toBe($manifest->toArray())

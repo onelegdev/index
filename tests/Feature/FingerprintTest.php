@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Once;
+use Onelegdev\Index\Cache\Chunked;
 use Onelegdev\Index\Facades\Index;
 
 /*
@@ -98,6 +99,21 @@ it('ignores a fingerprint recorded for another folder', function () {
     } finally {
         File::deleteDirectory($release);
     }
+});
+
+it('reads the folder again when the cached manifest has another shape', function () {
+    $this->artisan('index:cache')->assertSuccessful();
+
+    // A manifest an earlier release of Index cached, under the same fingerprint.
+    $cached = Chunked::get(Cache::store(), 'index:manifest:guide:2.x');
+    unset($cached['manifest']['pages'][0]['slug']);
+    Chunked::put(Cache::store(), 'index:manifest:guide:2.x', $cached);
+    $this->app->forgetScopedInstances();
+
+    expect(Index::manifest('guide', '2.x')->page('guide')->title)->toBe('Guide');
+    $this->get('/docs/guide/guide')->assertOk()->assertSee('Guide');
+
+    expect(Chunked::get(Cache::store(), 'index:manifest:guide:2.x')['manifest']['pages'][0])->toHaveKey('slug');
 });
 
 it('always reads the folder in local development', function () {

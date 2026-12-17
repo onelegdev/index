@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Onelegdev\Index\Content;
 
 use Closure;
+use UnexpectedValueException;
 
 /**
  * Everything Index knows about one docs folder: its pages, navigation and
@@ -85,32 +86,48 @@ final readonly class Manifest
     }
 
     /**
+     * The manifest toArray() wrote, or null when the cached value has another
+     * shape, such as one written by another release of Index, so the caller
+     * reads the docs again instead of failing.
+     *
      * @param  array<array-key, mixed>  $data  As toArray() returns it
      * @param  Closure(string): string  $body  Reads the Markdown of a page, given its file, when the page needs it
      */
-    public static function fromArray(array $data, Closure $body): self
+    public static function fromArray(array $data, Closure $body): ?self
     {
-        $pages = [];
+        try {
+            $pages = [];
 
-        foreach (self::list($data['pages'] ?? null) as $page) {
-            $frontMatter = is_array($page['front_matter'] ?? null) ? $page['front_matter'] : [];
+            foreach (self::list($data, 'pages') as $page) {
+                $file = self::string($page, 'file');
+                $slug = self::string($page, 'slug');
+                $frontMatter = self::array($page, 'front_matter');
 
-            $pages[(string) $page['slug']] = new Page(
-                file: (string) $page['file'],
-                slug: (string) $page['slug'],
-                title: (string) $page['title'],
-                frontMatter: FrontMatter::fromArray(array_filter($frontMatter, fn (mixed $value): bool => $value !== null && $value !== []), (string) $page['file']),
-                body: fn (): string => $body((string) $page['file']),
-            );
+                $pages[$slug] = new Page(
+                    file: $file,
+                    slug: $slug,
+                    title: self::string($page, 'title'),
+                    frontMatter: FrontMatter::fromArray(array_filter($frontMatter, fn (mixed $value): bool => $value !== null && $value !== []), $file),
+                    body: fn (): string => $body($file),
+                );
+            }
+
+            $pinned = array_map(self::pageItemFromArray(...), self::list($data, 'pinned'));
+            $items = array_map(self::entryFromArray(...), self::list($data, 'items'));
+            $redirects = [];
+
+            foreach (self::array($data, 'redirects') as $from => $to) {
+                if (! is_string($from) || ! is_string($to)) {
+                    throw new UnexpectedValueException;
+                }
+
+                $redirects[$from] = $to;
+            }
+        } catch (UnexpectedValueException|InvalidContent) {
+            return null;
         }
 
-        /** @var list<NavigationItem> $pinned */
-        $pinned = array_map(self::itemFromArray(...), self::list($data['pinned'] ?? null));
-
-        /** @var array<string, string> $redirects */
-        $redirects = is_array($data['redirects'] ?? null) ? $data['redirects'] : [];
-
-        return new self($pages, new Navigation($pinned, array_map(self::entryFromArray(...), self::list($data['items'] ?? null))), $redirects);
+        return new self($pages, new Navigation($pinned, $items), $redirects);
     }
 
     /**
@@ -135,14 +152,23 @@ final readonly class Manifest
 
     /**
      * @param  array<array-key, mixed>  $data
+     *
+     * @throws UnexpectedValueException
      */
     private static function entryFromArray(array $data): NavigationItem|NavigationGroup|NavigationTab
     {
-        if (isset($data['tab'])) {
+        if (array_key_exists('tab', $data)) {
+            $folders = self::array($data, 'folders');
+
+            if (! array_is_list($folders) || array_filter($folders, is_string(...)) !== $folders) {
+                throw new UnexpectedValueException;
+            }
+
+            /** @var list<string> $folders */
             return new NavigationTab(
-                label: (string) $data['tab'],
-                items: array_map(self::itemFromArray(...), self::list($data['items'] ?? null)),
-                folders: array_values(array_map(strval(...), is_array($data['folders'] ?? null) ? $data['folders'] : [])),
+                label: self::string($data, 'tab'),
+                items: array_map(self::itemFromArray(...), self::list($data, 'items')),
+                folders: $folders,
             );
         }
 
@@ -151,32 +177,104 @@ final readonly class Manifest
 
     /**
      * @param  array<array-key, mixed>  $data
+     *
+     * @throws UnexpectedValueException
      */
     private static function itemFromArray(array $data): NavigationItem|NavigationGroup
     {
-        if (isset($data['group'])) {
-            $index = is_array($data['index'] ?? null) ? self::itemFromArray($data['index']) : null;
-
-            return new NavigationGroup(
-                label: (string) $data['group'],
-                items: array_map(self::itemFromArray(...), self::list($data['items'] ?? null)),
-                collapsible: ($data['collapsible'] ?? false) === true,
-                collapsed: ($data['collapsed'] ?? false) === true,
-                index: $index instanceof NavigationItem ? $index : null,
-            );
+        if (! array_key_exists('group', $data)) {
+            return self::pageItemFromArray($data);
         }
 
-        $string = fn (string $key): ?string => isset($data[$key]) ? (string) $data[$key] : null;
+        $index = $data['index'] ?? null;
 
-        return new NavigationItem((string) $data['title'], $string('slug'), $string('url'), $string('badge'));
+        if ($index !== null && ! is_array($index)) {
+            throw new UnexpectedValueException;
+        }
+
+        return new NavigationGroup(
+            label: self::string($data, 'group'),
+            items: array_map(self::itemFromArray(...), self::list($data, 'items')),
+            collapsible: self::bool($data, 'collapsible'),
+            collapsed: self::bool($data, 'collapsed'),
+            index: $index === null ? null : self::pageItemFromArray($index),
+        );
     }
 
     /**
-     * @return list<array<array-key, mixed>>
+     * @param  array<array-key, mixed>  $data
+     *
+     * @throws UnexpectedValueException
      */
-    private static function list(mixed $value): array
+    private static function pageItemFromArray(array $data): NavigationItem
     {
-        return is_array($value) ? array_values(array_filter($value, is_array(...))) : [];
+        return new NavigationItem(
+            self::string($data, 'title'),
+            self::nullableString($data, 'slug'),
+            self::nullableString($data, 'url'),
+            self::nullableString($data, 'badge'),
+        );
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     *
+     * @throws UnexpectedValueException
+     */
+    private static function string(array $data, string $key): string
+    {
+        return is_string($data[$key] ?? null) ? $data[$key] : throw new UnexpectedValueException;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     *
+     * @throws UnexpectedValueException
+     */
+    private static function nullableString(array $data, string $key): ?string
+    {
+        $value = $data[$key] ?? null;
+
+        return $value === null || is_string($value) ? $value : throw new UnexpectedValueException;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     *
+     * @throws UnexpectedValueException
+     */
+    private static function bool(array $data, string $key): bool
+    {
+        return is_bool($data[$key] ?? null) ? $data[$key] : throw new UnexpectedValueException;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     * @return array<array-key, mixed>
+     *
+     * @throws UnexpectedValueException
+     */
+    private static function array(array $data, string $key): array
+    {
+        return is_array($data[$key] ?? null) ? $data[$key] : throw new UnexpectedValueException;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     * @return list<array<array-key, mixed>>
+     *
+     * @throws UnexpectedValueException
+     */
+    private static function list(array $data, string $key): array
+    {
+        $list = self::array($data, $key);
+
+        if (! array_is_list($list) || array_filter($list, is_array(...)) !== $list) {
+            throw new UnexpectedValueException;
+        }
+
+        /** @var list<array<array-key, mixed>> $list */
+        return $list;
     }
 
     public function page(string $slug): ?Page
