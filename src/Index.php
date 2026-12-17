@@ -49,6 +49,16 @@ class Index
     /** @var array<string, Manifest> */
     private array $manifests = [];
 
+    /**
+     * Each project's versions, for the request that read them: see versions().
+     *
+     * @var array<string, VersionSet>
+     */
+    private array $versionSets = [];
+
+    /** The bundle store of the request $versionSets belong to. */
+    private ?BundleStore $versionsRequest = null;
+
     public function __construct(
         private readonly Repository $config,
         private readonly Loader $loader,
@@ -124,11 +134,26 @@ class Index
      * its docs root. Unversioned projects return an empty set. Delivered
      * projects serve the versions that have been delivered, with options
      * from their config.
+     *
+     * A page asks for them many times, so they're read once per request: the
+     * bundle store is bound `scoped`, so a new one marks a new request, also
+     * under Octane and between queued jobs. forget() reads them again.
      */
     public function versions(Project|string $project): VersionSet
     {
         $project = is_string($project) ? $this->project($project) : $project;
+        $request = $this->bundles();
 
+        if ($this->versionsRequest !== $request) {
+            $this->versionsRequest = $request;
+            $this->versionSets = [];
+        }
+
+        return $this->versionSets[$project->handle] ??= $this->declareVersions($project);
+    }
+
+    private function declareVersions(Project $project): VersionSet
+    {
         if ($project->isDelivered()) {
             $options = is_array($project->versions) ? $project->versions : [];
             $declaration = [];
@@ -199,6 +224,9 @@ class Index
         if ($project->isDelivered()) {
             $this->bundles()->forget($project->handle, $version);
         }
+
+        // A delivery or pull may have added or removed versions.
+        unset($this->versionSets[$project->handle]);
 
         try {
             $versions = $this->versions($project);

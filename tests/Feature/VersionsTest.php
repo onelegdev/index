@@ -6,6 +6,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
+use Onelegdev\Index\Content\InvalidContent;
 use Onelegdev\Index\Facades\Index;
 use Onelegdev\Index\Livewire\LiveReload;
 use Onelegdev\Index\Projects\Project;
@@ -236,4 +237,66 @@ it('reloads the page of the version being read', function () {
     $component->call('check')->assertNoRedirect();
 
     expect($component->get('version'))->toBe('1.3.x');
+});
+
+/*
+ * A page asks for its project's versions many times, so they're read once
+ * per request, also under Octane and between queued jobs (review 3.4).
+ */
+
+it('reads a project\'s versions once per request', function () {
+    $this->docs = docsFolder([
+        'docs.yaml' => "versions: [2.x, 1.x]\n",
+        '1.x/index.md' => '# One',
+        '2.x/index.md' => '# Two',
+        '3.x/index.md' => '# Three',
+    ]);
+
+    $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
+
+    $this->get('/docs/guide/1.x')->assertOk();
+    $versions = Index::versions('guide');
+
+    File::put($this->docs.'/docs.yaml', "versions: folders\n");
+
+    expect(Index::versions('guide'))->toBe($versions)
+        ->and(Index::versions(Index::project('guide')))->toBe($versions);
+
+    // Octane and the queue worker forget scoped instances between requests and jobs.
+    $this->app->forgetScopedInstances();
+
+    expect(Index::versions('guide'))->not->toBe($versions)
+        ->and(Index::versions('guide')->latest()?->label)->toBe('3.x');
+});
+
+it('reads a project\'s versions again when its caches are forgotten', function () {
+    $this->docs = docsFolder(['1.x/index.md' => '# One']);
+
+    $this->withProjects(['guide' => [
+        'source' => ['driver' => 'path', 'path' => $this->docs],
+        'versions' => 'folders',
+    ]]);
+
+    expect(Index::versions('guide')->latest()?->label)->toBe('1.x');
+
+    File::ensureDirectoryExists($this->docs.'/2.x');
+    File::put($this->docs.'/2.x/index.md', '# Two');
+    Index::forget('guide');
+
+    expect(Index::versions('guide')->latest()?->label)->toBe('2.x');
+});
+
+it('doesn\'t remember docs.yaml that fails', function () {
+    $this->docs = docsFolder([
+        'docs.yaml' => "versions: [\n",
+        '1.x/index.md' => '# One',
+    ]);
+
+    $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
+
+    expect(fn () => Index::versions('guide'))->toThrow(InvalidContent::class);
+
+    File::put($this->docs.'/docs.yaml', "versions: [1.x]\n");
+
+    expect(Index::versions('guide')->latest()?->label)->toBe('1.x');
 });
