@@ -11,6 +11,11 @@ use Illuminate\Support\Facades\Facade;
  */
 class Index extends Facade
 {
+    /**
+     * The registry is scoped to a request, so the facade resolves it anew.
+     */
+    protected static $cached = false;
+
     protected static function getFacadeAccessor(): string
     {
         return \Onelegdev\Index\Index::class;

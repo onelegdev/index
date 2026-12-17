@@ -113,8 +113,13 @@ Alla fyra var små ändringar med stor effekt.
 
 ## 4. Laravel Octane och långlivade processer
 
-- 4.1 🟠 **Singletons med tillstånd.** `Index`, `Renderer` och `KitResolver` registreras som singletons ([IndexServiceProvider.php:37](src/IndexServiceProvider.php#L37)) med injicerade `Gate`, `Config` och `Container`, och `$manifests` växer obegränsat. Octane avråder uttryckligen från det.
-  *Åtgärd:* gör dem `scoped` eller nollställ dem när en request avslutas, och lägg till ett test som återanvänder appen mellan requests.
+- ✅ ~~4.1 🟠 **Singletons med tillstånd.** `Index`, `Renderer` och `KitResolver` registreras som singletons ([IndexServiceProvider.php:37](src/IndexServiceProvider.php#L37)) med injicerade `Gate`, `Config` och `Container`, och `$manifests` växer obegränsat. Octane avråder uttryckligen från det.~~ *Åtgärdat för `Index`. För `Renderer` och `KitResolver` stämde fyndet inte.* Granskat mot Octanes källkod: varje request får en klon av appen med en egen kopia av config, och efter requesten glömmer Octane basappens scoped-instanser. Routes läses in i `boot()`, så `Index` löstes i basappen och levde kvar i workern med basappens config och container. Där minns den varje manifest den läst, ett per fingerprint, så minnet växte med varje leverans.
+  Det allvarligaste stod inte i fyndet. En levererad versions exempel skrivs till en katalog per revision (2.3), och Laravels vyfinnare *lägger till* en sökväg när en namnrymd registreras igen, i stället för att ersätta den. Finnaren minns dessutom var den hittade varje vy. En Octane-worker som en gång renderat ett exempel fortsatte därför att rendera den första revisionens fil efter en ny leverans. När städningen sedan raderat den katalogen kastade sidan ett fel.
+  - `Index` är nu `scoped`, så den läser config, gate och container från requestens app och glömmer vad den läst när requesten slutar. Versionerna minns nu av `Index` själv och inte via `BundleStore` (3.4). Kö-workern glömmer också scoped-instanser mellan jobb. Fasaden cachar inte längre instansen, och Livewire-hooken hämtar registret från requestens app, inte från den app som providern fick vid boot.
+  - En versions namnrymd ersätts nu i stället för att läggas till, och finnarens minne töms när namnrymden byter katalog. En request där katalogen är densamma rör inte finnaren.
+  - `Renderer` och `KitResolver` förblir singletons. Båda bygger något dyrt en gång (CommonMark-miljöer och Phiki, uppslagna kit-vyer) och håller bara den delade vyfabriken, som Octane ger en ny container. Det som en rendering ändrar återställs i `finally` (2.6), och kit-vyernas uppslag ändras bara vid en deploy, som startar om workern.
+
+  Regressionstester återanvänder appen mellan requests, som Octane och kö-workern gör. De visar att varje request får ett eget register, också via fasaden, att tre levererade revisioner i rad renderar sin egen utdata och lämnar en enda sökväg i namnrymden, och att upprepade sidvisningar inte lägger till sökvägar. Planen (§3) beskriver det.
 
 ## 5. Kodkvalitet och arkitektur
 

@@ -13,6 +13,8 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
+use Illuminate\View\Factory as ViewFactory;
+use Illuminate\View\FileViewFinder;
 use InvalidArgumentException;
 use Livewire\Livewire;
 use Onelegdev\Index\Cache\Chunked;
@@ -40,25 +42,20 @@ use Onelegdev\Index\Versions\VersionSet;
 use Throwable;
 
 /**
- * The registry of documented projects.
+ * The registry of documented projects. It is bound `scoped`, so it remembers
+ * what it read for one request, also under Octane and between queued jobs.
  */
 class Index
 {
-    /** @var array<string, true> */
-    private array $registered = [];
-
     /** @var array<string, Manifest> */
     private array $manifests = [];
 
     /**
-     * Each project's versions, for the request that read them: see versions().
+     * Each project's versions, for this request: see versions().
      *
      * @var array<string, VersionSet>
      */
     private array $versionSets = [];
-
-    /** The bundle store of the request $versionSets belong to. */
-    private ?BundleStore $versionsRequest = null;
 
     public function __construct(
         private readonly Repository $config,
@@ -136,19 +133,12 @@ class Index
      * projects serve the versions that have been delivered, with options
      * from their config.
      *
-     * A page asks for them many times, so they're read once per request: the
-     * bundle store is bound `scoped`, so a new one marks a new request, also
-     * under Octane and between queued jobs. forget() reads them again.
+     * A page asks for them many times, so they're read once per request.
+     * forget() reads them again.
      */
     public function versions(Project|string $project): VersionSet
     {
         $project = is_string($project) ? $this->project($project) : $project;
-        $request = $this->bundles();
-
-        if ($this->versionsRequest !== $request) {
-            $this->versionsRequest = $request;
-            $this->versionSets = [];
-        }
 
         return $this->versionSets[$project->handle] ??= $this->declareVersions($project);
     }
@@ -676,16 +666,29 @@ class Index
         return false;
     }
 
+    /**
+     * Points a version's namespace at its examples. A delivered version's
+     * folder changes with each revision, and a process that lives for many
+     * requests, under Octane, keeps the view finder, so the namespace is
+     * replaced rather than added to, and the views found in the old folder
+     * are forgotten.
+     */
     private function register(string $namespace, string $path): void
     {
-        if (isset($this->registered[$namespace.'|'.$path])) {
-            return;
+        $finder = $this->views instanceof ViewFactory ? $this->views->getFinder() : null;
+
+        if (! $finder instanceof FileViewFinder) {
+            $this->views->replaceNamespace($namespace, $path);
+        } elseif (($hints = $finder->getHints()[$namespace] ?? null) !== [realpath($path) ?: $path]) {
+            // The finder keeps paths as realpath() gives them.
+            $this->views->replaceNamespace($namespace, $path);
+
+            if ($hints !== null) {
+                $finder->flush();
+            }
         }
 
-        $this->views->addNamespace($namespace, $path);
         Livewire::addNamespace($namespace, viewPath: $path);
-
-        $this->registered[$namespace.'|'.$path] = true;
     }
 
     private function version(Project $project, Version|string|null $version): ?Version

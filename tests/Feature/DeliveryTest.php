@@ -506,6 +506,41 @@ it('runs the examples of the installed version and shows snapshots for the other
         ->assertDontSee('wire:click="increment"', false);
 });
 
+/*
+ * Octane and the queue worker keep one app for many requests and forget its
+ * scoped instances between them (review 4.1).
+ */
+it('runs the examples of each new revision in a process that ran an earlier one', function () {
+    docsSite($this, widgets: ['trusted' => true, 'package' => 'livewire/livewire']);
+
+    $folders = [];
+
+    foreach (['one', 'two', 'three'] as $revision) {
+        $folders[] = $folder = docsFolder([
+            'index.md' => "# Widgets\n\n<x-index::example file=\"hello\" />\n",
+            // The output differs from the source, which the page shows too.
+            'examples/hello.blade.php' => "<p>Hello from revision {{ strtoupper('{$revision}') }}</p>\n",
+        ]);
+
+        // Livewire 4 is installed, so delivered 4.x docs run their examples here.
+        webhook($this, 'bundle', bundleOf($folder, 'widgets', '4.x')->encode())->assertOk();
+        $this->app->forgetScopedInstances();
+
+        $this->get('/docs/widgets')
+            ->assertOk()
+            ->assertSee('Hello from revision '.strtoupper($revision));
+
+        $this->app->forgetScopedInstances();
+    }
+
+    // The examples' view namespace points at the current revision only.
+    expect(app('view')->getFinder()->getHints()['index-widgets-4-x'])->toHaveCount(1);
+
+    foreach ($folders as $folder) {
+        File::deleteDirectory($folder);
+    }
+});
+
 it('shows the examples of untrusted delivered docs as source', function () {
     docsSite($this, widgets: ['package' => 'livewire/livewire']);
 
