@@ -138,7 +138,8 @@ it('takes each signed request only once', function () {
 
     $old = bundleOf(TestCase::fixture('widgets/1.3.x'), 'widgets', '2.x')->encode();
     $new = bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode();
-    $captured = Signature::sign($old, 'secret');
+    $signedAt = time();
+    $captured = Signature::sign($old, 'secret', $signedAt);
 
     webhook($this, 'bundle', $old, $captured)->assertOk();
     webhook($this, 'bundle', $new)->assertOk();
@@ -148,7 +149,7 @@ it('takes each signed request only once', function () {
     $this->get('/docs/widgets')->assertOk()->assertSee('Widgets 2.x');
 
     // A request signed anew goes through.
-    webhook($this, 'bundle', $old, Signature::sign($old, 'secret', time() - 1))->assertOk();
+    webhook($this, 'bundle', $old, Signature::sign($old, 'secret', $signedAt - 1))->assertOk();
 });
 
 it('takes a signed request again after it failed on the server', function () {
