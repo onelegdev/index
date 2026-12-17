@@ -1,18 +1,30 @@
 @props(['project', 'query' => '', 'results' => [], 'retryAfter' => null])
 
+{{--
+    A combobox: focus stays in the input, and aria-activedescendant names the
+    selected option. The selection lives in the DOM (aria-selected), not in
+    Alpine state, so a Livewire update that brings new results also brings
+    their selection, the first option, from the server.
+--}}
 <div
     x-data="{
-        active: 0,
         open() { this.$refs.dialog.showModal(); this.$nextTick(() => this.$refs.input.select()) },
         close() { this.$refs.dialog.close() },
-        links() { return this.$refs.results ? [...this.$refs.results.querySelectorAll('a')] : [] },
-        move(step) {
-            const links = this.links()
-            if (links.length === 0) return
-            this.active = (this.active + step + links.length) % links.length
-            links[this.active].scrollIntoView({ block: 'nearest' })
+        options() { return [...this.$refs.dialog.querySelectorAll('[role=option]')] },
+        select(index) {
+            const options = this.options()
+            if (options.length === 0) return
+            options.forEach((option, i) => option.setAttribute('aria-selected', i === index ? 'true' : 'false'))
+            this.$refs.input.setAttribute('aria-activedescendant', options[index].id)
+            options[index].scrollIntoView({ block: 'nearest' })
         },
-        go() { this.links()[this.active]?.click() },
+        move(step) {
+            const options = this.options()
+            if (options.length === 0) return
+            const current = options.findIndex((option) => option.getAttribute('aria-selected') === 'true')
+            this.select((Math.max(current, 0) + step + options.length) % options.length)
+        },
+        go() { this.$refs.dialog.querySelector('[role=option][aria-selected=true]')?.click() },
     }"
     x-on:keydown.window.meta.k.prevent="open()"
     x-on:keydown.window.ctrl.k.prevent="open()"
@@ -32,12 +44,16 @@
                 x-ref="input"
                 type="search"
                 wire:model.live.debounce.200ms="query"
-                x-on:input="active = 0"
                 x-on:keydown.down.prevent="move(1)"
                 x-on:keydown.up.prevent="move(-1)"
                 x-on:keydown.enter.prevent="go()"
                 placeholder="{{ __('index::index.search.placeholder') }}"
                 aria-label="{{ __('index::index.search.label', ['project' => $project->title]) }}"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-controls="index-search-results"
+                aria-expanded="{{ $results !== [] ? 'true' : 'false' }}"
+                @if ($results !== []) aria-activedescendant="index-search-result-0" @endif
                 autocomplete="off"
                 spellcheck="false"
                 class="h-12 w-full bg-transparent text-sm text-zinc-950 outline-none placeholder:text-zinc-400 dark:text-white [&::-webkit-search-cancel-button]:hidden"
@@ -45,34 +61,46 @@
             <kbd class="font-sans text-xs text-zinc-400 dark:text-zinc-500">Esc</kbd>
         </div>
 
-        @if ($results !== [])
-            <ul x-ref="results" class="max-h-[60vh] overflow-y-auto p-2" role="listbox">
-                @foreach ($results as $i => $result)
-                    <li wire:key="{{ $result->url }}">
-                        <a
-                            href="{{ $result->url }}"
-                            wire:navigate
-                            x-on:click="close()"
-                            x-on:mouseenter="active = {{ $i }}"
-                            x-bind:data-active="active === {{ $i }}"
-                            @if ($i === 0) data-active @endif
-                            data-index-search-result
-                            class="block rounded-md px-3 py-2 data-active:bg-zinc-100 dark:data-active:bg-zinc-800"
-                        >
-                            <span class="block text-sm font-medium text-zinc-950 dark:text-white">
-                                {{ $result->title }}@if ($result->heading)<span class="text-zinc-400"> › </span>{{ $result->heading }}@endif
-                            </span>
-                            @if ($result->excerpt->toHtml() !== '')
-                                <span class="mt-0.5 block truncate text-xs text-zinc-500 dark:text-zinc-400 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-zinc-950 dark:[&_mark]:text-white">{{ $result->excerpt }}</span>
-                            @endif
-                        </a>
-                    </li>
-                @endforeach
-            </ul>
-        @elseif ($retryAfter !== null)
-            <p class="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ trans_choice('index::index.search.throttled', $retryAfter, ['seconds' => $retryAfter]) }}</p>
-        @elseif (mb_strlen(trim($query)) >= 2)
-            <p class="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('index::index.search.empty', ['query' => trim($query)]) }}</p>
-        @endif
+        <ul
+            id="index-search-results"
+            role="listbox"
+            aria-label="{{ __('index::index.search.label', ['project' => $project->title]) }}"
+            @class(['max-h-[60vh] overflow-y-auto p-2', 'hidden' => $results === []])
+        >
+            @foreach ($results as $i => $result)
+                <li role="none" wire:key="{{ $result->url }}">
+                    <a
+                        id="index-search-result-{{ $i }}"
+                        href="{{ $result->url }}"
+                        role="option"
+                        aria-selected="{{ $i === 0 ? 'true' : 'false' }}"
+                        tabindex="-1"
+                        wire:navigate
+                        x-on:click="close()"
+                        x-on:mouseenter="select({{ $i }})"
+                        data-index-search-result
+                        class="block rounded-md px-3 py-2 aria-selected:bg-zinc-100 dark:aria-selected:bg-zinc-800"
+                    >
+                        <span class="block text-sm font-medium text-zinc-950 dark:text-white">
+                            {{ $result->title }}@if ($result->heading)<span class="text-zinc-400"> › </span>{{ $result->heading }}@endif
+                        </span>
+                        @if ($result->excerpt->toHtml() !== '')
+                            <span class="mt-0.5 block truncate text-xs text-zinc-500 dark:text-zinc-400 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-zinc-950 dark:[&_mark]:text-white">{{ $result->excerpt }}</span>
+                        @endif
+                    </a>
+                </li>
+            @endforeach
+        </ul>
+
+        {{-- Always in the dialog, so screen readers announce what each query found. --}}
+        <div role="status" data-index-search-status>
+            @if ($results !== [])
+                <span class="sr-only">{{ trans_choice('index::index.search.results', count($results), ['count' => count($results)]) }}</span>
+            @elseif ($retryAfter !== null)
+                <p class="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ trans_choice('index::index.search.throttled', $retryAfter, ['seconds' => $retryAfter]) }}</p>
+            @elseif (mb_strlen(trim($query)) >= 2)
+                <p class="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('index::index.search.empty', ['query' => trim($query)]) }}</p>
+            @endif
+        </div>
     </dialog>
 </div>
