@@ -16,7 +16,7 @@ description: Every Artisan command Index adds.
 
 ## index:cache and index:clear
 
-Index registers both with `optimize` and `optimize:clear`, so a deploy that runs `php artisan optimize` needs no extra step. Everything they build lives in the cache store set by `INDEX_CACHE_STORE`, and pages rebuild on their own when docs change, so neither is needed in local development. See [search](/docs/serving/search).
+Index registers both with `optimize` and `optimize:clear`, so a deploy that runs `php artisan optimize` needs no extra step. `index:cache` fails on a project whose config can't be read, which stops the deploy. Everything they build lives in the cache store set by `INDEX_CACHE_STORE`, and pages rebuild on their own when docs change, so neither is needed in local development. See [search](/docs/serving/search).
 
 ## index:check
 
@@ -25,7 +25,7 @@ php artisan index:check
 php artisan index:check widgets
 ```
 
-Fails on invalid frontmatter and `docs.yaml`, broken internal links and redirects, missing snippets, examples and playgrounds that throw, and kits that don't exist. Warns when a version that isn't installed has examples but no snapshots. Run it in CI so broken docs fail the build. See [live code](/docs/writing-docs/live-code#checking-docs).
+Fails on project config that can't be read, invalid frontmatter and `docs.yaml`, broken internal links and redirects, missing snippets, examples and playgrounds that throw, and kits that don't exist. Warns when a version that isn't installed has examples but no snapshots. Run it in CI so broken docs fail the build. See [live code](/docs/writing-docs/live-code#checking-docs).
 
 ## index:snapshot
 

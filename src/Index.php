@@ -24,6 +24,7 @@ use Onelegdev\Index\Examples\ExampleRepository;
 use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Markdown\RenderedMarkdown;
 use Onelegdev\Index\Markdown\Renderer;
+use Onelegdev\Index\Projects\InvalidProjectException;
 use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Search\Indexer;
 use Onelegdev\Index\Search\SearchDriver;
@@ -62,16 +63,53 @@ class Index
     /**
      * Every configured project, keyed by handle. Inside a Testbench workbench
      * with no projects configured, the package's own docs/ folder is one.
+     * Projects whose config can't be read are left out: see invalidProjects().
      *
      * @return array<string, Project>
      */
     public function projects(): array
     {
+        return array_filter($this->configured(), fn (Project|InvalidProjectException $project): bool => $project instanceof Project);
+    }
+
+    /**
+     * The configured projects whose config can't be read, keyed by handle.
+     * One broken project must not take the app's other routes, or the other
+     * projects, down with it, so its error is raised only where that project
+     * is used: its URLs, project(), index:check and index:cache.
+     *
+     * @return array<string, InvalidProjectException>
+     */
+    public function invalidProjects(): array
+    {
+        return array_filter($this->configured(), fn (Project|InvalidProjectException $project): bool => $project instanceof InvalidProjectException);
+    }
+
+    public function project(string $handle): Project
+    {
+        $project = $this->configured()[$handle]
+            ?? throw new InvalidArgumentException("Index project [{$handle}] is not configured.");
+
+        return $project instanceof Project ? $project : throw $project;
+    }
+
+    /**
+     * @return array<string, Project|InvalidProjectException>
+     */
+    private function configured(): array
+    {
         $configured = $this->config->get('index.projects', []);
         $projects = [];
 
         foreach (is_array($configured) ? $configured : [] as $handle => $config) {
-            $projects[(string) $handle] = Project::fromConfig((string) $handle, is_array($config) ? $config : [], $this->bundles());
+            $handle = (string) $handle;
+            $config = is_array($config) ? $config : [];
+
+            try {
+                $projects[$handle] = Project::fromConfig($handle, $config, $this->bundles());
+            } catch (InvalidArgumentException $e) {
+                $projects[$handle] = new InvalidProjectException($handle, Project::prefix($handle, $config), Project::domain($config), $e);
+            }
         }
 
         if ($projects === [] && ($workbench = $this->workbenchProject()) !== null) {
@@ -79,12 +117,6 @@ class Index
         }
 
         return $projects;
-    }
-
-    public function project(string $handle): Project
-    {
-        return $this->projects()[$handle]
-            ?? throw new InvalidArgumentException("Index project [{$handle}] is not configured.");
     }
 
     /**

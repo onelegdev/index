@@ -29,6 +29,8 @@ Each entry under `projects` in `config/index.php` is one documented project with
 
 The `path` driver reads docs from a folder of this app. The `disk` and `git` drivers serve docs that a package's CI publishes or that the app pulls from git, as described under [delivering docs](/docs/serving/delivering-docs). Their `source.secret` gives the project a webhook secret of its own, in place of `webhook.secret`.
 
+A project whose config can't be read, such as one with an unknown `driver` or a `git` source without a `url`, doesn't take the rest of the app down. Its URLs answer with the error as a server error, and `Index::url()` and `Index::project()` throw it. `index:check` and `index:cache` fail on it, so `php artisan optimize` stops the deploy before the mistake reaches production. Every other project keeps working.
+
 ## Routes
 
 Every project gets one route group, named `index.{project}.*`, so `php artisan route:cache` works. Use `prefix`, `domain` or both to place it, for example on a subdomain:

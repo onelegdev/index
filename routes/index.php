@@ -62,3 +62,21 @@ foreach (app(Index::class)->projects() as $project) {
             ->name('page');
     });
 }
+
+// A project whose config can't be read still owns its URLs, which answer
+// with its error, so the mistake is reported rather than turned into 404s,
+// and the rest of the app keeps working.
+foreach (app(Index::class)->invalidProjects() as $invalid) {
+    $group = Route::prefix($invalid->prefix)->name("index.{$invalid->handle}.");
+
+    if ($invalid->domain !== null) {
+        $group->domain($invalid->domain);
+    }
+
+    $group->group(function () use ($invalid): void {
+        Route::get('{path?}', PageController::class)
+            ->where('path', '.*')
+            ->defaults('project', $invalid->handle)
+            ->name('page');
+    });
+}

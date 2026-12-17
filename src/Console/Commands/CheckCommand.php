@@ -48,6 +48,12 @@ final class CheckCommand extends Command
             return self::FAILURE;
         }
 
+        if ($this->argument('project') === null) {
+            foreach ($index->invalidProjects() as $invalid) {
+                $this->errors[] = "[{$invalid->handle}] {$invalid->getMessage()}";
+            }
+        }
+
         $pages = 0;
 
         foreach ($projects as $project) {
