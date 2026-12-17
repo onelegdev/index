@@ -1,22 +1,3 @@
-@php
-    $link = fn (?\Onelegdev\Index\Content\Page $page): ?array => $page === null ? null : [
-        'title' => $page->title,
-        'href' => $url($page->slug),
-    ];
-
-    // With tabs, the sidebar lists the tab that holds the page.
-    $tab = $navigation->tab($page->slug);
-    $tabs = array_map(fn (\Onelegdev\Index\Content\NavigationTab $each): array => [
-        'label' => $each->label,
-        'href' => $url((string) $each->first()),
-        'current' => $each === $tab,
-    ], $navigation->tabs());
-    $sidebar = $navigation->within($tab);
-
-    // The sidebar persists while the reader stays in one version and tab.
-    $persist = 'index-sidebar-'.$project->handle.($version === null ? '' : '-'.$version->label).($tab === null ? '' : '-'.array_search($tab, $navigation->tabs(), true));
-@endphp
-
 @if ($tabs !== [])
     <x-index::nav.tabs :tabs="$tabs" class="mx-auto w-full max-w-(--breakpoint-2xl) px-4 sm:px-6 lg:px-8" />
 @endif
@@ -66,7 +47,7 @@
             </x-index::prose>
         </article>
 
-        <x-index::pager :previous="$link($previous)" :next="$link($next)" />
+        <x-index::pager :previous="$previous" :next="$next" />
     </div>
 
     <aside class="sticky top-(--index-offset,3.5rem) hidden w-56 shrink-0 py-10 xl:block">

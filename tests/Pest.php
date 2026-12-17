@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\File;
+use Onelegdev\Index\Index;
+use Onelegdev\Index\Search\SearchDriver;
+use Onelegdev\Index\Search\SearchResult;
 use Onelegdev\Index\Tests\TestCase;
 
 uses(TestCase::class)->in(__DIR__);
@@ -24,4 +27,18 @@ function docsFolder(array $files): string
     File::ensureDirectoryExists($root);
 
     return $root;
+}
+
+/**
+ * Searches one version of a project through the configured driver, as the
+ * search dialog does: latest when no version is given.
+ *
+ * @return list<SearchResult>
+ */
+function searchDocs(string $project, ?string $version, string $query, int $limit = 10): array
+{
+    $registry = app(Index::class);
+    $project = $registry->project($project);
+
+    return app(SearchDriver::class)->search($project, $registry->version($project, $version), $query, $limit);
 }

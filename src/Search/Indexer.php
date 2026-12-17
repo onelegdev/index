@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Onelegdev\Index\Search;
 
-use Illuminate\Contracts\Cache\Factory as Cache;
-use Illuminate\Contracts\Cache\Repository;
-use Illuminate\Contracts\Config\Repository as Config;
 use Onelegdev\Index\Cache\Chunked;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Markdown\Renderer;
@@ -24,8 +21,6 @@ final readonly class Indexer
     public function __construct(
         private Index $index,
         private Renderer $renderer,
-        private Cache $cache,
-        private Config $config,
     ) {}
 
     /**
@@ -34,7 +29,7 @@ final readonly class Indexer
     public function sections(Project $project, ?Version $version): array
     {
         $fingerprint = $this->index->fingerprint($project, $version);
-        $cached = Chunked::get($this->store(), self::key($project, $version));
+        $cached = Chunked::get($this->index->store(), Index::searchKey($project, $version));
 
         if (! is_array($cached) || ($cached['fingerprint'] ?? null) !== $fingerprint || ! is_array($cached['sections'] ?? null)) {
             return $this->build($project, $version, $fingerprint);
@@ -79,22 +74,12 @@ final readonly class Indexer
         }
 
         // Plain arrays, because the cache store may refuse to unserialize objects.
-        Chunked::put($this->store(), self::key($project, $version), [
+        Chunked::put($this->index->store(), Index::searchKey($project, $version), [
             'fingerprint' => $fingerprint,
             'sections' => array_map(fn (Section $section): array => (array) $section, $sections),
         ]);
 
         return $sections;
-    }
-
-    public function forget(Project $project, ?Version $version): void
-    {
-        Chunked::forget($this->store(), self::key($project, $version));
-    }
-
-    public static function key(Project $project, ?Version $version): string
-    {
-        return 'index:search:'.$project->handle.($version === null ? '' : ':'.$version->label);
     }
 
     /**
@@ -125,12 +110,5 @@ final readonly class Indexer
             headingWords: $section['headingWords'],
             textWords: $section['textWords'],
         );
-    }
-
-    private function store(): Repository
-    {
-        $store = $this->config->get('index.cache.store');
-
-        return $this->cache->store(is_string($store) && $store !== '' ? $store : null);
     }
 }

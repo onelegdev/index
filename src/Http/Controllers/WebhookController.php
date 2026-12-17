@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace Onelegdev\Index\Http\Controllers;
 
 use Illuminate\Contracts\Bus\Dispatcher;
-use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Cache\LockTimeoutException;
-use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
@@ -41,7 +39,6 @@ final class WebhookController
         private readonly Index $index,
         private readonly BundleStore $store,
         private readonly Dispatcher $bus,
-        private readonly CacheFactory $cache,
         private readonly RateLimits $limits,
     ) {}
 
@@ -110,7 +107,7 @@ final class WebhookController
         } finally {
             // A request that failed on the server may be sent again as it was.
             if (is_string($replayKey) && ($response === null || $response->getStatusCode() >= 500)) {
-                $this->cache()->forget($replayKey);
+                $this->index->store()->forget($replayKey);
             }
         }
     }
@@ -121,13 +118,22 @@ final class WebhookController
     private function handle(Request $request, string $body, ?string $github, array $allowed): JsonResponse
     {
         try {
-            return match ($github ?? $request->headers->get('X-Index-Event')) {
+            // Each signature reaches only its own events. GitHub's carries no
+            // timestamp and is never deduplicated, so a bundle, clear or pull
+            // signed that way could be captured and sent again for ever.
+            if ($github !== null) {
+                return match ($github) {
+                    'push' => $this->push($this->json($body, $request), $allowed),
+                    'ping' => $this->answer(200, 'Index is listening.'),
+                    default => $this->answer(202, 'Index ignores this event.'),
+                };
+            }
+
+            return match ($request->headers->get('X-Index-Event')) {
                 'bundle' => $this->bundle($body, $allowed),
                 'clear' => $this->clear($this->json($body), $allowed),
                 'pull' => $this->pull($this->json($body), $allowed),
-                'push' => $this->push($this->json($body, $request), $allowed),
-                'ping' => $this->answer(200, 'Index is listening.'),
-                default => $this->answer($github !== null ? 202 : 422, 'Index ignores this event.'),
+                default => $this->answer(422, 'Index ignores this event.'),
             };
         } catch (BundleTooLargeException $e) {
             return $this->answer(413, $e->getMessage());
@@ -153,14 +159,7 @@ final class WebhookController
         $key = 'index:webhook:'.hash('sha256', trim($header));
 
         // A timestamp is accepted up to the tolerance on either side of now.
-        return $this->cache()->add($key, true, 2 * Signature::TOLERANCE + 1) ? $key : false;
-    }
-
-    private function cache(): Repository
-    {
-        $store = config('index.cache.store');
-
-        return $this->cache->store(is_string($store) && $store !== '' ? $store : null);
+        return $this->index->store()->add($key, true, 2 * Signature::TOLERANCE + 1) ? $key : false;
     }
 
     /**
@@ -236,7 +235,12 @@ final class WebhookController
 
             try {
                 $refs = Puller::refs($project);
-            } catch (InvalidArgumentException) {
+            } catch (InvalidArgumentException $e) {
+                // The project's refs are misconfigured, so the push can't be
+                // matched. Report it instead of answering "no version", and
+                // still queue the other projects of the repository.
+                report($e);
+
                 continue;
             }
 

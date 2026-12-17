@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Onelegdev\Index\Examples\ExampleResolver;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Tests\TestCase;
 
@@ -22,7 +23,7 @@ beforeEach(function () {
 });
 
 it('keeps the app and the other projects working when one project is misconfigured', function () {
-    app(Index::class)->registerExamples();
+    app(ExampleResolver::class)->registerLive();
 
     $this->get('/pricing')->assertOk()->assertSee('Pricing');
     $this->get('/handbook')->assertOk()->assertSee('The handbook is unversioned.');

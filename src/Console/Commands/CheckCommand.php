@@ -12,7 +12,9 @@ use Illuminate\View\ViewException;
 use Onelegdev\Index\Content\Loader;
 use Onelegdev\Index\Content\Manifest;
 use Onelegdev\Index\Content\Page;
+use Onelegdev\Index\Content\PageRenderer;
 use Onelegdev\Index\Examples\ExampleMode;
+use Onelegdev\Index\Examples\ExampleResolver;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Markdown\Renderer;
@@ -39,7 +41,7 @@ final class CheckCommand extends Command
     /** @var array<string, Manifest|null> */
     private array $manifests = [];
 
-    public function handle(Index $index, Renderer $renderer, KitResolver $kits): int
+    public function handle(Index $index, PageRenderer $pages, ExampleResolver $examples, Renderer $renderer, KitResolver $kits): int
     {
         try {
             $projects = $this->argument('project') !== null
@@ -57,7 +59,7 @@ final class CheckCommand extends Command
             }
         }
 
-        $pages = 0;
+        $checked = 0;
 
         foreach ($projects as $project) {
             try {
@@ -70,7 +72,7 @@ final class CheckCommand extends Command
             }
 
             foreach ($versions->isVersioned() ? $versions->all() : [null] as $version) {
-                $pages += $this->checkVersion($index, $renderer, $project, $version);
+                $checked += $this->checkVersion($index, $pages, $examples, $renderer, $project, $version);
             }
         }
 
@@ -82,7 +84,7 @@ final class CheckCommand extends Command
             $this->components->error($error);
         }
 
-        $summary = sprintf('Checked %d %s in %d %s.', $pages, Str::plural('page', $pages), count($projects), Str::plural('project', count($projects)));
+        $summary = sprintf('Checked %d %s in %d %s.', $checked, Str::plural('page', $checked), count($projects), Str::plural('project', count($projects)));
 
         if ($this->errors !== []) {
             $this->components->error($summary.' Found '.count($this->errors).' '.Str::plural('problem', count($this->errors)).'.');
@@ -95,7 +97,7 @@ final class CheckCommand extends Command
         return self::SUCCESS;
     }
 
-    private function checkVersion(Index $index, Renderer $renderer, Project $project, ?Version $version): int
+    private function checkVersion(Index $index, PageRenderer $pages, ExampleResolver $resolver, Renderer $renderer, Project $project, ?Version $version): int
     {
         $where = $project->handle.($version === null ? '' : ' '.$version->label);
         $manifest = $this->manifest($index, $project, $version, $where);
@@ -120,7 +122,7 @@ final class CheckCommand extends Command
             }
 
             try {
-                $html = $index->render($project, $version, $page)->html;
+                $html = $pages->render($project, $version, $page)->html;
             } catch (Throwable $e) {
                 $this->errors[] = "[{$where}] [{$page->file}] ".$this->message($e);
 
@@ -135,7 +137,7 @@ final class CheckCommand extends Command
         }
 
         if ($version !== null) {
-            $examples = $index->examples($project, $version);
+            $examples = $resolver->resolve($project, $version);
             $hasExamples = $examples->all() !== [] || array_filter($manifest->pages, fn (Page $page): bool => $renderer->liveBlocks($page->body()) !== []) !== [];
 
             if ($examples->mode === ExampleMode::Snapshot && $hasExamples && ! $examples->hasSnapshots()) {

@@ -14,6 +14,7 @@ use Illuminate\Contracts\Filesystem\Factory as Filesystems;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use InvalidArgumentException;
 use Onelegdev\Index\Cache\Chunked;
+use Onelegdev\Index\Cache\Store;
 
 /**
  * Delivered docs on the storage disk: one bundle file per version and a
@@ -474,8 +475,6 @@ final class BundleStore
 
     private function store(): Repository
     {
-        $store = $this->config->get('index.cache.store');
-
-        return $this->cache->store(is_string($store) && $store !== '' ? $store : null);
+        return Store::resolve($this->cache, $this->config);
     }
 }

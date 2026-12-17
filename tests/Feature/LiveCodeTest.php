@@ -3,13 +3,15 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
+use Onelegdev\Index\Content\InvalidContent;
 use Onelegdev\Index\Examples\ExampleMode;
-use Onelegdev\Index\Facades\Index;
+use Onelegdev\Index\Examples\ExampleResolver;
 use Onelegdev\Index\Tests\TestCase;
 
 /*
@@ -43,7 +45,7 @@ it('runs the examples of the latest version live', function () {
 it('runs a live Livewire example', function () {
     $this->withProjects(widgets());
 
-    expect(Index::examples('widgets')->mode)->toBe(ExampleMode::Live);
+    expect(app(ExampleResolver::class)->resolve('widgets')->mode)->toBe(ExampleMode::Live);
 
     Livewire::test('index-widgets-2-x::counter')
         ->assertSee('Clicked 0 times')
@@ -114,11 +116,25 @@ it('registers only the projects whose examples an update request carries', funct
         'handbook' => ['source' => ['driver' => 'path', 'path' => TestCase::fixture('handbook')]],
     ]]);
 
-    app(Onelegdev\Index\Index::class)->registerExamples(['index-widgets-2-x::counter']);
+    app(ExampleResolver::class)->registerLive(['index-widgets-2-x::counter']);
 
     expect(app('view')->getFinder()->getHints())->toHaveKey('index-widgets-2-x')->not->toHaveKey('index-handbook');
 
     Livewire::test('index-widgets-2-x::counter')->call('increment')->assertSee('Clicked 1 times');
+});
+
+it('reports a project whose docs break while registering an update request and still registers the others', function () {
+    Exceptions::fake();
+    config(['index.projects' => [
+        ...widgets(),
+        'broken' => ['source' => ['driver' => 'path', 'path' => docsFolder(['docs.yaml' => "versions: [\n", 'index.md' => '# Broken'])]],
+    ]]);
+
+    app(ExampleResolver::class)->registerLive(['index-broken::counter', 'index-widgets-2-x::counter']);
+
+    // Without the report, the update would fail only with "component not found".
+    Exceptions::assertReported(fn (InvalidContent $e): bool => str_contains($e->getMessage(), 'docs.yaml'));
+    expect(app('view')->getFinder()->getHints())->toHaveKey('index-widgets-2-x');
 });
 
 it('shows snapshots for versions that are not installed', function () {
@@ -150,9 +166,9 @@ it('runs the examples of the installed version of the project package live', fun
     // phiki/phiki 2.x is installed with Index, so the 2.x fixture is the installed version.
     $this->withProjects(widgets(['package' => 'phiki/phiki', 'default' => '1.3.x']));
 
-    expect(Index::liveVersion('widgets')?->label)->toBe('2.x')
-        ->and(Index::examples('widgets', '2.x')->mode)->toBe(ExampleMode::Live)
-        ->and(Index::examples('widgets', '1.3.x')->mode)->toBe(ExampleMode::Snapshot);
+    expect(app(ExampleResolver::class)->liveVersion('widgets')?->label)->toBe('2.x')
+        ->and(app(ExampleResolver::class)->resolve('widgets', '2.x')->mode)->toBe(ExampleMode::Live)
+        ->and(app(ExampleResolver::class)->resolve('widgets', '1.3.x')->mode)->toBe(ExampleMode::Snapshot);
 
     $this->get('/docs/widgets/2.x/components/button')->assertOk()->assertDontSee('data-index-static', false);
     $this->get('/docs/widgets/components/button')->assertOk()->assertSee('data-index-static', false);
@@ -161,8 +177,8 @@ it('runs the examples of the installed version of the project package live', fun
 it('runs no version live when the package is not installed', function () {
     $this->withProjects(widgets(['package' => 'acme/widgets']));
 
-    expect(Index::liveVersion('widgets'))->toBeNull()
-        ->and(Index::examples('widgets', '2.x')->mode)->toBe(ExampleMode::Snapshot);
+    expect(app(ExampleResolver::class)->liveVersion('widgets'))->toBeNull()
+        ->and(app(ExampleResolver::class)->resolve('widgets', '2.x')->mode)->toBe(ExampleMode::Snapshot);
 });
 
 it('shows examples of untrusted projects as source only', function () {
@@ -172,7 +188,7 @@ it('shows examples of untrusted projects as source only', function () {
 
     expect($html)->not->toContain('data-index-example')
         ->not->toContain('data-widgets-button')
-        ->and(Index::examples('widgets')->mode)->toBe(ExampleMode::Source);
+        ->and(app(ExampleResolver::class)->resolve('widgets')->mode)->toBe(ExampleMode::Source);
 });
 
 it('shows the since badge from frontmatter', function () {

@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Onelegdev\Index\Content\Loader;
+use Onelegdev\Index\Content\PageRenderer;
 use Onelegdev\Index\Http\TextResponse;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Versions\VersionStatus;
@@ -18,7 +19,10 @@ use Onelegdev\Index\Versions\VersionStatus;
  */
 final class MarkdownController
 {
-    public function __construct(private readonly Index $index) {}
+    public function __construct(
+        private readonly Index $index,
+        private readonly PageRenderer $pages,
+    ) {}
 
     public function __invoke(Request $request): Response|RedirectResponse
     {
@@ -46,7 +50,7 @@ final class MarkdownController
 
         return self::response(
             $request,
-            $this->index->markdown($project, $version, $page),
+            $this->pages->markdown($project, $version, $page),
             $version === null ? null : $this->index->versions($project)->status($version),
         );
     }

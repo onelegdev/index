@@ -13,6 +13,7 @@ use Livewire\Component;
 use Onelegdev\Index\Http\RateLimits;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Kits\KitResolver;
+use Onelegdev\Index\Search\SearchDriver;
 use Onelegdev\Index\Search\SearchResult;
 
 /**
@@ -42,10 +43,10 @@ final class Search extends Component
         $this->version = $version;
     }
 
-    public function render(Index $index, KitResolver $kits, Factory $views, RateLimits $limits, Request $request): View
+    public function render(Index $index, SearchDriver $driver, KitResolver $kits, Factory $views, RateLimits $limits, Request $request): View
     {
         $project = $index->project($this->project);
-        $results = $this->results($index, $limits, $request);
+        $results = $this->results($index, $driver, $limits, $request);
 
         $html = $kits->using($project->kit, fn (): string => $views->make('index::markdown.search', [
             'project' => $project,
@@ -60,7 +61,7 @@ final class Search extends Component
     /**
      * @return list<SearchResult>
      */
-    private function results(Index $index, RateLimits $limits, Request $request): array
+    private function results(Index $index, SearchDriver $driver, RateLimits $limits, Request $request): array
     {
         $query = trim($this->query);
 
@@ -83,6 +84,6 @@ final class Search extends Component
 
         $limits->hit(RateLimits::SEARCH, $request);
 
-        return $index->search($project, $version, mb_substr($query, 0, 100), self::LIMIT);
+        return $driver->search($project, $index->version($project, $version), mb_substr($query, 0, 100), self::LIMIT);
     }
 }

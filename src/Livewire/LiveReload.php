@@ -9,7 +9,6 @@ use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Onelegdev\Index\Index;
-use Onelegdev\Index\Sources\PathSource;
 
 /**
  * Polls a fingerprint of the docs folder in local development and reloads
@@ -66,7 +65,7 @@ final class LiveReload extends Component
 
     private static function ensureLocal(Index $index, string $project): void
     {
-        abort_unless(app()->environment('local') && $index->project($project)->source instanceof PathSource, 404);
+        abort_unless($index->liveReloads($project), 404);
     }
 
     private function navigationHash(Index $index): string
