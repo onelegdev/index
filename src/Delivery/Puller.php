@@ -59,7 +59,9 @@ final readonly class Puller
             }
         }
 
-        if ($results !== []) {
+        // A ref whose commit hasn't moved changed nothing, so a scheduled
+        // pull that finds no new commit keeps every cache.
+        if (array_diff($results, ['unchanged']) !== []) {
             $this->index->forget($project);
         }
 

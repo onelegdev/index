@@ -6,11 +6,14 @@ use Illuminate\Process\PendingProcess;
 use Illuminate\Process\ProcessResult;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Onelegdev\Index\Delivery\PullDocs;
+use Onelegdev\Index\Events\CachesCleared;
+use Onelegdev\Index\Index;
 use Onelegdev\Index\Sources\Bundle;
 use Symfony\Component\Process\Process as SymfonyProcess;
 
@@ -106,6 +109,30 @@ it('skips refs whose commit has not moved and pulls the ones that have', functio
 
     $this->get('/docs/gizmos')->assertSee('Freshly pushed.');
     $this->get('/docs/gizmos/1.x')->assertSee('The old docs.');
+});
+
+it('tells the app when a pull changed something, and keeps every cache when it did not', function () {
+    ($this->gizmos)(['2.x' => ['ref' => 'main']]);
+    Event::fake([CachesCleared::class]);
+
+    $this->artisan('index:pull')->assertSuccessful();
+    Event::assertDispatchedTimes(CachesCleared::class, 1);
+    Event::assertDispatched(CachesCleared::class, fn (CachesCleared $event): bool => $event->project->handle === 'gizmos' && $event->version === null);
+
+    $this->get('/docs/gizmos')->assertOk();
+    $generation = app(Index::class)->store()->get(Index::PAGE_GENERATION_KEY);
+
+    // A scheduled pull that finds no new commit changes nothing.
+    $this->artisan('index:pull')->expectsOutputToContain('unchanged')->assertSuccessful();
+
+    Event::assertDispatchedTimes(CachesCleared::class, 1);
+    expect(app(Index::class)->store()->get(Index::PAGE_GENERATION_KEY))->toBe($generation);
+
+    // Taking a version out of the config removes it, which is a change.
+    ($this->gizmos)(['1.x' => ['ref' => '1.x']]);
+    $this->artisan('index:pull')->assertSuccessful();
+
+    Event::assertDispatchedTimes(CachesCleared::class, 2);
 });
 
 it('pulls only the versions on one ref, as a push to it asks', function () {

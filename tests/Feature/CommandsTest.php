@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
+use Onelegdev\Index\Events\CachesCleared;
 use Onelegdev\Index\Tests\TestCase;
 
 function copiedWidgets(): string
@@ -55,6 +57,21 @@ it('freezes a version so its examples show as static previews', function () {
     $this->artisan('index:snapshot', ['project' => 'widgets', 'version' => '1.3.x'])->assertSuccessful();
 
     $this->get('/docs/widgets/1.3.x/components/button')->assertSee('data-index-static', false)->assertSee('Delete');
+});
+
+it('tells the app when a snapshot or index:clear changed docs, but not on index:cache', function () {
+    Event::fake([CachesCleared::class]);
+
+    // A deploy runs index:cache, and the app knows about its own deploys.
+    $this->artisan('index:cache')->assertSuccessful();
+    Event::assertNotDispatched(CachesCleared::class);
+
+    $this->artisan('index:snapshot', ['project' => 'widgets', 'version' => '1.3.x'])->assertSuccessful();
+    Event::assertDispatched(CachesCleared::class, fn (CachesCleared $event): bool => $event->project->handle === 'widgets' && $event->version === '1.3.x');
+
+    $this->artisan('index:clear')->assertSuccessful();
+    Event::assertDispatched(CachesCleared::class, fn (CachesCleared $event): bool => $event->project->handle === 'widgets' && $event->version === null);
+    Event::assertDispatchedTimes(CachesCleared::class, 2);
 });
 
 it('refuses to snapshot unknown versions', function () {

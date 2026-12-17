@@ -175,7 +175,14 @@ Alla fyra var små ändringar med stor effekt.
 
 ## 7. Laravel- och Livewire-idiom
 
-- 7.1 🟠 **Inga events.** Lägg till till exempel `BundleStored`, `DocsPulled` och `CachesCleared`, så att appar kan haka på, till exempel för att rensa CDN-cachen.
+- ✅ ~~7.1 🟠 **Inga events.** Lägg till till exempel `BundleStored`, `DocsPulled` och `CachesCleared`, så att appar kan haka på, till exempel för att rensa CDN-cachen.~~ *Åtgärdat med ett event, inte tre.* Fyndet stämde. Levererade docs går live utan deploy (planen §2, §9), så appen fick aldrig veta när innehållet ändrades. 5.6 hänvisade redan hit. Men de tre föreslagna eventen hade delat upp en enda sak på fel ställen:
+  - `BundleStored` hade missat `index:publish --disk`. Där skriver CI bundlen direkt i bucketen, och docs-sajten ser bara den `clear`-request som följer.
+  - `DocsPulled` hade avfyrats vid varje schemalagd pull, också när ingen ref hade flyttat sig.
+  - En app som vill veta att docs ändrats hade alltså behövt lyssna på tre event och ändå missat ett fall.
+
+  Planen säger att varje leveransväg slutar med att versionens cache glöms (§2: "Both write to the storage disk and end by clearing that version's cache"), och alla vägar går genom `Index::forget()`. Där avfyras nu `Events\CachesCleared` med `project` och `version`, eller `null` när hela projektet ändrats. Det gäller en lagrad bundle, en `clear`-request, en pull som hämtat en ny commit eller tagit bort en version, `index:snapshot` och `index:clear`. Exemplet med CDN-cachen bär inte längre, eftersom sidor inte ska ligga bakom en CDN (3.7). Eventet passar i stället för att notifiera, logga eller indexera om en extern sökning (§11). `index:cache` avfyrar inget, eftersom docs i appen bara ändras med en deploy, som appen redan känner till.
+  Dispatchern hämtas när eventet avfyras, inte när registret skapas. Registret löses redan när routes laddas, så en injicerad dispatcher hade missat `Event::fake()`, och appens tester av sina egna listeners hade inte sett eventet.
+  Ett verkligt fel låg bakom fyndet. `Puller` glömde projektets cachar så fort någon ref matchade, också när alla var oförändrade. En schemalagd `index:pull` utan nya commits tömde därför projektets manifest och sökindex och startade en ny sidgeneration, så varje renderad sida i *alla* projekt renderades om. Den glömmer nu bara när något hämtats eller tagits bort. Sidan om leverans, Boost-skillen och planen (§4, §9) beskriver eventet. Regressionstester täcker webhooken (bundle och `clear`), pull med och utan ändring, `index:snapshot`, `index:clear` och `index:cache`.
 - 7.2 🟢 **Konfiguration för kön.** Låt `PullDocs` köras på en kö och connection som går att konfigurera, och lägg till `$backoff`.
 - 7.3 🟢 **Integration med `php artisan about`** via `AboutCommand::add`, som visar projekt, drivrutiner, kit och cache store.
 - 7.4 🟢 **Validera config i `index:check`**, inte bara dokumentationen, så att fel syns före deploy.

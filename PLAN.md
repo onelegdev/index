@@ -249,6 +249,7 @@ onelegdev/index
 │   ├── Sources/                       Source contract, PathSource, GitSource, DiskSource
 │   ├── Content/                       Loader, Page, FrontMatter, Navigation, Manifest, PageRenderer
 │   ├── Markdown/                      Renderer, BladeEscaper, Extensions/
+│   ├── Events/                        CachesCleared
 │   ├── Examples/                      Example, ExampleRepository, ExampleResolver, Snapshotter
 │   ├── Kits/                          KitResolver: overrides → project kit → default
 │   ├── Search/                        SearchDriver contract, LocalDriver, Indexer
@@ -480,7 +481,7 @@ return [
   - queues `index:pull` when GitHub or the package's CI reports a push;
   - clears that version's cached manifest, search index and pages.
 
-  Docs changes therefore go live without redeploying the docs site. A sender whose requests are refused before their signature is accepted gets `429` after ten a minute, through the `index-webhook` rate limiter; signed requests never count. Index's own signatures carry a timestamp and are taken once each, so a captured upload can't roll a version back. GitHub signs only a push's body, and replaying one only queues a pull of commits already stored, so a GitHub signature reaches only `push` and `ping`, never a bundle, `clear` or `pull`.
+  Docs changes therefore go live without redeploying the docs site. Whatever clears a project's or version's cache, the app hears of it through one `CachesCleared` event: a stored bundle, a `clear` request (also after `index:publish --disk`), a pull that found a new commit or removed a version, `index:snapshot` and `index:clear`. Every way to deliver ends there, so one event covers them all; a pull whose refs haven't moved clears nothing and fires nothing, and `index:cache` fires nothing, because docs in the app change only with its deploy. A sender whose requests are refused before their signature is accepted gets `429` after ten a minute, through the `index-webhook` rate limiter; signed requests never count. Index's own signatures carry a timestamp and are taken once each, so a captured upload can't roll a version back. GitHub signs only a push's body, and replaying one only queues a pull of commits already stored, so a GitHub signature reaches only `push` and `ping`, never a bundle, `clear` or `pull`.
   Deliveries to one project take turns under a cache lock. One that waits more than 30 seconds gets `503` with `Retry-After`; a 5xx releases its signature, so the same request can be sent again, and `index:publish` retries it by itself.
 
   A `git` or `disk` project can set its own `source.secret`. It then takes only requests signed with that secret, and the global secret signs only for projects without one. On a `trusted` project the secret lets its holder run PHP on the docs site, so trusted projects should each get their own.

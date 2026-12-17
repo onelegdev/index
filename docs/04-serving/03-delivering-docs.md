@@ -149,6 +149,29 @@ For a private repository, give the server read access with an SSH key or a token
 
 Pulled docs never run anywhere before they reach the site, so their examples show as source, or as the snapshots committed with `index:snapshot`.
 
+## When docs change
+
+Delivered docs go live without a deploy, so your app hears about it through an event. Index fires `Onelegdev\Index\Events\CachesCleared` whenever it forgets a project's cached docs:
+
+- after the webhook stores a bundle;
+- after a `clear` request, which `index:publish --disk` sends once the bundle is in the bucket;
+- after `index:pull` fetched a new commit or removed a version, but not when every ref was unchanged;
+- after `index:snapshot` and `index:clear`.
+
+The event carries the `project` and the `version` label, or `null` when every version of the project changed. A changed version can also move what unversioned URLs and aliases such as `next` serve. `index:cache` doesn't fire it, because docs in your app change only with a deploy, which your app already knows about.
+
+```php title="app/Providers/AppServiceProvider.php"
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
+use Onelegdev\Index\Events\CachesCleared;
+
+Event::listen(function (CachesCleared $event) {
+    Log::info("Docs of {$event->project->title} changed.", ['version' => $event->version]);
+});
+```
+
+The webhook fires the event before it answers, so give slow work, such as reindexing an external search service, to a queued listener (`ShouldQueue`). An exception in a listener fails the request with a 5xx, and the sender sends it again.
+
 ## Live examples
 
 Delivered docs run PHP only when the project sets `trusted`. A trusted project runs the examples of the version that matches its installed `package`; other versions show their snapshots. Without `package`, no version runs live, because the package's code isn't part of the docs site.
