@@ -39,6 +39,8 @@ The webhook listens at `POST /index/webhook` (`index.webhook.path`) once the sec
 
 A sender whose requests the webhook refuses, unsigned, wrongly signed or too large, is slowed down by the `index-webhook` [rate limiter](/docs/getting-started/configuration#rate-limits): after ten in a minute it gets `429`. Requests signed with a secret never count.
 
+Deliveries to one project take turns, because each rewrites the project's list of versions. One that waits more than 30 seconds for its turn gets `503` with `Retry-After`, and can be sent again as it was. `index:publish` does that by itself.
+
 ### A secret per project
 
 `INDEX_WEBHOOK_SECRET` signs for every project, so a secret that leaks from one package's CI could publish to all of them. Give a project its own secret to keep it apart:

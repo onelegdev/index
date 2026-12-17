@@ -4,26 +4,44 @@ declare(strict_types=1);
 
 namespace Onelegdev\Index\Delivery;
 
+use DateTimeInterface;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Support\Facades\Date;
 use Onelegdev\Index\Index;
 
 /**
  * Pulls a git project's docs on a queue worker, as the webhook asks when
  * GitHub or a package's CI reports a push.
+ *
+ * Pushes that arrive while a pull waits in the queue fold into it, but one
+ * that arrives once it has started queues another: the running pull may
+ * already have read the old commit. Pulls of one project take turns, so an
+ * older pull can't finish last and put back the commit a newer one stored.
  */
-final class PullDocs implements ShouldBeUnique, ShouldQueue
+final class PullDocs implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
     use Queueable;
 
-    public int $tries = 3;
+    /**
+     * Git failures are tried three times; waiting for another pull of the
+     * project doesn't count.
+     */
+    public int $maxExceptions = 3;
 
     public int $timeout = 600;
+
+    /**
+     * How long a queued pull holds its place, so a lost job can't keep
+     * later pushes out for good.
+     */
+    public int $uniqueFor = 3600;
 
     public function __construct(
         public string $project,
@@ -38,5 +56,24 @@ final class PullDocs implements ShouldBeUnique, ShouldQueue
     public function uniqueId(): string
     {
         return $this->project.'|'.($this->ref ?? '*');
+    }
+
+    /**
+     * @return list<object>
+     */
+    public function middleware(): array
+    {
+        return [
+            (new WithoutOverlapping($this->project))->releaseAfter(15)->expireAfter($this->timeout + 60),
+        ];
+    }
+
+    /**
+     * Waiting behind another pull of the project releases the job, which
+     * counts as an attempt, so the job is bounded by time instead.
+     */
+    public function retryUntil(): DateTimeInterface
+    {
+        return Date::now()->addSeconds($this->uniqueFor);
     }
 }

@@ -6,6 +6,7 @@ namespace Onelegdev\Index\Http\Controllers;
 
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -130,6 +131,12 @@ final class WebhookController
             };
         } catch (BundleTooLargeException $e) {
             return $this->answer(413, $e->getMessage());
+        } catch (LockTimeoutException) {
+            // Another delivery to the project held its lock for the whole
+            // wait. A 5xx releases the signature, so the sender can send the
+            // same request again, and `index:publish` does so by itself.
+            return $this->answer(503, 'Another delivery to this project is still being stored. Try again shortly.')
+                ->header('Retry-After', (string) BundleStore::WAIT_SECONDS);
         } catch (AccessDeniedHttpException $e) {
             return $this->answer(403, $e->getMessage());
         } catch (InvalidArgumentException $e) {

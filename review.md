@@ -9,7 +9,7 @@ Prioritet: 🔴 hög · 🟠 medel · 🟢 låg. Åtgärdade punkter är bockade
 ## Börja här
 
 - ✅ ~~**1.1** XSS via `pinned`-länkar i `docs.yaml` (säkerhet).~~
-- **2.1** `PullDocs` tappar pushar som kommer under en pågående pull (korrekthet).
+- ✅ ~~**2.1** `PullDocs` tappar pushar som kommer under en pågående pull (korrekthet).~~
 - **3.1** `registerExamples()` körs vid varje request i hela värdappen (prestanda).
 - **3.2** `PathSource::fingerprint()` går igenom hela katalogträdet vid varje request (prestanda).
 
@@ -37,17 +37,30 @@ Alla fyra är små ändringar med stor effekt.
 
 ## 2. Korrekthet och robusthet
 
-- 2.1 🔴 **`PullDocs` implementerar `ShouldBeUnique`** ([PullDocs.php:18](src/Delivery/PullDocs.php#L18)). En push som kommer medan en pull körs kastas bort, och dokumentationen kan bli kvar på den äldre committen.
-  *Åtgärd:* använd `ShouldBeUniqueUntilProcessing` och sätt `$uniqueFor`, annars kan låset bli kvar för alltid om en worker dör.
-- 2.2 🟠 **Låsets timeout blir en 500:a.** `block(30)` ([BundleStore.php:269](src/Sources/BundleStore.php#L269)) kastar `LockTimeoutException`.
-  *Åtgärd:* svara med 409 eller 503 och `Retry-After`.
-- 2.3 🟠 **Kapplöpning i `materialize()`** ([BundleSource.php:87](src/Sources/BundleSource.php#L87)). Parallella requests skriver samma filer och tar bort gamla revisioner som andra workers fortfarande läser.
-  *Åtgärd:* skriv till en temporär katalog och byt sedan namn atomärt.
-- 2.4 🟠 **Fel config i ett projekt sänker hela appen.** Routes byggs från config när de laddas ([routes/index.php:23](routes/index.php#L23)), så ett ogiltigt projekt gör att alla routes i värdappen kastar fel.
-  *Åtgärd:* validera config med ett tydligt felmeddelande, och hoppa över eller rapportera det trasiga projektet.
-- 2.5 🟢 **`prefix => ''` utan `domain`.** Paketets routes registreras före appens, så catch-all-routen `{path?}` skuggar då appens egna GET-routes.
-  *Åtgärd:* validera eller varna, eller registrera docs-routes sist.
-- 2.6 🟢 **`Renderer` är en singleton med muterbar `RenderContext`.** En nästlad rendering skriver över fragmenten från den yttre.
+- ✅ ~~2.1 🔴 **`PullDocs` implementerar `ShouldBeUnique`** ([PullDocs.php:18](src/Delivery/PullDocs.php#L18)).~~ *Åtgärdat.* En push som kom medan en pull kördes kastades bort, och dokumentationen kunde bli kvar på den äldre committen.
+  Jobbet använder nu `ShouldBeUniqueUntilProcessing` med `$uniqueFor` på en timme. Pushar som kommer medan en pull väntar i kön slås fortfarande ihop till en, men en push som kommer när pullen har börjat köar en ny, eftersom den pågående pullen redan kan ha läst den gamla committen.
+  Det räckte inte att bara byta interface: två pulls av samma projekt kunde då köra samtidigt, och den äldre kunde skriva sist och rulla tillbaka versionen (jfr 1.5). Pulls av ett projekt turas därför om via `WithoutOverlapping`, med ett lås som släpper om en worker dör. Att vänta på sin tur räknas som ett försök, så jobbet begränsas med `retryUntil` och `$maxExceptions = 3` i stället för `$tries`. Båda delarna har regressionstester mot en riktig databaskö och ett riktigt git-repo.
+  `index:pull` från schemaläggaren går fortfarande direkt till `Puller`, utanför jobbets lås. Kör den samtidigt som ett köat jobb för samma ref kan den äldre pullen fortfarande skriva sist, men tiden det kan hända på är kort.
+- ✅ ~~2.2 🟠 **Låsets timeout blir en 500:a.** `block(30)` ([BundleStore.php:269](src/Sources/BundleStore.php#L269)) kastar `LockTimeoutException`.~~ *Åtgärdat.* Om två leveranser till samma projekt krockar, till exempel när en CI-matris publicerar flera versioner samtidigt, och den första håller låset i mer än 30 sekunder, svarade webhooken med en ofångad 500:a som dessutom loggades som ett fel.
+  Webhooken svarar nu `503` med `Retry-After: 30`. 409 vore fel: den koden betyder redan att signaturen är mottagen (1.5), `index:publish` försöker inte igen vid 409, och webhooken släpper bara signaturen vid 5xx. Med 503 kan samma signerade request skickas igen, och `index:publish` gör det själv (7.5). Låsets tider är konstanter i `BundleStore`. I `index:pull` och `index:publish --disk` kastas undantaget som förut, så kommandot misslyckas med ett fel. Ett köat `PullDocs` räknar det som ett misslyckat försök och körs igen. Regressionstest finns.
+- ✅ ~~2.3 🟠 **Kapplöpning i `materialize()`** ([BundleSource.php:87](src/Sources/BundleSource.php#L87)). Parallella requests skriver samma filer och tar bort gamla revisioner som andra workers fortfarande läser.~~ *Åtgärdat.* Fyndet stämde, och det var värre än det lät. Varje request till en levererad live-version anropar `materialize()` när appen bootar. Därför krockar workers i samma ögonblick som en ny revision kommer.
+  - En worker kunde läsa en fil som en annan worker just höll på att skriva om, alltså en trunkerad Blade- eller Livewire-fil.
+  - Städningen raderade den förra revisionen medan requests som startat före leveransen fortfarande kompilerade från den.
+  - Det allvarligaste: en worker på en äldre revision kunde radera en nyare revision som en annan worker höll på att skriva. Den andra workern skrev sedan `.complete` över en halv katalog, och felet satt kvar tills nästa leverans.
+
+  Varje worker skriver nu till en egen `.staging-…`-katalog och byter namn till revisionens katalog. Namnbytet är atomärt, så katalogen saknas antingen helt eller är komplett, och den ändras aldrig efteråt. Vinner en annan worker namnbytet används dess katalog. En katalog utan `.complete`, som finns kvar från före ändringen, flyttas undan och ersätts. Städningen behåller nu den aktuella revisionen och den närmast föregående. Den raderar övergivna staging-kataloger först när de är en timme gamla, och den läser kataloglistan med `scandir`, eftersom Finder hoppar över punktkataloger. Regressionstester finns. Testerna kan inte köra två processer samtidigt, så det är ordningen i städningen och resultatet som testas, inte själva kapplöpningen.
+- ✅ ~~2.4 🟠 **Fel config i ett projekt sänker hela appen.** Routes byggs från config när de laddas ([routes/index.php:23](routes/index.php#L23)), så ett ogiltigt projekt gör att alla routes i värdappen kastar fel.~~ *Åtgärdat.* Fyndet stämde, och det var värre än det lät. `Project::fromConfig()` kastar vid till exempel en okänd `driver` eller en `git`-källa utan `url`, och `projects()` anropas både när routes laddas och i `booted()` via `registerExamples()`. Därför misslyckades varje request i värdappen, även med cachade routes. Det gällde också varje artisan-kommando, även `index:check` och `config:clear`, så felet gick inte ens att undersöka med paketets egna verktyg. Fel i innehållet (`docs.yaml`, bundles) var redan isolerade per projekt. Det gällde bara config.
+  Att tyst hoppa över projektet, som granskningen föreslog, hade gått emot planens tanke att fel ska synas (§5: en felstavad nyckel ska få `index:check` att misslyckas, inte tyst göra ingenting). Projektets sidor hade bara blivit 404:or. I stället samlar `Index` projekt som inte går att läsa som `InvalidProjectException`, med det prefix och den domän som config anger. `projects()` returnerar bara giltiga projekt, och felet visas där projektet används:
+  - Projektets egna URL:er svarar med felet som en 500:a, som rapporteras som vanligt.
+  - `Index::project()`, och därmed `Index::url()`, kastar felet.
+  - `index:check` och `index:cache` misslyckas på det. Eftersom `optimize` kör `index:cache` stoppas en deploy innan felet når produktion (jfr 7.4).
+
+  Övriga projekt och appens egna routes fungerar som vanligt. En webhook-request till projektet nekas eftersom projektet inte är känt, så det felar stängt. Regressionstester finns. Valideringen av själva config är oförändrad: ogiltiga värden som tolkas generöst, till exempel `middleware` som inte är en lista, ger fortfarande inga fel (7.4).
+- ✅ ~~2.5 🟢 **`prefix => ''` utan `domain`.** Paketets routes registreras före appens, så catch-all-routen `{path?}` skuggar då appens egna GET-routes.~~ *Åtgärdat.* Fyndet stämde, och det var bredare än så. Laravel tar den första routen som matchar, och paketets routes läggs till i `boot()`, medan appens läggs till i `booted`. Det gällde därför alla appens routes under ett projekts prefix, inte bara vid roten. Projekten registrerades också i config-ordning, så `docs` före `docs/widgets` skuggade hela det inre projektet. `index:check` antog redan att det längsta prefixet äger en URL.
+  Att bara registrera routes sist går inte, eftersom appens routes läses in efter alla providers. Att bara validera hade lämnat felet kvar. Routes för projekt utan `domain` markeras nu som fallback-routes. Laravel provar dem efter alla andra routes, också med cachade routes, så appens egna routes vinner, också de som andra paket registrerar, till exempel Livewires. Appens egen `Route::fallback()` provas efter docs, så ett projekt vid roten svarar fortfarande på URL:er som ingen annan route tar. Projekt med `domain` behåller sin plats före appens routes. Annars skulle en vanlig `Route::get('/')` ta startsidan på docs-domänen, som är den uppsättning dokumentationen rekommenderar. Projekten sorteras så att projekt med domän kommer först och djupare prefix före grundare, och projekt med ogiltig config ingår i samma ordning.
+  Planen säger att fel ska synas (§5), därför får appen inte heller dölja docs tyst. `index:check` slår upp varje sidas URL bland routes och misslyckas om en route utanför projektet svarar först. Konfigurationssidan och planen (§9) beskriver ordningen. Regressionstester finns för roten, domänprojekt, nästlade prefix och kontrollen.
+- ✅ ~~2.6 🟢 **`Renderer` är en singleton med muterbar `RenderContext`.** En nästlad rendering skriver över fragmenten från den yttre.~~ *Åtgärdat.* Fyndet stämde, men felet är svårare att nå än det låter. Kontexten används bara medan Markdown görs om till HTML. Docs egen Blade, alltså komponenttaggar, exempel och `+live`, körs först efteråt, när fragmenten och nonce redan är kopierade. Ett exempel som själv renderar Markdown störde därför aldrig. Under själva HTML-steget renderas däremot kit-vyer, och där kan appens overrides och view composers köra egen kod. Renderar de Markdown nollställs den yttre renderingens fragment, och dess live-delar blir kvar som tomma platshållare utan att något fel syns.
+  Varje rendering sparar nu kontextens tillstånd när den börjar och lägger tillbaka det när den slutar, också om den kastar ett fel. Renderaren är kvar som singleton, eftersom CommonMark-miljöerna byggs en gång och får kontexten när de skapas. Kontexten håller inte heller kvar versionens `ExampleRepository` mellan renderingar längre (jfr 4.1). Regressionstest finns.
 
 ## 3. Prestanda
 
@@ -108,6 +121,6 @@ Alla fyra är små ändringar med stor effekt.
 ## 9. Tester och CI
 
 - 9.1 🟠 **Säkerhetsfynden saknar regressionstester.** Det gäller XSS via `pinned`, omdirigering för obetrodda projekt, storleksgräns för bundles och unikhet för pulls.
-  *Delvis åtgärdat:* tester finns nu för `pinned`, omdirigeringar och storleksgränsen. Unikhet för pulls återstår (2.1).
+  *Åtgärdat:* tester finns nu för `pinned`, omdirigeringar, storleksgränsen och pushar som kommer under en pågående pull (2.1).
 - 9.2 🟢 **Ingen kodtäckning i CI.** Lägg till ett jobb med `--coverage --min=…`, och prova `pest --mutate` på `Signature`, `Bundle::assertPath` och `PlaygroundProp::accept`.
 - 9.3 🟢 **Produktionens cachevägar testas sparsamt.** Testa `fingerprint`, sidcachen och manifest-cachen utanför `local`.

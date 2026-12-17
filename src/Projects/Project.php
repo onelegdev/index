@@ -89,11 +89,11 @@ final readonly class Project
         return new self(
             handle: $handle,
             title: self::string($config, 'title') ?? ucfirst($handle),
-            prefix: trim(is_string($config['prefix'] ?? null) ? $config['prefix'] : 'docs/'.$handle, '/'),
+            prefix: self::prefix($handle, $config),
             source: $driver === 'path' && is_string($source['path'] ?? null)
                 ? new PathSource($source['path'])
                 : new DiskSource($store ?? throw new InvalidArgumentException('No bundle store.'), $handle),
-            domain: self::string($config, 'domain'),
+            domain: self::domain($config),
             middleware: is_array($middleware) ? array_values(array_filter($middleware, is_string(...))) : ['web'],
             layout: self::string($config, 'layout'),
             kit: self::string($config, 'kit') ?? 'default',
@@ -108,6 +108,28 @@ final readonly class Project
             // Only delivered docs arrive through the webhook.
             secret: $driver === 'path' ? null : self::string($source, 'secret'),
         );
+    }
+
+    /**
+     * The path the project's routes sit under, read from its config without
+     * validating anything else.
+     *
+     * @param  array<array-key, mixed>  $config
+     */
+    public static function prefix(string $handle, array $config): string
+    {
+        return trim(is_string($config['prefix'] ?? null) ? $config['prefix'] : 'docs/'.$handle, '/');
+    }
+
+    /**
+     * The domain the project's routes answer on, read from its config
+     * without validating anything else.
+     *
+     * @param  array<array-key, mixed>  $config
+     */
+    public static function domain(array $config): ?string
+    {
+        return self::string($config, 'domain');
     }
 
     /**

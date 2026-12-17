@@ -91,6 +91,75 @@ it('reads a bundle as a docs folder', function () {
         ->and($source->folder('guide')->fingerprint())->not->toBe('rev1');
 });
 
+it('writes a folder of a bundle to disk once per revision, without leaving staging folders', function () {
+    $parent = docsFolder([]);
+    $source = new BundleSource(new Bundle('widgets', '2.x', [
+        'examples/counter.blade.php' => '<div>Counter</div>',
+        'examples/nested/button.blade.php' => '<button>Button</button>',
+        'index.md' => '# Home',
+    ], 'rev1'));
+
+    $directory = $source->materialize('examples', $parent);
+
+    expect($directory)->toBe(str_replace('\\', '/', $parent).'/rev1')
+        ->and(file_get_contents($directory.'/counter.blade.php'))->toBe('<div>Counter</div>')
+        ->and(file_get_contents($directory.'/nested/button.blade.php'))->toBe('<button>Button</button>')
+        ->and(file_exists($directory.'/index.md'))->toBeFalse()
+        ->and(array_values(array_diff(scandir($parent), ['.', '..'])))->toBe(['rev1']);
+
+    // A written revision is never touched again.
+    file_put_contents($directory.'/counter.blade.php', 'kept');
+
+    expect($source->materialize('examples', $parent))->toBe($directory)
+        ->and(file_get_contents($directory.'/counter.blade.php'))->toBe('kept');
+});
+
+it('keeps the revision before the current one for requests still reading it', function () {
+    $parent = docsFolder([]);
+    $write = fn (string $revision) => (new BundleSource(new Bundle('widgets', '2.x', [
+        'examples/counter.blade.php' => $revision,
+    ], $revision)))->materialize('examples', $parent);
+
+    $write('rev1');
+    touch($parent.'/rev1/.complete', time() - 120);
+    $write('rev2');
+    touch($parent.'/rev2/.complete', time() - 60);
+
+    expect(is_dir($parent.'/rev1'))->toBeTrue();
+
+    $write('rev3');
+
+    expect(is_dir($parent.'/rev1'))->toBeFalse()
+        ->and(file_get_contents($parent.'/rev2/counter.blade.php'))->toBe('rev2')
+        ->and(file_get_contents($parent.'/rev3/counter.blade.php'))->toBe('rev3');
+});
+
+it('removes staging folders left by a worker that died, but not ones still being written', function () {
+    $parent = docsFolder([
+        '.staging-rev0-dead/counter.blade.php' => 'partial',
+        '.staging-rev2-busy/counter.blade.php' => 'partial',
+    ]);
+    touch($parent.'/.staging-rev0-dead', time() - BundleSource::STALE_STAGING - 60);
+
+    (new BundleSource(new Bundle('widgets', '2.x', ['examples/a.blade.php' => 'a'], 'rev1')))->materialize('examples', $parent);
+
+    expect(is_dir($parent.'/.staging-rev0-dead'))->toBeFalse()
+        ->and(is_dir($parent.'/.staging-rev2-busy'))->toBeTrue();
+});
+
+it('replaces a revision directory that a worker left unfinished', function () {
+    $parent = docsFolder(['rev1/counter.blade.php' => '<div>Cou']);
+
+    $directory = (new BundleSource(new Bundle('widgets', '2.x', [
+        'examples/counter.blade.php' => '<div>Counter</div>',
+        'examples/button.blade.php' => '<button>Button</button>',
+    ], 'rev1')))->materialize('examples', $parent);
+
+    expect(file_get_contents($directory.'/counter.blade.php'))->toBe('<div>Counter</div>')
+        ->and(file_get_contents($directory.'/button.blade.php'))->toBe('<button>Button</button>')
+        ->and(is_file($directory.'/.complete'))->toBeTrue();
+});
+
 it('signs webhook requests with a timestamp', function () {
     $header = Signature::sign('body', 'secret', 1_000);
 

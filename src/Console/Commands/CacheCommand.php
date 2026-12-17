@@ -23,6 +23,11 @@ final class CacheCommand extends Command
         $failed = false;
         $built = 0;
 
+        foreach ($index->invalidProjects() as $invalid) {
+            $this->components->error("[{$invalid->handle}] {$invalid->getMessage()}");
+            $failed = true;
+        }
+
         foreach ($index->projects() as $project) {
             try {
                 $versions = $index->versions($project);

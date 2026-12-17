@@ -28,6 +28,12 @@ use InvalidArgumentException;
  */
 final class BundleStore
 {
+    /** How long one delivery may hold its project's lock. */
+    public const int LOCK_SECONDS = 60;
+
+    /** How long a delivery waits for its turn before it gives up. */
+    public const int WAIT_SECONDS = 30;
+
     /** @var array<string, array<string, array{revision: string, file: string, ref: string|null, published_at: string}>> */
     private array $versions = [];
 
@@ -210,6 +216,11 @@ final class BundleStore
         return 'index:bundle:'.$project.':'.$version;
     }
 
+    public static function lockKey(string $project): string
+    {
+        return 'index:deliver:'.$project;
+    }
+
     private function root(string $project): string
     {
         $path = $this->config->get('index.storage.path', 'index');
@@ -265,7 +276,8 @@ final class BundleStore
 
     /**
      * Deliveries of one project take turns, because each rewrites its
-     * `versions.json`.
+     * `versions.json`. One that waits longer than WAIT_SECONDS throws a
+     * LockTimeoutException, and the webhook answers it with 503.
      */
     private function locked(string $project, callable $callback): void
     {
@@ -277,7 +289,7 @@ final class BundleStore
             return;
         }
 
-        $store->lock('index:deliver:'.$project, 60)->block(30, $callback);
+        $store->lock(self::lockKey($project), self::LOCK_SECONDS)->block(self::WAIT_SECONDS, $callback);
     }
 
     private function store(): Repository
