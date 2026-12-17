@@ -6,9 +6,11 @@ namespace Onelegdev\Index;
 
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 use Livewire\Livewire;
+use Onelegdev\Index\Console\AboutSection;
 use Onelegdev\Index\Console\Commands\CacheCommand;
 use Onelegdev\Index\Console\Commands\CheckCommand;
 use Onelegdev\Index\Console\Commands\ClearCommand;
@@ -95,6 +97,9 @@ class IndexServiceProvider extends ServiceProvider
         }
 
         $this->optimizes(optimize: 'index:cache', clear: 'index:clear', key: 'index');
+
+        // Resolved only when `about` runs, from config alone.
+        AboutCommand::add('Index', AboutSection::class);
 
         $this->commands([
             CacheCommand::class,

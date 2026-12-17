@@ -524,6 +524,8 @@ This repository uses the same path: Index's own `docs/` folder is what `composer
 | `index:check` | Fails on broken links, invalid frontmatter, missing redirects and examples that throw. Warns when a version that isn't installed has examples but no snapshots |
 | `index:kit {name}` | Scaffolds a kit with every semantic component stubbed |
 
+`php artisan about` has an Index section, read from config alone: the cache store, storage disk, queue, search driver, whether pages are cached and the webhook is on, and each project's driver, URL, kit and trust, with invalid projects marked. It never reads docs, the disk or the cache store, so it works when those are what's broken; secrets are never shown.
+
 ## §13 Dependencies
 
 Five runtime additions, approved and added in M0.

@@ -119,3 +119,13 @@ The rest of `config/index.php` applies to every project:
 | `search.driver` | | `local` | `local`, or a class that implements `SearchDriver` |
 
 [Delivering docs](/docs/serving/delivering-docs) covers storage and the webhook, and [search](/docs/serving/search) covers the cache and the driver.
+
+## Checking a server's settings
+
+`php artisan about` has an Index section. It shows the settings above as the server reads them, whether pages are cached (never in the `local` environment), whether the webhook is on, and each project's driver, URL, kit and trust. A project whose config can't be read is marked `INVALID` with its error. Secrets are never shown.
+
+The section reads config only, so it answers even when the storage disk or cache store is unreachable. `php artisan index:check` is what reads and checks the docs themselves.
+
+```bash
+php artisan about --only=index
+```
