@@ -32,7 +32,7 @@ final readonly class Indexer
      */
     public function sections(Project $project, ?Version $version): array
     {
-        $fingerprint = $this->index->source($project, $version)->fingerprint();
+        $fingerprint = $this->index->fingerprint($project, $version);
         $cached = $this->store()->get(self::key($project, $version));
 
         if (! is_array($cached) || ($cached['fingerprint'] ?? null) !== $fingerprint || ! is_array($cached['sections'] ?? null)) {
@@ -65,7 +65,7 @@ final readonly class Indexer
      */
     public function build(Project $project, ?Version $version, ?string $fingerprint = null): array
     {
-        $fingerprint ??= $this->index->source($project, $version)->fingerprint();
+        $fingerprint ??= $this->index->fingerprint($project, $version);
         $sections = [];
 
         foreach ($this->index->manifest($project, $version)->pages as $page) {

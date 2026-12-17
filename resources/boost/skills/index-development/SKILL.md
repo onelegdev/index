@@ -68,7 +68,7 @@ Use this skill when a Laravel app or package documents itself with `onelegdev/in
 ### 6. Check and cache
 
 - Run `php artisan index:check` in CI; it renders every page and example and fails on broken links, frontmatter, redirects, snippets and examples.
-- `php artisan optimize` runs `index:cache`; `optimize:clear` runs `index:clear`. Set `INDEX_CACHE_STORE` to a store every server shares when there are several.
+- `php artisan optimize` runs `index:cache`; `optimize:clear` runs `index:clear`. Outside `local`, `index:cache` records each path version's fingerprint, so requests stop reading docs folders until the next `index:cache` or `index:clear`; without it, each folder is read once per request. Set `INDEX_CACHE_STORE` to a store every server shares when there are several.
 
 ### 7. Preview and deliver a package's docs
 

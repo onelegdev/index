@@ -168,7 +168,7 @@ class Index
         }
 
         $key = self::manifestKey($project, $version);
-        $fingerprint = $source->fingerprint();
+        $fingerprint = $this->fingerprintOf($project, $version, $source);
 
         if (isset($this->manifests[$key.'|'.$fingerprint])) {
             return $this->manifests[$key.'|'.$fingerprint];
@@ -216,6 +216,7 @@ class Index
 
         foreach ($targets as $target) {
             $this->store()->forget(self::manifestKey($project, $target));
+            $this->store()->forget(self::fingerprintKey($project, $target));
             $indexer->forget($project, $target);
         }
 
@@ -235,6 +236,64 @@ class Index
     public static function manifestKey(Project $project, ?Version $version): string
     {
         return 'index:manifest:'.$project->handle.($version === null ? '' : ':'.$version->label);
+    }
+
+    /**
+     * A fingerprint of one version's docs that changes whenever they do;
+     * cached manifests and search indexes are kept under it. Delivered docs
+     * name their revision. A folder on this server is read once per request,
+     * a stat of every file, unless `index:cache` recorded its fingerprint:
+     * that holds until the next `index:cache` or `index:clear`, as a cached
+     * config does, so a deploy that runs `optimize` reads no folder at all.
+     * Local development always reads the folder.
+     */
+    public function fingerprint(Project|string $project, Version|string|null $version = null): string
+    {
+        $project = is_string($project) ? $this->project($project) : $project;
+        $version = $this->version($project, $version);
+
+        return $this->fingerprintOf($project, $version, $this->source($project, $version));
+    }
+
+    /**
+     * Records the fingerprint of one version's folder for `fingerprint()`,
+     * read from the folder now. Delivered docs need no record.
+     */
+    public function recordFingerprint(Project $project, ?Version $version): void
+    {
+        $source = $this->source($project, $version);
+
+        if ($source instanceof PathSource) {
+            $this->store()->forever(self::fingerprintKey($project, $version), [
+                'root' => $source->root,
+                'fingerprint' => $source->fingerprint(),
+            ]);
+        }
+    }
+
+    public static function fingerprintKey(Project $project, ?Version $version): string
+    {
+        return 'index:fingerprint:'.$project->handle.($version === null ? '' : ':'.$version->label);
+    }
+
+    private function fingerprintOf(Project $project, ?Version $version, Source $source): string
+    {
+        if (! $source instanceof PathSource) {
+            return $source->fingerprint();
+        }
+
+        $local = $this->container instanceof Application && $this->container->environment('local');
+        $recorded = $local ? null : $this->store()->get(self::fingerprintKey($project, $version));
+
+        // A record from another folder, such as an earlier release's, doesn't count.
+        if (is_array($recorded) && ($recorded['root'] ?? null) === $source->root && is_string($recorded['fingerprint'] ?? null)) {
+            return $recorded['fingerprint'];
+        }
+
+        // Once per request and folder; Octane forgets it between requests.
+        $root = $source->root;
+
+        return once(fn (): string => (new PathSource($root))->fingerprint());
     }
 
     /**

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Once;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 use Onelegdev\Index\Facades\Index;
@@ -112,6 +113,9 @@ it('caches the index and rebuilds it when a page changes', function () {
 
     File::put($this->docs.'/index.md', "# Home\n\nBravo, a longer text.");
     touch($this->docs.'/index.md', time() + 5);
+
+    // The next request reads the folder again.
+    Once::flush();
 
     expect(Index::search('guide', null, 'alpha'))->toBe([])
         ->and(Index::search('guide', null, 'bravo'))->toHaveCount(1);

@@ -218,7 +218,7 @@ HTML response  (Livewire only in search and examples)
 
 Only component tags, examples and `+live` fences survive as live Blade. Everything else — including `{{ $user->name }}` inside a code sample about Blade — reaches the view as data that is echoed and never compiled, so documentation about Blade can't execute by accident.
 
-- **Production.** `php artisan optimize` runs `index:cache`, registered through `ServiceProvider::optimizes()`. It compiles each project's search index and manifest (versions, navigation, redirects) into Laravel's cache store rather than local files, so it works on hosts whose filesystem is ephemeral (§2). Rendered pages are cached there too, so a `disk` source isn't read on every request.
+- **Production.** `php artisan optimize` runs `index:cache`, registered through `ServiceProvider::optimizes()`. It compiles each project's search index and manifest (versions, navigation, redirects) into Laravel's cache store rather than local files, so it works on hosts whose filesystem is ephemeral (§2). Rendered pages are cached there too, so a `disk` source isn't read on every request. A `path` source's fingerprint, a stat of every file, is recorded by `index:cache` and trusted until the next `index:cache` or `index:clear`, as a cached config is; without a record, each folder is read once per request.
 - **Local and workbench.** Nothing is cached. Pages rebuild on request, and a fingerprint of docs file modification times drives live reload.
 - **Navigation.** Links use `wire:navigate` and the sidebar sits inside `@persist`, so moving between pages keeps its scroll position without a full reload.
 

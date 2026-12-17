@@ -33,6 +33,7 @@ final class CacheCommand extends Command
                 $versions = $index->versions($project);
 
                 foreach ($versions->isVersioned() ? $versions->all() : [null] as $version) {
+                    $index->recordFingerprint($project, $version);
                     $index->manifest($project, $version);
                     $indexer->build($project, $version);
                     $built++;
