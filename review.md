@@ -156,8 +156,11 @@ Alla fyra var små ändringar med stor effekt.
   - Övriga breda catch-block sväljer inget. `index:check`, `index:cache`, `index:pull` och `index:publish` skriver ut felet och misslyckas. Smala catch-block, till exempel i `LiveReload`, `index:clear` och `Index::forget()`, fångar förväntade fel som syns på annat sätt, till exempel på sidan.
 
   Regressionstester visar att båda felen rapporteras och att övriga projekt fortfarande registreras och köas.
-- 5.6 🟢 **Webhook-controllern gör allt.**
-  *Åtgärd:* bryt ut signaturkontrollen till en middleware (`VerifyIndexSignature`) och varje event till en egen action-klass.
+- ✅ ~~5.6 🟢 **Webhook-controllern gör allt.** *Åtgärd:* bryt ut signaturkontrollen till en middleware (`VerifyIndexSignature`) och varje event till en egen action-klass.~~ *Åtgärdat för hur events väljs. Uppdelningen stämde inte.* Controllern har 330 rader, men de bär en enda sak: vilka projekt en request får nå och hur.
+  - Signaturkontrollen svarar inte bara ja eller nej. Den avgör vilka projekt requesten är signerad för (1.3), och den hänger ihop med resten av flödet. Gränsen för nekade requests kontrolleras innan kroppen läses (1.7), storleken innan den hashas (1.4), och signaturen släpps om svaret blir 5xx (1.5, 2.2). En middleware hade delat upp ett beslut på två klasser, och projekten hade fått gå till controllern som otypad data i request-attributen. Routen är paketets egen, så ingen app kan återanvända middlewaren. Det är ingen verklig utbyggnadspunkt (CLAUDE.md).
+  - Varje event tar 10–30 rader och anropar registret, `BundleStore` eller kön. Action-klasser hade bara flyttat dem. Det appar behöver haka på är vad som händer efter en leverans, och det är events (7.1), inte klasser för varje event.
+
+  Ett verkligt fel låg ändå bakom fyndet. Båda signaturerna valde event från samma tabell. En request signerad som GitHub signerar (`X-Hub-Signature-256` över bara kroppen) med `X-GitHub-Event: bundle` lagrade alltså en bundle. GitHubs signatur har ingen tidsstämpel och avdupliceras inte (1.5), så en sådan uppladdning kunde fångas och skickas igen hur länge som helst och rulla tillbaka versionen. Skyddet mot replay byggde då på att avsändaren valde Index signatur, inte på servern. Till exempel kunde ett eget CI-skript som signerar i GitHubs format, som många webhook-verktyg gör, öppna den luckan. GitHubs signatur når nu bara `push` och `ping`, och andra GitHub-event ignoreras med `202` som förut. Index signatur når bara `bundle`, `clear` och `pull`. Sidan om leverans och planen (§9) beskriver det. Regressionstest finns.
 - 5.7 🟢 **Logik i vyn.** [page.blade.php](resources/views/page.blade.php) har ett `@php`-block som räknar ut flikar och persist-nycklar.
   *Åtgärd:* flytta det till controllern.
 

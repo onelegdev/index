@@ -286,6 +286,39 @@ it('takes each signed request only once', function () {
     webhook($this, 'bundle', $old, Signature::sign($old, 'secret', $signedAt - 1))->assertOk();
 });
 
+it('takes Index events only with an Index signature, so none can be replayed', function () {
+    Bus::fake();
+    docsSite($this);
+    config(['index.projects.gizmos' => [
+        'source' => ['driver' => 'git', 'url' => 'https://github.com/acme/gizmos.git'],
+        'versions' => ['2.x' => ['ref' => 'main']],
+    ]]);
+
+    // GitHub's signature has no timestamp and is never deduplicated, so a
+    // request signed that way could be captured and sent again for ever.
+    $github = fn (string $event, string $body): TestResponse => $this->call('POST', '/index/webhook', server: [
+        'HTTP_X_GITHUB_EVENT' => $event,
+        'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body, 'secret'),
+        'HTTP_ACCEPT' => 'application/json',
+    ], content: $body);
+
+    $bundle = bundleOf(TestCase::fixture('widgets/1.3.x'), 'widgets', '2.x')->encode();
+
+    $github('bundle', $bundle)->assertStatus(202)->assertJson(['message' => 'Index ignores this event.']);
+    $github('clear', (string) json_encode(['project' => 'widgets']))->assertStatus(202)->assertJson(['message' => 'Index ignores this event.']);
+    $github('pull', (string) json_encode(['project' => 'gizmos']))->assertStatus(202)->assertJson(['message' => 'Index ignores this event.']);
+
+    expect(Cache::get(BundleStore::versionsKey('widgets')))->toBeNull();
+    Bus::assertNothingDispatched();
+
+    // GitHub's events, in turn, need GitHub's signature.
+    $push = (string) json_encode(['ref' => 'refs/heads/main', 'repository' => ['clone_url' => 'https://github.com/acme/gizmos.git']]);
+
+    webhook($this, 'push', $push)->assertUnprocessable();
+    webhook($this, 'ping', '{}')->assertUnprocessable();
+    Bus::assertNothingDispatched();
+});
+
 it('keeps everything a delivery caches in the configured store', function () {
     docsSite($this);
     config(['cache.stores.docs' => ['driver' => 'array'], 'index.cache.store' => 'docs']);

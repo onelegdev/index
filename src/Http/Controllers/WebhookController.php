@@ -118,13 +118,22 @@ final class WebhookController
     private function handle(Request $request, string $body, ?string $github, array $allowed): JsonResponse
     {
         try {
-            return match ($github ?? $request->headers->get('X-Index-Event')) {
+            // Each signature reaches only its own events. GitHub's carries no
+            // timestamp and is never deduplicated, so a bundle, clear or pull
+            // signed that way could be captured and sent again for ever.
+            if ($github !== null) {
+                return match ($github) {
+                    'push' => $this->push($this->json($body, $request), $allowed),
+                    'ping' => $this->answer(200, 'Index is listening.'),
+                    default => $this->answer(202, 'Index ignores this event.'),
+                };
+            }
+
+            return match ($request->headers->get('X-Index-Event')) {
                 'bundle' => $this->bundle($body, $allowed),
                 'clear' => $this->clear($this->json($body), $allowed),
                 'pull' => $this->pull($this->json($body), $allowed),
-                'push' => $this->push($this->json($body, $request), $allowed),
-                'ping' => $this->answer(200, 'Index is listening.'),
-                default => $this->answer($github !== null ? 202 : 422, 'Index ignores this event.'),
+                default => $this->answer(422, 'Index ignores this event.'),
             };
         } catch (BundleTooLargeException $e) {
             return $this->answer(413, $e->getMessage());
