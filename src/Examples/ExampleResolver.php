@@ -39,7 +39,7 @@ final readonly class ExampleResolver
      */
     public function resolve(Project|string $project, Version|string|null $version = null, ?ExampleMode $mode = null): ExampleRepository
     {
-        $project = is_string($project) ? $this->index->project($project) : $project;
+        $project = $this->index->project($project);
         $version = $this->index->version($project, $version);
         $source = $this->index->source($project, $version);
 
@@ -75,7 +75,7 @@ final readonly class ExampleResolver
      */
     public function liveVersion(Project|string $project): ?Version
     {
-        $project = is_string($project) ? $this->index->project($project) : $project;
+        $project = $this->index->project($project);
         $versions = $this->index->versions($project);
 
         return match (true) {

@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Onelegdev\Index\Cache\Chunked;
+use Onelegdev\Index\Cache\Store;
 use Onelegdev\Index\Content\Loader;
 use Onelegdev\Index\Content\Location;
 use Onelegdev\Index\Content\Manifest;
@@ -79,8 +80,17 @@ class Index
         return array_filter($this->configured(), fn (Project|InvalidProjectException $project): bool => $project instanceof InvalidProjectException);
     }
 
-    public function project(string $handle): Project
+    /**
+     * The project with this handle. A project that is passed in is returned
+     * as it is, so every method that takes a project or its handle starts
+     * here.
+     */
+    public function project(Project|string $handle): Project
     {
+        if ($handle instanceof Project) {
+            return $handle;
+        }
+
         $project = $this->configured()[$handle]
             ?? throw new InvalidArgumentException("Index project [{$handle}] is not configured.");
 
@@ -124,7 +134,7 @@ class Index
      */
     public function versions(Project|string $project): VersionSet
     {
-        $project = is_string($project) ? $this->project($project) : $project;
+        $project = $this->project($project);
 
         return $this->versionSets[$project->handle] ??= $this->declareVersions($project);
     }
@@ -160,7 +170,7 @@ class Index
      */
     public function manifest(Project|string $project, Version|string|null $version = null): Manifest
     {
-        $project = is_string($project) ? $this->project($project) : $project;
+        $project = $this->project($project);
         $version = $this->version($project, $version);
         $source = $this->source($project, $version);
 
@@ -196,7 +206,7 @@ class Index
      */
     public function forget(Project|string $project, ?string $version = null): void
     {
-        $project = is_string($project) ? $this->project($project) : $project;
+        $project = $this->project($project);
 
         if ($project->isDelivered()) {
             $this->bundles()->forget($project->handle, $version);
@@ -262,7 +272,7 @@ class Index
      */
     public function fingerprint(Project|string $project, Version|string|null $version = null): string
     {
-        $project = is_string($project) ? $this->project($project) : $project;
+        $project = $this->project($project);
         $version = $this->version($project, $version);
 
         return $this->fingerprintOf($project, $version, $this->source($project, $version));
@@ -313,7 +323,7 @@ class Index
      */
     public function source(Project|string $project, Version|string|null $version = null): Source
     {
-        $project = is_string($project) ? $this->project($project) : $project;
+        $project = $this->project($project);
         $version = $this->version($project, $version);
 
         return $version === null ? $project->source : $project->source->folder($version->path);
@@ -358,7 +368,7 @@ class Index
      */
     public function locate(Project|string $project, string $path): Location
     {
-        $project = is_string($project) ? $this->project($project) : $project;
+        $project = $this->project($project);
         $versions = $this->versions($project);
         $slug = trim($path, '/');
 
@@ -386,7 +396,7 @@ class Index
      */
     public function allows(Project|string $project, ?Version $version): bool
     {
-        $project = is_string($project) ? $this->project($project) : $project;
+        $project = $this->project($project);
 
         return ! $this->gate->has('viewIndex') || $this->gate->allows('viewIndex', [$project, $version]);
     }
@@ -434,9 +444,7 @@ class Index
      */
     public function store(): CacheRepository
     {
-        $store = $this->config->get('index.cache.store');
-
-        return $this->cache->store(is_string($store) && $store !== '' ? $store : null);
+        return Store::resolve($this->cache, $this->config);
     }
 
     private function workbenchProject(): ?Project

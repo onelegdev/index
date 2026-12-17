@@ -38,7 +38,7 @@ final readonly class PageRenderer
      */
     public function render(Project|string $project, Version|string|null $version, Page $page): RenderedMarkdown
     {
-        $project = is_string($project) ? $this->index->project($project) : $project;
+        $project = $this->index->project($project);
         $version = $this->index->version($project, $version);
 
         $examples = $this->examples->resolve($project, $version);
@@ -80,7 +80,7 @@ final readonly class PageRenderer
      */
     public function markdown(Project|string $project, Version|string|null $version, Page $page): string
     {
-        $project = is_string($project) ? $this->index->project($project) : $project;
+        $project = $this->index->project($project);
         $version = $this->index->version($project, $version);
         $examples = $this->examples->resolve($project, $version, ExampleMode::Source);
         $linkVersion = $this->linkVersion($project, $version);

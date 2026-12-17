@@ -285,6 +285,33 @@ it('takes each signed request only once', function () {
     webhook($this, 'bundle', $old, Signature::sign($old, 'secret', $signedAt - 1))->assertOk();
 });
 
+it('keeps everything a delivery caches in the configured store', function () {
+    docsSite($this);
+    config(['cache.stores.docs' => ['driver' => 'array'], 'index.cache.store' => 'docs']);
+
+    $body = bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode();
+    $signature = Signature::sign($body, 'secret');
+
+    // The project lock is taken in the configured store, so one held there
+    // keeps the delivery waiting, while one in the default store doesn't.
+    Sleep::fake(syncWithCarbon: true);
+    $lock = Cache::store('docs')->lock(BundleStore::lockKey('widgets'), BundleStore::LOCK_SECONDS);
+    $lock->get();
+    webhook($this, 'bundle', $body, $signature)->assertServiceUnavailable();
+    $lock->release();
+
+    webhook($this, 'bundle', $body, $signature)->assertOk();
+    webhook($this, 'bundle', $body, $signature)->assertConflict();
+    $this->get('/docs/widgets')->assertOk()->assertSee('Widgets 2.x');
+
+    expect(Cache::store('docs')->get(BundleStore::versionsKey('widgets')))->toHaveKey('2.x')
+        ->and(Cache::store('docs')->get(Onelegdev\Index\Index::PAGE_GENERATION_KEY))->toBeString()
+        ->and(Cache::get(BundleStore::versionsKey('widgets')))->toBeNull()
+        ->and(Cache::get(Onelegdev\Index\Index::PAGE_GENERATION_KEY))->toBeNull()
+        ->and(Cache::get('index:webhook:'.hash('sha256', $signature)))->toBeNull()
+        ->and(Cache::store('docs')->get('index:webhook:'.hash('sha256', $signature)))->toBeTrue();
+});
+
 it('takes a signed request again after it failed on the server', function () {
     docsSite($this);
     config(['index.projects.gizmos' => [

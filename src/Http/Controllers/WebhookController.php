@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace Onelegdev\Index\Http\Controllers;
 
 use Illuminate\Contracts\Bus\Dispatcher;
-use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Cache\LockTimeoutException;
-use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
@@ -41,7 +39,6 @@ final class WebhookController
         private readonly Index $index,
         private readonly BundleStore $store,
         private readonly Dispatcher $bus,
-        private readonly CacheFactory $cache,
         private readonly RateLimits $limits,
     ) {}
 
@@ -110,7 +107,7 @@ final class WebhookController
         } finally {
             // A request that failed on the server may be sent again as it was.
             if (is_string($replayKey) && ($response === null || $response->getStatusCode() >= 500)) {
-                $this->cache()->forget($replayKey);
+                $this->index->store()->forget($replayKey);
             }
         }
     }
@@ -153,14 +150,7 @@ final class WebhookController
         $key = 'index:webhook:'.hash('sha256', trim($header));
 
         // A timestamp is accepted up to the tolerance on either side of now.
-        return $this->cache()->add($key, true, 2 * Signature::TOLERANCE + 1) ? $key : false;
-    }
-
-    private function cache(): Repository
-    {
-        $store = config('index.cache.store');
-
-        return $this->cache->store(is_string($store) && $store !== '' ? $store : null);
+        return $this->index->store()->add($key, true, 2 * Signature::TOLERANCE + 1) ? $key : false;
     }
 
     /**
