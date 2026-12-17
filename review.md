@@ -166,7 +166,11 @@ Alla fyra var små ändringar med stor effekt.
 
 ## 6. Statisk analys och typer
 
-- 6.1 🟠 **Höj PHPStan från nivå 7 till `max`.** En testkörning på `max` ger bara 33 fel, nästan alla `mixed`-casts från cache- och arraydata (`Manifest::fromArray`, `Indexer`, `RenderedMarkdown`). Med riktig validering vid hydrering försvinner de.
+- ✅ ~~6.1 🟠 **Höj PHPStan från nivå 7 till `max`.** En testkörning på `max` ger bara 33 fel, nästan alla `mixed`-casts från cache- och arraydata (`Manifest::fromArray`, `Indexer`, `RenderedMarkdown`). Med riktig validering vid hydrering försvinner de.~~ *Åtgärdat för hydreringen. Nivån höjdes till 8, inte till `max`.* Nivå 8 gav inga fel. På `max` (nivå 10 i PHPStan 2.4) gav koden 28 fel, och alla var `mixed`. Bara ungefär hälften var verkliga, och de fanns i hydreringen:
+  - `Manifest::fromArray` castade varje fält och kunde aldrig returnera `null`. En cachepost med en annan form, till exempel ett manifest som en tidigare version av Index sparat under samma fingerprint, gav därför ett `ErrorException` i stället för en ombyggnad. Felet satt kvar tills fingerprinten ändrades, för en path-källa efter `index:cache` alltså tills nästa `index:cache`. En okänd nyckel i frontmatter kastade dessutom `InvalidContent`. `RenderedMarkdown::fromArray` castade varje rubrik på samma sätt.
+  - Båda kontrollerar nu typerna och returnerar `null` för en post med en annan form, som `Indexer` gör sedan 3.5. `Index` läser då mappen igen och skriver över posten. Det följer planen (§3, M5): cachen är vanliga arrayer, och en post i ett annat format räknas som saknad (3.8). En trasig cachepost är inget fel i författarens docs, så den ska inte visas (§5).
+
+  De övriga felen var inga buggar. De kom från Laravels API som returnerar `mixed` (`config()`, `$app->make()`, `Limit::$key`, vyfinnarens register), från läsning av `composer.json` som `??` redan skyddar, och från trädet i `Loader`, som byggs med referenser som PHPStan inte kan följa. Att smalna av vart och ett hade gjort idiomatisk Laravel-kod svårare att skriva utan att fånga något, både nu och i framtida kod. Därför stannar nivån på 8, som fångar null-fel och inte kostar något. Efter ändringen ger nivå 10 14 fel, alla av det slaget. Regressionstester visar att manifest och sidor med fel form läses som saknade, och att `Index` bygger om och skriver över ett sådant manifest.
 - 6.2 🟢 **Fasaden saknar `@method`-docblocks**, så IDE:er och PHPStan inte känner till metoderna ([Facades/Index.php](src/Facades/Index.php)).
 
 ## 7. Laravel- och Livewire-idiom

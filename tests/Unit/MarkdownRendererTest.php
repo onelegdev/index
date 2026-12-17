@@ -285,3 +285,15 @@ it('imports snippets with regions and highlighted lines', function () {
 it('rejects unknown example attributes', function () {
     markdown('<x-index::example file="counter" regoin="usage" />');
 })->throws(InvalidContent::class, 'Unknown attribute [regoin]');
+
+it('reads a cached page of another shape as missing', function (array $change) {
+    $data = markdown("# Title\n\n## Usage\n\nText.")->toArray();
+
+    expect(RenderedMarkdown::fromArray($data))->toEqual(markdown("# Title\n\n## Usage\n\nText."))
+        ->and(RenderedMarkdown::fromArray([...$data, ...$change]))->toBeNull();
+})->with([
+    'a heading level that is not a number' => [['headings' => [['2', 'usage', 'Usage']]]],
+    'a heading text that is not a string' => [['headings' => [[2, 'usage', ['Usage']]]]],
+    'a heading without its text' => [['headings' => [[2, 'usage']]]],
+    'no title flag' => [['has_title' => null]],
+]);

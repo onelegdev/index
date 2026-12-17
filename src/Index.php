@@ -188,9 +188,12 @@ class Index
 
         $cached = Chunked::get($this->store(), $key);
 
-        if (is_array($cached) && ($cached['fingerprint'] ?? null) === $fingerprint && is_array($cached['manifest'] ?? null)) {
-            $manifest = Manifest::fromArray($cached['manifest'], fn (string $file): string => $this->loader->body($source, $file));
-        } else {
+        $manifest = is_array($cached) && ($cached['fingerprint'] ?? null) === $fingerprint && is_array($cached['manifest'] ?? null)
+            ? Manifest::fromArray($cached['manifest'], fn (string $file): string => $this->loader->body($source, $file))
+            : null;
+
+        // A manifest of another shape, such as one an earlier release cached, is read again.
+        if ($manifest === null) {
             $manifest = $this->loader->load($source);
 
             // Plain arrays, because the cache store may refuse to unserialize objects.
