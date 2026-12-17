@@ -7,6 +7,7 @@ use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
@@ -168,6 +169,28 @@ it('takes a signed request again after it failed on the server', function () {
     webhook($this, 'pull', $body, $signature)->assertServerError();
     webhook($this, 'pull', $body, $signature)->assertStatus(202);
     webhook($this, 'pull', $body, $signature)->assertConflict();
+});
+
+it('asks a delivery to come back while another holds the project lock', function () {
+    docsSite($this);
+    Sleep::fake(syncWithCarbon: true);
+
+    $body = bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode();
+    $signature = Signature::sign($body, 'secret');
+    $lock = Cache::lock(BundleStore::lockKey('widgets'), BundleStore::LOCK_SECONDS);
+    $lock->get();
+
+    webhook($this, 'bundle', $body, $signature)
+        ->assertServiceUnavailable()
+        ->assertHeader('Retry-After', (string) BundleStore::WAIT_SECONDS)
+        ->assertJsonPath('message', 'Another delivery to this project is still being stored. Try again shortly.');
+
+    expect(app(BundleStore::class)->versions('widgets'))->toBe([]);
+
+    // Once the other delivery is done, the same signed request is taken.
+    $lock->release();
+
+    webhook($this, 'bundle', $body, $signature)->assertOk();
 });
 
 it('slows down a sender whose requests it refuses, but never one that signs them', function () {
