@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\File;
@@ -124,6 +125,44 @@ it('refuses unsigned, expired and misdirected requests', function () {
     webhook($this, 'dance', '{}')->assertUnprocessable();
 
     Storage::disk('local')->assertMissing('index/widgets/versions.json');
+});
+
+it('takes each signed request only once', function () {
+    docsSite($this);
+
+    $old = bundleOf(TestCase::fixture('widgets/1.3.x'), 'widgets', '2.x')->encode();
+    $new = bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode();
+    $captured = Signature::sign($old, 'secret');
+
+    webhook($this, 'bundle', $old, $captured)->assertOk();
+    webhook($this, 'bundle', $new)->assertOk();
+
+    // Sent again while fresh, a captured upload can't roll the version back.
+    webhook($this, 'bundle', $old, $captured)->assertConflict();
+    $this->get('/docs/widgets')->assertOk()->assertSee('Widgets 2.x');
+
+    // A request signed anew goes through.
+    webhook($this, 'bundle', $old, Signature::sign($old, 'secret', time() - 1))->assertOk();
+});
+
+it('takes a signed request again after it failed on the server', function () {
+    docsSite($this);
+    config(['index.projects.gizmos' => [
+        'source' => ['driver' => 'git', 'url' => 'git@github.com:acme/gizmos.git'],
+        'versions' => ['2.x' => ['ref' => 'main']],
+    ]]);
+
+    $body = (string) json_encode(['project' => 'gizmos']);
+    $signature = Signature::sign($body, 'secret');
+
+    $bus = Mockery::mock(Dispatcher::class);
+    $bus->shouldReceive('dispatch')->once()->andThrow(new RuntimeException('The queue is down.'));
+    $bus->shouldReceive('dispatch')->once()->andReturnNull();
+    $this->app->instance(Dispatcher::class, $bus);
+
+    webhook($this, 'pull', $body, $signature)->assertServerError();
+    webhook($this, 'pull', $body, $signature)->assertStatus(202);
+    webhook($this, 'pull', $body, $signature)->assertConflict();
 });
 
 it('refuses bundles larger than the size limit', function () {

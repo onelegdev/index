@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Onelegdev\Index\Http\Controllers;
 
 use Illuminate\Contracts\Bus\Dispatcher;
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
@@ -28,7 +30,8 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  * Every request must be signed: with a project's own secret
  * (`source.secret`) for that project, or with the global secret
  * (`index.webhook.secret`) for every project that has none. A leaked
- * secret then reaches only the projects it signs for.
+ * secret then reaches only the projects it signs for. Each Index
+ * signature is accepted once, so a captured request can't be replayed.
  */
 final class WebhookController
 {
@@ -36,6 +39,7 @@ final class WebhookController
         private readonly Index $index,
         private readonly BundleStore $store,
         private readonly Dispatcher $bus,
+        private readonly CacheFactory $cache,
     ) {}
 
     public function __invoke(Request $request): JsonResponse
@@ -77,6 +81,34 @@ final class WebhookController
             return $this->answer(401, 'The request is not signed with a webhook secret, or the signature has expired.');
         }
 
+        // Index's signatures carry a timestamp, so each one is taken once
+        // while it is fresh: a captured upload can't be sent again to roll a
+        // version back. GitHub signs only the body, and its delivery id isn't
+        // signed, so its pushes aren't deduplicated; replaying one only
+        // queues a pull, which skips refs whose commit is already stored.
+        $replayKey = $github === null ? $this->claim((string) $request->headers->get(Signature::HEADER)) : null;
+
+        if ($replayKey === false) {
+            return $this->answer(409, 'This signed request has already been received. Sign each request anew.');
+        }
+
+        $response = null;
+
+        try {
+            return $response = $this->handle($request, $body, $github, $allowed);
+        } finally {
+            // A request that failed on the server may be sent again as it was.
+            if (is_string($replayKey) && ($response === null || $response->getStatusCode() >= 500)) {
+                $this->cache()->forget($replayKey);
+            }
+        }
+    }
+
+    /**
+     * @param  list<string>  $allowed
+     */
+    private function handle(Request $request, string $body, ?string $github, array $allowed): JsonResponse
+    {
         try {
             return match ($github ?? $request->headers->get('X-Index-Event')) {
                 'bundle' => $this->bundle($body, $allowed),
@@ -93,6 +125,25 @@ final class WebhookController
         } catch (InvalidArgumentException $e) {
             return $this->answer(422, $e->getMessage());
         }
+    }
+
+    /**
+     * Records a verified Index signature for as long as it is fresh, and
+     * returns its cache key, or false when it was recorded before.
+     */
+    private function claim(string $header): string|false
+    {
+        $key = 'index:webhook:'.hash('sha256', trim($header));
+
+        // A timestamp is accepted up to the tolerance on either side of now.
+        return $this->cache()->add($key, true, 2 * Signature::TOLERANCE + 1) ? $key : false;
+    }
+
+    private function cache(): Repository
+    {
+        $store = config('index.cache.store');
+
+        return $this->cache->store(is_string($store) && $store !== '' ? $store : null);
     }
 
     /**

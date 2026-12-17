@@ -35,6 +35,8 @@ A `disk` project serves the versions it receives, so its config needs no `versio
 
 The webhook listens at `POST /index/webhook` (`index.webhook.path`) once the secret is set. Every request must be signed with the secret, so it needs no session or CSRF token.
 
+`index:publish` signs each request with the current time. The webhook refuses a signature that is more than five minutes off, and takes each one only once, so a captured upload can't be sent again to roll a version back. It answers a repeated signature with `409`, unless the first request failed on the server. The record lives in the cache store, so servers behind a load balancer need a shared one, such as Redis or the database. GitHub signs only the body of its push events, so they aren't deduplicated. Sending one again only queues a pull, which skips refs whose commit is already stored.
+
 ### A secret per project
 
 `INDEX_WEBHOOK_SECRET` signs for every project, so a secret that leaks from one package's CI could publish to all of them. Give a project its own secret to keep it apart:

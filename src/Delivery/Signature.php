@@ -8,9 +8,10 @@ namespace Onelegdev\Index\Delivery;
  * Signs and verifies webhook requests with the shared secret.
  *
  * Index's own requests send `X-Index-Signature: t={timestamp},v1={hmac}`,
- * an HMAC-SHA256 of the timestamp and body, and are refused once they are
- * five minutes old, so a captured upload can't be replayed. GitHub's push
- * webhooks send `X-Hub-Signature-256: sha256={hmac}` of the body alone.
+ * an HMAC-SHA256 of the timestamp and body. They are refused once they are
+ * five minutes off, and the webhook takes each one only once, so a captured
+ * upload can't be replayed. GitHub's push webhooks send
+ * `X-Hub-Signature-256: sha256={hmac}` of the body alone.
  */
 final class Signature
 {

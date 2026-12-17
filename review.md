@@ -4,11 +4,11 @@ Granskning av `onelegdev/index` på grenen `checks`, 17 december 2026. Den omfat
 
 **Läge vid granskningen:** PHPStan (nivå 7), Pint och alla 356 Pest-tester går igenom. Arkitekturen är genomtänkt: betrodd och obetrodd rendering hålls isär, webhooks är signerade, Livewire-egenskaper är `#[Locked]` och arch-tester skyddar lagergränserna.
 
-Prioritet: 🔴 hög · 🟠 medel · 🟢 låg.
+Prioritet: 🔴 hög · 🟠 medel · 🟢 låg. Åtgärdade punkter är bockade och överstrukna: ✅ ~~1.1~~.
 
 ## Börja här
 
-- **1.1** XSS via `pinned`-länkar i `docs.yaml` (säkerhet).
+- ✅ ~~**1.1** XSS via `pinned`-länkar i `docs.yaml` (säkerhet).~~
 - **2.1** `PullDocs` tappar pushar som kommer under en pågående pull (korrekthet).
 - **3.1** `registerExamples()` körs vid varje request i hela värdappen (prestanda).
 - **3.2** `PathSource::fingerprint()` går igenom hela katalogträdet vid varje request (prestanda).
@@ -17,16 +17,16 @@ Alla fyra är små ändringar med stor effekt.
 
 ## 1. Säkerhet
 
-- 1.1 🔴 **XSS via `pinned`-länkar.** URL:en från `docs.yaml` sparas utan kontroll av schemat ([Loader.php:355](src/Content/Loader.php#L355)) och skrivs direkt i `href` i sidebaren, i både default- och Flux-kitet. För git- och disk-projekt, som är obetrodda, ger `url: "javascript:…"` lagrad XSS.
+- ✅ ~~1.1 🔴 **XSS via `pinned`-länkar.**~~ *Åtgärdat i `00290ef` (#18).* URL:en från `docs.yaml` sparas utan kontroll av schemat ([Loader.php:355](src/Content/Loader.php#L355)) och skrivs direkt i `href` i sidebaren, i både default- och Flux-kitet. För git- och disk-projekt, som är obetrodda, ger `url: "javascript:…"` lagrad XSS.
   *Åtgärd:* tillåt bara `http`, `https` och relativa länkar, och lägg till ett regressionstest.
-- 1.2 🟠 **Öppen omdirigering.** `redirects` och `redirect_from` får peka på vilken extern URL som helst ([PageController.php:54](src/Http/Controllers/PageController.php#L54)).
+- ✅ ~~1.2 🟠 **Öppen omdirigering.**~~ *Åtgärdat i `66f1b77`.* `redirects` och `redirect_from` får peka på vilken extern URL som helst ([PageController.php:54](src/Http/Controllers/PageController.php#L54)).
   *Åtgärd:* blockera externa mål för obetrodda projekt, eller begränsa dem till en lista över tillåtna värdar.
-- 1.3 🟠 **En enda webhook-hemlighet för alla projekt.** Om ett pakets CI läcker hemligheten kan den användas för att publicera till alla projekt på docs-sajten. Med `trusted: true` på ett disk-projekt kan den dessutom köra PHP och Blade på servern.
+- ✅ ~~1.3 🟠 **En enda webhook-hemlighet för alla projekt.**~~ *Åtgärdat i `a99ed09`.* Om ett pakets CI läcker hemligheten kan den användas för att publicera till alla projekt på docs-sajten. Med `trusted: true` på ett disk-projekt kan den dessutom köra PHP och Blade på servern.
   *Åtgärd:* inför hemligheter per projekt och dokumentera tydligt att hemligheten i det fallet ger kodkörning.
-- 1.4 🟠 **Ingen gräns för uppackning.** `gzdecode()` körs utan maxlängd ([Bundle.php:109](src/Sources/Bundle.php#L109)), vilket öppnar för en gzip-bomb. Hela bundlen hålls också i minnet.
+- ✅ ~~1.4 🟠 **Ingen gräns för uppackning.**~~ *Åtgärdat i `86ad640`.* `gzdecode()` körs utan maxlängd ([Bundle.php:109](src/Sources/Bundle.php#L109)), vilket öppnar för en gzip-bomb. Hela bundlen hålls också i minnet.
   *Åtgärd:* sätt en maxstorlek som går att konfigurera, både för request-kroppen och för den uppackade datan.
-- 1.5 🟢 **Replay.** GitHub-signaturer har ingen tidsstämpel ([Signature.php:43](src/Delivery/Signature.php#L43)), och Index egna signaturer kan spelas upp igen inom fem minuter.
-  *Åtgärd:* avduplicera på `X-GitHub-Delivery` eller en nonce i cachen.
+- ✅ ~~1.5 🟢 **Replay.**~~ *Åtgärdat.* Index egna signaturer kunde spelas upp igen inom fem minuter. Den verkliga risken var att en uppfångad bundle skickades igen efter en nyare och rullade tillbaka versionen. Webhooken sparar nu varje signatur i cachen medan den är giltig och svarar `409` om den kommer igen. Om den första requesten gav 5xx släpps signaturen, så att ett nytt försök med samma request går igenom.
+  GitHub-signaturer avdupliceras inte: `X-GitHub-Delivery` ingår inte i signaturen och kan bytas ut fritt, och en uppspelad push köar bara en pull, som hoppar över commits som redan är lagrade. Throttle (1.7) begränsar resten.
 - 1.6 🟢 **Playground kontrollerar inte `viewIndex` vid uppdateringar.** Search gör det, men [Playground.php](src/Livewire/Playground.php) inte. LiveReload saknar också ett skydd på serversidan som bara tillåter local-miljön.
 - 1.7 🟢 **Ingen rate limiting.** Varken sök, `llms-full.txt`, sitemap eller webhook har throttle.
 
@@ -103,5 +103,6 @@ Alla fyra är små ändringar med stor effekt.
 ## 9. Tester och CI
 
 - 9.1 🟠 **Säkerhetsfynden saknar regressionstester.** Det gäller XSS via `pinned`, omdirigering för obetrodda projekt, storleksgräns för bundles och unikhet för pulls.
+  *Delvis åtgärdat:* tester finns nu för `pinned`, omdirigeringar och storleksgränsen. Unikhet för pulls återstår (2.1).
 - 9.2 🟢 **Ingen kodtäckning i CI.** Lägg till ett jobb med `--coverage --min=…`, och prova `pest --mutate` på `Signature`, `Bundle::assertPath` och `PlaygroundProp::accept`.
 - 9.3 🟢 **Produktionens cachevägar testas sparsamt.** Testa `fingerprint`, sidcachen och manifest-cachen utanför `local`.
