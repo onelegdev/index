@@ -149,6 +149,33 @@ it('fails on malformed pinned links', function () {
     (new Loader)->load(new PathSource($this->docs));
 })->throws(InvalidContent::class, 'The [pinned] key in [docs.yaml] must be a list of links with a title and a url.');
 
+it('rejects pinned links with a scheme other than http or https', function (string $url) {
+    $this->docs = docsFolder(['docs.yaml' => 'pinned:'.PHP_EOL.'  - title: Link'.PHP_EOL.'    url: '.json_encode($url).PHP_EOL]);
+
+    (new Loader)->load(new PathSource($this->docs));
+})->with([
+    'javascript' => 'javascript:alert(1)',
+    'uppercase' => 'JavaScript:alert(1)',
+    'leading space' => ' javascript:alert(1)',
+    'tab inside' => "java\tscript:alert(1)",
+    'newline inside' => "java\nscript:alert(1)",
+    'data' => 'data:text/html,<script>alert(1)</script>',
+    'vbscript' => 'vbscript:msgbox(1)',
+])->throws(InvalidContent::class, 'must be a list of links with an http, https or relative url');
+
+it('accepts pinned links over http, https and relative urls', function (string $url) {
+    $this->docs = docsFolder(['docs.yaml' => 'pinned:'.PHP_EOL.'  - title: Link'.PHP_EOL.'    url: '.json_encode($url).PHP_EOL]);
+
+    expect((new Loader)->load(new PathSource($this->docs))->navigation->pinned[0]->url)->toBe($url);
+})->with([
+    'https' => 'https://example.com',
+    'http' => 'HTTP://example.com',
+    'protocol-relative' => '//example.com/path',
+    'absolute path' => '/changelog',
+    'relative path' => 'guide/install',
+    'fragment' => '#top',
+]);
+
 it('loads an empty manifest from a missing folder', function () {
     $manifest = (new Loader)->load(new PathSource(TestCase::fixture('missing')));
 

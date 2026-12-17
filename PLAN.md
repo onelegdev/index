@@ -24,6 +24,7 @@ This page collects what comparable tools do well and proposes how the package is
 - [§13 Dependencies](#13-dependencies)
 - [§14 Milestones](#14-milestones)
 - [§15 Decisions for you](#15-decisions-for-you)
+- [§16 Open work](#16-open-work)
 - [Sources](#sources)
 
 ## At a glance
@@ -618,6 +619,30 @@ Should a package be able to keep every version as a folder on one branch instead
   - Laravel Cloud: bucket disk configuration, whether `git` is available in its containers, and its request size limit for bundle uploads. Its filesystem is already confirmed not to persist, which is why it needs a bucket.
   - Forge: that zero-downtime deployments share `storage/` between releases.
   - Own servers: the web server's upload limits.
+
+## §16 Open work
+
+Checked against the code on 16 December 2026, after M7. `composer test` passes (356 tests, PHPStan and Pint clean). These are the places where the code doesn't yet do what this plan says.
+
+**Release**
+- Tag `v0.1.0` and publish a GitHub release named after the tag, so `update-changelog` writes the first heading (M7). The repository has no tags yet.
+
+**Promised but not built**
+- `index:install` (§12): publish config, detect the app layout and print the Tailwind `@source` line. It should also explain a layout without a `title` slot or `head` stack (risks above). The README and installation page describe these steps by hand for now.
+- `index:check` doesn't warn when a project sets `package` and no version folder matches the installed version (§5). Today it warns only about versions with examples but no snapshots.
+- Components from §7 that don't exist: `breadcrumbs`, `card`, `link-card`, `table`, `tabs`, `code-group`, `steps` and `file-tree`. With them, `::: code-group` (§5) still needs parsing; the container parser accepts only note, info, tip, warning, danger and details.
+- The Flux kit's search uses the default dialog, not `flux:modal` or `flux:command` (§7).
+- Example assertions for package test suites (`src/Testing`, §4).
+- Folder bundles in `index:publish` (D6) and the `laravel/mcp` server (§11), both deferred in M6 and M7.
+
+**Plan text that no longer matches the code**
+- §4: there is no `GitSource`; `index:pull` stores refs through `Delivery/Puller`, and both drivers read through `DiskSource`. There is no `Livewire/Example`, and the tree doesn't show `Delivery/`, `WebhookController` or `StylesheetController`.
+- §3 says rendered pages are cached in production. M6 caches them only for delivered sources, and never when Blade ran.
+- §7 lists the missing components above as if they ship.
+
+**Still to check**
+- The hosting details under the risks above, which M6 didn't check against current documentation.
+- Phiki is still 2.2.1 and still calls `mb_ereg_*`.
 
 ## Sources
 

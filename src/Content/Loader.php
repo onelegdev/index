@@ -352,6 +352,10 @@ final class Loader
                 throw InvalidContent::invalidValue('docs.yaml', 'pinned', 'a list of links with a title and a url');
             }
 
+            if (! self::isSafeLink($link['url'])) {
+                throw InvalidContent::invalidValue('docs.yaml', 'pinned', "a list of links with an http, https or relative url, not [{$link['url']}]");
+            }
+
             $config['pinned'][] = ['title' => $link['title'], 'url' => $link['url']];
         }
 
@@ -430,6 +434,22 @@ final class Loader
     public static function isUrl(string $target): bool
     {
         return str_starts_with($target, '/') || preg_match('#^[a-z][a-z0-9+.-]*://#i', $target) === 1;
+    }
+
+    /**
+     * Whether a link from docs.yaml may go into an href: http, https or a
+     * relative URL. Browsers drop control characters and whitespace before
+     * reading the scheme, so `java\tscript:` is checked as `javascript:`.
+     */
+    private static function isSafeLink(string $url): bool
+    {
+        $normalized = preg_replace('/[\x00-\x20\x7F]+/', '', $url) ?? '';
+
+        if (preg_match('#^([a-z][a-z0-9+.-]*):#i', $normalized, $matches) !== 1) {
+            return true;
+        }
+
+        return in_array(strtolower($matches[1]), ['http', 'https'], true);
     }
 
     /**
