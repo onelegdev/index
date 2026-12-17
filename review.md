@@ -10,7 +10,7 @@ Prioritet: 🔴 hög · 🟠 medel · 🟢 låg. Åtgärdade punkter är bockade
 
 - ✅ ~~**1.1** XSS via `pinned`-länkar i `docs.yaml` (säkerhet).~~
 - ✅ ~~**2.1** `PullDocs` tappar pushar som kommer under en pågående pull (korrekthet).~~
-- **3.1** `registerExamples()` körs vid varje request i hela värdappen (prestanda).
+- ✅ ~~**3.1** `registerExamples()` körs vid varje request i hela värdappen (prestanda).~~
 - **3.2** `PathSource::fingerprint()` går igenom hela katalogträdet vid varje request (prestanda).
 
 Alla fyra är små ändringar med stor effekt.
@@ -64,8 +64,8 @@ Alla fyra är små ändringar med stor effekt.
 
 ## 3. Prestanda
 
-- 3.1 🔴 **`registerExamples()` körs vid varje request i hela värdappen** ([IndexServiceProvider.php:72](src/IndexServiceProvider.php#L72)), även API-anrop. Den löser versioner, läser bundles och kan materialisera filer till disk.
-  *Åtgärd:* begränsa den till Livewire-uppdateringar och Index egna routes.
+- ✅ ~~3.1 🔴 **`registerExamples()` körs vid varje request i hela värdappen** ([IndexServiceProvider.php:72](src/IndexServiceProvider.php#L72)), även API-anrop. Den löser versioner, läser bundles och kan materialisera filer till disk.~~ *Åtgärdat.* Fyndet stämde, och det gällde också varje artisan-kommando och kö-jobb. Hooken i `booted` gick igenom varje betrott projekt, löste dess versioner (för path-källor med en genomgång av katalogträdet, jfr 3.2) och skrev levererade exempel till disk, även när requesten inte rörde docs.
+  Registreringen behövs bara när Livewire ska hitta en exempelkomponent igen i en update-request. En sida, playgrounden, `index:check` och `index:snapshot` registrerar redan sin version själva via `examples()`. Att begränsa till Index egna routes, som granskningen föreslog, hade inte räckt, eftersom update-requesten går till Livewires route. Index lyssnar nu på Livewires `request`-hook, som körs innan någon komponent hydreras, och läser komponentnamnen ur payloaden. Bara projekt vars namnrymd (`index-widgets-…`) ett namn kan höra till registreras. Namnen kommer från snapshots som inte är verifierade än, men de väljer bara vilka projekt som registreras, aldrig vad som körs, och snapshotens checksumma kontrolleras som vanligt. Övriga requests, Livewire-uppdateringar av appens egna komponenter, sökningen och kommandon laddar inga docs. Det fungerar också bättre under Octane, där `booted` bara körs en gång per worker. Regressionstester skickar en riktig update-request till en nybootad app och visar att varken vanliga requests eller andra komponenters uppdateringar registrerar något.
 - 3.2 🔴 **`PathSource::fingerprint()` går igenom hela katalogträdet och kör `stat` på varje fil vid varje request** ([PathSource.php:87](src/Sources/PathSource.php#L87)). Versionsmenyn laddar dessutom manifestet för varje version, så det blir N genomgångar per sidvisning.
   *Åtgärd:* lita på `index:cache` i produktion, till exempel med en flagga `index.cache.watch` som är av utanför local.
 - 3.3 🟠 **Sidor från path-källor cachas aldrig** ([Index.php:343](src/Index.php#L343)). Phiki-highlighting körs vid varje request.

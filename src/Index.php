@@ -459,15 +459,28 @@ class Index
     }
 
     /**
-     * Registers the namespaces of every live version's examples, so Livewire
-     * finds their components again when a reader interacts with them.
-     * Projects whose config or docs are invalid, or whose storage disk
-     * can't be reached, are skipped here; their pages report the problem.
+     * Registers the namespaces of live versions' examples, so Livewire finds
+     * their components again when a reader interacts with them. Given the
+     * names of the components in a Livewire update request, only projects
+     * whose namespace one of them could be in are registered; without names,
+     * every project is. Projects whose config or docs are invalid, or whose
+     * storage disk can't be reached, are skipped here; their pages report
+     * the problem.
+     *
+     * @param  list<string>|null  $components
      */
-    public function registerExamples(): void
+    public function registerExamples(?array $components = null): void
     {
+        if ($components === []) {
+            return;
+        }
+
         foreach ($this->projects() as $project) {
             if (! $project->trusted) {
+                continue;
+            }
+
+            if ($components !== null && ! self::ownsAnyComponent($project, $components)) {
                 continue;
             }
 
@@ -491,6 +504,52 @@ class Index
     public static function namespace(Project $project, ?Version $version): string
     {
         return 'index-'.Str::slug($project->handle.($version === null ? '' : ' '.str_replace('.', ' ', $version->label)));
+    }
+
+    /**
+     * The component names in the payload of a Livewire update request. The
+     * snapshots aren't verified yet, so a name only picks which projects to
+     * register, never what runs.
+     *
+     * @return list<string>
+     */
+    public static function componentNames(mixed $components): array
+    {
+        $names = [];
+
+        foreach (is_array($components) ? $components : [] as $component) {
+            $snapshot = is_array($component) && is_string($component['snapshot'] ?? null)
+                ? json_decode($component['snapshot'], true)
+                : null;
+            $name = is_array($snapshot) && is_array($snapshot['memo'] ?? null) ? ($snapshot['memo']['name'] ?? null) : null;
+
+            if (is_string($name)) {
+                $names[] = $name;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Whether one of the components could live in a namespace of the
+     * project's examples, such as `index-widgets-2-x::counter`. A handle
+     * that another one starts with may match too, which only registers
+     * one project more than needed.
+     *
+     * @param  list<string>  $components
+     */
+    private static function ownsAnyComponent(Project $project, array $components): bool
+    {
+        $prefix = self::namespace($project, null);
+
+        foreach ($components as $component) {
+            if (str_starts_with($component, $prefix.'::') || str_starts_with($component, $prefix.'-')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function register(string $namespace, string $path): void

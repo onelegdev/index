@@ -72,8 +72,12 @@ class IndexServiceProvider extends ServiceProvider
         // Search and the webhook are out of reach of an app's route middleware.
         $this->app->make(RateLimits::class)->define();
 
-        // Livewire must find live examples again on every request that updates one.
-        $this->app->booted(fn () => $this->app->make(Index::class)->registerExamples());
+        // Livewire must find a live example again when a reader updates it.
+        // Only update requests need that, and only for the projects whose
+        // components they carry, so other requests never load docs.
+        Livewire::listen('request', function (mixed $components): void {
+            $this->app->make(Index::class)->registerExamples(Index::componentNames($components));
+        });
 
         if (! $this->app->runningInConsole()) {
             return;

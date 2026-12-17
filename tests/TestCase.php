@@ -12,6 +12,14 @@ use Orchestra\Testbench\TestCase as Orchestra;
 
 abstract class TestCase extends Orchestra
 {
+    /**
+     * Index projects the app is configured with before it boots, for the
+     * next refreshApplication().
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    public array $projectsAtBoot = [];
+
     protected function getPackageProviders($app): array
     {
         return [
@@ -36,6 +44,10 @@ abstract class TestCase extends Orchestra
 
         // Search indexes live in the cache; a fresh Testbench skeleton has no cache table.
         $app['config']->set('cache.default', 'array');
+
+        if ($this->projectsAtBoot !== []) {
+            $app['config']->set('index.projects', $this->projectsAtBoot);
+        }
     }
 
     /**
