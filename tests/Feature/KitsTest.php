@@ -139,6 +139,21 @@ it('rejects a kit that does not exist', function () {
     expect(fn () => $this->get('/docs/widgets'))->toThrow(InvalidArgumentException::class, 'The Index kit [mary] does not exist');
 });
 
+it('finds a kit by its folder alone', function () {
+    $root = appViews(['kits/acme/callout.blade.php' => '<aside>{{ $slot }}</aside>']);
+
+    $resolver = app(KitResolver::class);
+
+    expect($resolver->using('acme', fn (): string => $resolver->current()))->toBe('acme')
+        ->and($resolver->using('default', fn (): string => $resolver->current()))->toBe('default');
+
+    foreach (['', '.', '..', 'acme/..', '../kits/acme', 'kits'] as $kit) {
+        expect(fn () => $resolver->ensureExists($kit))->toThrow(InvalidArgumentException::class, 'does not exist');
+    }
+
+    File::deleteDirectory($root);
+});
+
 it('reports an unknown kit in index:check', function () {
     $this->withProjects(kitWidgets('mary'));
 

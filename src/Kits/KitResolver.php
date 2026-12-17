@@ -128,9 +128,32 @@ final class KitResolver
             throw new InvalidArgumentException('The [flux] kit of Index needs livewire/flux: run `composer require livewire/flux`.');
         }
 
-        if (! in_array($kit, $this->kits(), true)) {
+        if (! $this->exists($kit)) {
             throw new InvalidArgumentException("The Index kit [{$kit}] does not exist. Run `php artisan index:kit {$kit}` to scaffold it.");
         }
+    }
+
+    /**
+     * Whether a kit exists, without listing every kit: every page and search
+     * renders inside `using()`, and the default kit needs no lookup at all.
+     */
+    private function exists(string $kit): bool
+    {
+        if ($kit === self::DEFAULT) {
+            return true;
+        }
+
+        if (in_array($kit, ['', '.', '..'], true) || $kit !== basename($kit)) {
+            return false;
+        }
+
+        foreach ($this->paths() as $path) {
+            if (is_dir($path.'/kits/'.$kit)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function fluxInstalled(): bool
@@ -203,17 +226,28 @@ final class KitResolver
      */
     private function folders(): array
     {
-        $finder = $this->views->getFinder();
-        $paths = $finder instanceof FileViewFinder ? ($finder->getHints()['index'] ?? []) : [];
         $folders = [];
 
-        foreach ($paths as $path) {
+        foreach ($this->paths() as $path) {
             foreach (glob($path.'/kits/*', GLOB_ONLYDIR) ?: [] as $folder) {
                 $folders[] = $folder;
             }
         }
 
         return $folders;
+    }
+
+    /**
+     * The view paths of the `index` namespace: the app's published views,
+     * then this package's.
+     *
+     * @return list<string>
+     */
+    private function paths(): array
+    {
+        $finder = $this->views->getFinder();
+
+        return $finder instanceof FileViewFinder ? array_values($finder->getHints()['index'] ?? []) : [];
     }
 
     /**
