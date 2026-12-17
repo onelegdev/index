@@ -226,7 +226,12 @@ final class WebhookController
 
             try {
                 $refs = Puller::refs($project);
-            } catch (InvalidArgumentException) {
+            } catch (InvalidArgumentException $e) {
+                // The project's refs are misconfigured, so the push can't be
+                // matched. Report it instead of answering "no version", and
+                // still queue the other projects of the repository.
+                report($e);
+
                 continue;
             }
 

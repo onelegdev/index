@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
+use Onelegdev\Index\Content\InvalidContent;
 use Onelegdev\Index\Examples\ExampleMode;
 use Onelegdev\Index\Examples\ExampleResolver;
 use Onelegdev\Index\Tests\TestCase;
@@ -119,6 +121,20 @@ it('registers only the projects whose examples an update request carries', funct
     expect(app('view')->getFinder()->getHints())->toHaveKey('index-widgets-2-x')->not->toHaveKey('index-handbook');
 
     Livewire::test('index-widgets-2-x::counter')->call('increment')->assertSee('Clicked 1 times');
+});
+
+it('reports a project whose docs break while registering an update request and still registers the others', function () {
+    Exceptions::fake();
+    config(['index.projects' => [
+        ...widgets(),
+        'broken' => ['source' => ['driver' => 'path', 'path' => docsFolder(['docs.yaml' => "versions: [\n", 'index.md' => '# Broken'])]],
+    ]]);
+
+    app(ExampleResolver::class)->registerLive(['index-broken::counter', 'index-widgets-2-x::counter']);
+
+    // Without the report, the update would fail only with "component not found".
+    Exceptions::assertReported(fn (InvalidContent $e): bool => str_contains($e->getMessage(), 'docs.yaml'));
+    expect(app('view')->getFinder()->getHints())->toHaveKey('index-widgets-2-x');
 });
 
 it('shows snapshots for versions that are not installed', function () {

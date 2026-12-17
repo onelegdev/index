@@ -9,6 +9,7 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
@@ -512,6 +513,28 @@ it('queues pulls when asked and when GitHub reports a push', function () {
         'HTTP_X_GITHUB_EVENT' => 'ping',
         'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', '{}', 'secret'),
     ], content: '{}')->assertOk();
+});
+
+it('reports a project whose refs are misconfigured on a GitHub push and still queues the others', function () {
+    Bus::fake();
+    Exceptions::fake();
+    docsSite($this);
+    config(['index.projects.gizmos' => [
+        'source' => ['driver' => 'git', 'url' => 'https://github.com/acme/gizmos.git'],
+        'versions' => ['2.x' => ['ref' => 'main']],
+    ], 'index.projects.gadgets' => [
+        'source' => ['driver' => 'git', 'url' => 'https://github.com/acme/gizmos.git', 'path' => 'gadgets'],
+        'versions' => ['2.x' => ['ref' => '--upload-pack=x']],
+    ]]);
+
+    $this->call('POST', '/index/webhook', server: [
+        'HTTP_X_GITHUB_EVENT' => 'push',
+        'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body = (string) json_encode(['ref' => 'refs/heads/main', 'repository' => ['clone_url' => 'https://github.com/acme/gizmos.git']]), 'secret'),
+        'CONTENT_TYPE' => 'application/json',
+    ], content: $body)->assertStatus(202)->assertJson(['projects' => ['gizmos']]);
+
+    Bus::assertDispatchedTimes(PullDocs::class, 1);
+    Exceptions::assertReported(fn (InvalidArgumentException $e): bool => str_contains($e->getMessage(), '[gadgets]'));
 });
 
 it('runs the examples of the installed version and shows snapshots for the others', function () {

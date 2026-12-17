@@ -150,8 +150,12 @@ Alla fyra var små ändringar med stor effekt.
   - `WebhookController` läser den globala hemligheten med `config()` därför att bara webhooken och `index:publish` använder den. Att injicera config, eller att låta registret äga en nyckel som bara signaturkontrollen behöver, hade inte ändrat beteendet.
 
   Ett verkligt fel låg ändå bakom fyndet. Villkoret för "local" fanns på tre ställen: `Index::isLocal()` styr cachningen (3.2, 3.3), och `PageController` och `LiveReload` skrev egna kopior med `app()->environment('local')`. 1.6 bygger på att sidan och komponenten använder samma villkor, och planen (§3, §10) kopplar live reload till att inget cachas. Därför får inte de två villkoren glida isär. Villkoret finns nu på ett ställe, `Index::liveReloads()`. Sidan och komponenten frågar den, och den bygger på `isLocal()`. De befintliga testerna i `LiveReloadTest` täcker båda sidorna.
-- 5.5 🟢 **Breda `catch (Throwable)` som sväljer fel tyst** ([Index.php:449](src/Index.php#L449)).
-  *Åtgärd:* anropa åtminstone `report($e)`.
+- ✅ ~~5.5 🟢 **Breda `catch (Throwable)` som sväljer fel tyst** ([Index.php:449](src/Index.php#L449)).~~ *Åtgärdat.* Fyndet stämde för det fall som nämns, och ett smalare fall fanns i webhooken. Catchen flyttade med exempeldelen till `ExampleResolver::registerLive()` i 5.1. Den körs i Livewire-hooken (3.1) och hoppade tyst över ett projekt vars docs inte gick att läsa eller vars storage disk inte svarade. Uppdateringen misslyckades sedan med Livewires "component not found", och den verkliga orsaken syntes ingenstans. Det går emot planens tanke att fel ska synas (§5).
+  - `registerLive()` rapporterar nu felet med `report($e)` och fortsätter med nästa projekt. Att kasta vidare hade varit fel: en request kan bära komponenter från flera projekt, och ett prefix kan matcha ett projekt för mycket (3.1), så ett trasigt projekt hade fällt uppdateringar av ett annat. Projekt med ogiltig config finns inte i registret (2.4).
+  - GitHubs push-event hoppade tyst över ett git-projekt vars refs inte gick att läsa, och svarade "No version is on that ref." Det rapporteras nu, och övriga projekt i samma repo köas som förut.
+  - Övriga breda catch-block sväljer inget. `index:check`, `index:cache`, `index:pull` och `index:publish` skriver ut felet och misslyckas. Smala catch-block, till exempel i `LiveReload`, `index:clear` och `Index::forget()`, fångar förväntade fel som syns på annat sätt, till exempel på sidan.
+
+  Regressionstester visar att båda felen rapporteras och att övriga projekt fortfarande registreras och köas.
 - 5.6 🟢 **Webhook-controllern gör allt.**
   *Åtgärd:* bryt ut signaturkontrollen till en middleware (`VerifyIndexSignature`) och varje event till en egen action-klass.
 - 5.7 🟢 **Logik i vyn.** [page.blade.php](resources/views/page.blade.php) har ett `@php`-block som räknar ut flikar och persist-nycklar.

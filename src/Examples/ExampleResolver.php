@@ -90,9 +90,11 @@ final readonly class ExampleResolver
      * their components again when a reader interacts with them. Given the
      * names of the components in a Livewire update request, only projects
      * whose namespace one of them could be in are registered; without names,
-     * every project is. Projects whose config or docs are invalid, or whose
-     * storage disk can't be reached, are skipped here; their pages report
-     * the problem.
+     * every project is. A project whose docs are invalid, or whose storage
+     * disk can't be reached, is reported and skipped, so the others still
+     * register; without the report, the update would fail only with
+     * Livewire's "component not found". Projects with invalid config are
+     * never in the registry.
      *
      * @param  list<string>|null  $components
      */
@@ -118,8 +120,8 @@ final readonly class ExampleResolver
                 if (! $versions->isVersioned() || $live !== null) {
                     $this->resolve($project, $live);
                 }
-            } catch (Throwable) {
-                continue;
+            } catch (Throwable $e) {
+                report($e);
             }
         }
     }
