@@ -8,6 +8,7 @@ use Illuminate\Support\Str;
 use League\CommonMark\Extension\FrontMatter\Data\SymfonyYamlFrontMatterParser;
 use League\CommonMark\Extension\FrontMatter\Exception\InvalidFrontMatterException;
 use League\CommonMark\Extension\FrontMatter\FrontMatterParser;
+use League\CommonMark\Extension\FrontMatter\Input\MarkdownInputWithFrontMatter;
 use Onelegdev\Index\Sources\Source;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
@@ -103,14 +104,26 @@ final class Loader
         return false;
     }
 
-    private function page(Source $source, string $file): Page
+    /**
+     * The Markdown of one page without its frontmatter.
+     */
+    public function body(Source $source, string $file): string
+    {
+        return $this->parse($source, $file)->getContent();
+    }
+
+    private function parse(Source $source, string $file): MarkdownInputWithFrontMatter
     {
         try {
-            $parsed = (new FrontMatterParser(new SymfonyYamlFrontMatterParser))->parse($source->get($file));
+            return (new FrontMatterParser(new SymfonyYamlFrontMatterParser))->parse($source->get($file));
         } catch (InvalidFrontMatterException $e) {
             throw InvalidContent::unreadable($file, $e->getMessage());
         }
+    }
 
+    private function page(Source $source, string $file): Page
+    {
+        $parsed = $this->parse($source, $file);
         $data = $parsed->getFrontMatter() ?? [];
 
         if (! is_array($data)) {

@@ -40,7 +40,7 @@ final readonly class Snapshotter
             }
 
             foreach ($this->index->manifest($project, $version)->pages as $page) {
-                foreach ($this->renderer->liveBlocks($page->body) as $code) {
+                foreach ($this->renderer->liveBlocks($page->body()) as $code) {
                     $snapshots[ExampleRepository::snapshotPath(ExampleRepository::liveKey($code))] = ExampleRepository::clean(BladeCompiler::render($code));
                 }
             }

@@ -7,6 +7,7 @@ namespace Onelegdev\Index\Search;
 use Illuminate\Contracts\Cache\Factory as Cache;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Contracts\Config\Repository as Config;
+use Onelegdev\Index\Cache\Chunked;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Markdown\Renderer;
 use Onelegdev\Index\Projects\Project;
@@ -32,8 +33,8 @@ final readonly class Indexer
      */
     public function sections(Project $project, ?Version $version): array
     {
-        $fingerprint = $this->index->source($project, $version)->fingerprint();
-        $cached = $this->store()->get(self::key($project, $version));
+        $fingerprint = $this->index->fingerprint($project, $version);
+        $cached = Chunked::get($this->store(), self::key($project, $version));
 
         if (! is_array($cached) || ($cached['fingerprint'] ?? null) !== $fingerprint || ! is_array($cached['sections'] ?? null)) {
             return $this->build($project, $version, $fingerprint);
@@ -42,17 +43,14 @@ final readonly class Indexer
         $sections = [];
 
         foreach ($cached['sections'] as $section) {
-            if (! is_array($section)) {
+            $section = is_array($section) ? self::hydrate($section) : null;
+
+            // An index cached before its words were stored is built again.
+            if ($section === null) {
                 return $this->build($project, $version, $fingerprint);
             }
 
-            $sections[] = new Section(
-                slug: (string) $section['slug'],
-                title: (string) $section['title'],
-                heading: isset($section['heading']) ? (string) $section['heading'] : null,
-                anchor: isset($section['anchor']) ? (string) $section['anchor'] : null,
-                text: (string) $section['text'],
-            );
+            $sections[] = $section;
         }
 
         return $sections;
@@ -65,23 +63,23 @@ final readonly class Indexer
      */
     public function build(Project $project, ?Version $version, ?string $fingerprint = null): array
     {
-        $fingerprint ??= $this->index->source($project, $version)->fingerprint();
+        $fingerprint ??= $this->index->fingerprint($project, $version);
         $sections = [];
 
         foreach ($this->index->manifest($project, $version)->pages as $page) {
             $intro = $page->frontMatter->description;
 
-            foreach ($this->renderer->sections($page->body) as [$heading, $anchor, $text]) {
+            foreach ($this->renderer->sections($page->body()) as [$heading, $anchor, $text]) {
                 if ($heading === null && $intro !== null) {
                     $text = trim($intro.' '.$text);
                 }
 
-                $sections[] = new Section($page->slug, $page->title, $heading, $anchor, $text);
+                $sections[] = Section::make($page->slug, $page->title, $heading, $anchor, $text);
             }
         }
 
         // Plain arrays, because the cache store may refuse to unserialize objects.
-        $this->store()->forever(self::key($project, $version), [
+        Chunked::put($this->store(), self::key($project, $version), [
             'fingerprint' => $fingerprint,
             'sections' => array_map(fn (Section $section): array => (array) $section, $sections),
         ]);
@@ -91,12 +89,42 @@ final readonly class Indexer
 
     public function forget(Project $project, ?Version $version): void
     {
-        $this->store()->forget(self::key($project, $version));
+        Chunked::forget($this->store(), self::key($project, $version));
     }
 
     public static function key(Project $project, ?Version $version): string
     {
         return 'index:search:'.$project->handle.($version === null ? '' : ':'.$version->label);
+    }
+
+    /**
+     * @param  array<mixed>  $section
+     */
+    private static function hydrate(array $section): ?Section
+    {
+        foreach (['slug', 'title', 'text', 'titleWords', 'headingWords', 'textWords'] as $key) {
+            if (! is_string($section[$key] ?? null)) {
+                return null;
+            }
+        }
+
+        $heading = $section['heading'] ?? null;
+        $anchor = $section['anchor'] ?? null;
+
+        if (($heading !== null && ! is_string($heading)) || ($anchor !== null && ! is_string($anchor))) {
+            return null;
+        }
+
+        return new Section(
+            slug: $section['slug'],
+            title: $section['title'],
+            heading: $heading,
+            anchor: $anchor,
+            text: $section['text'],
+            titleWords: $section['titleWords'],
+            headingWords: $section['headingWords'],
+            textWords: $section['textWords'],
+        );
     }
 
     private function store(): Repository

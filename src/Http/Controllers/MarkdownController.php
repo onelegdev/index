@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Onelegdev\Index\Content\Loader;
+use Onelegdev\Index\Http\TextResponse;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Versions\VersionStatus;
 
@@ -44,19 +45,15 @@ final class MarkdownController
         }
 
         return self::response(
+            $request,
             $this->index->markdown($project, $version, $page),
             $version === null ? null : $this->index->versions($project)->status($version),
         );
     }
 
-    public static function response(string $markdown, ?VersionStatus $status = null): Response
+    public static function response(Request $request, string $markdown, ?VersionStatus $status = null): Response
     {
-        $response = response($markdown, 200, ['Content-Type' => 'text/markdown; charset=utf-8'])
-            ->setVary('Accept', false);
-
-        return $status?->isIndexable() === false
-            ? $response->header('X-Robots-Tag', 'noindex')
-            : $response;
+        return TextResponse::make($request, $markdown, 'text/markdown', $status)->setVary('Accept', false);
     }
 
     /**

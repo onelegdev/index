@@ -35,7 +35,14 @@ class IndexServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../config/index.php', 'index');
 
-        $this->app->singleton(Index::class);
+        // Remembers what it read for one request, and reads config, the gate
+        // and the container of that request: Octane and the queue worker
+        // forget scoped instances between requests and jobs.
+        $this->app->scoped(Index::class);
+
+        // Built once, because their Markdown environments and kit lookups are
+        // costly. Both hold only the shared view factory, and restore what a
+        // render changed when it ends.
         $this->app->singleton(Renderer::class);
         $this->app->singleton(KitResolver::class);
 
@@ -72,8 +79,14 @@ class IndexServiceProvider extends ServiceProvider
         // Search and the webhook are out of reach of an app's route middleware.
         $this->app->make(RateLimits::class)->define();
 
-        // Livewire must find live examples again on every request that updates one.
-        $this->app->booted(fn () => $this->app->make(Index::class)->registerExamples());
+        // Livewire must find a live example again when a reader updates it.
+        // Only update requests need that, and only for the projects whose
+        // components they carry, so other requests never load docs.
+        // Under Octane the provider keeps the worker's first app, so the
+        // registry comes from the app of the current request.
+        Livewire::listen('request', function (mixed $components): void {
+            app(Index::class)->registerExamples(Index::componentNames($components));
+        });
 
         if (! $this->app->runningInConsole()) {
             return;

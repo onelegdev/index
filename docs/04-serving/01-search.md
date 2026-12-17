@@ -10,7 +10,7 @@ Index splits each page at its level-two and level-three headings, so a result op
 
 ## The search index
 
-Search indexes are kept in Laravel's cache store, together with a fingerprint of the version's files. When a page changes, its version is indexed again on the next search, so search never shows stale results and needs nothing in local development.
+Search indexes are kept in Laravel's cache store, together with a fingerprint of the version's files. When a page changes, its version is indexed again on the next search, so search never shows stale results and needs nothing in local development. Once `index:cache` has run in production, it records that fingerprint, and changes count from the next `index:cache` (see [commands](/docs/reference/commands#indexcache-and-indexclear)).
 
 In production, build every index ahead of time. `php artisan optimize` does this for you, because Index registers its commands with it:
 

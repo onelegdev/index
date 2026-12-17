@@ -6,7 +6,7 @@ description: Every Artisan command Index adds.
 
 | Command | Where it runs | What it does |
 |---|---|---|
-| `index:cache` | Production, during `optimize` | Builds the manifest and search index of every version of every project |
+| `index:cache` | Production, during `optimize` | Builds the manifest and search index of every version of every project, and drops rendered pages |
 | `index:clear` | During `optimize:clear` | Clears cached manifests, search indexes, bundles and rendered pages |
 | `index:check {project?}` | CI | Renders every page and example and follows every internal link, failing on anything broken |
 | `index:snapshot {project} {version}` | Before a version folder stops being installed | Stores static previews of a version's examples in its `.snapshots/` folder |
@@ -17,6 +17,10 @@ description: Every Artisan command Index adds.
 ## index:cache and index:clear
 
 Index registers both with `optimize` and `optimize:clear`, so a deploy that runs `php artisan optimize` needs no extra step. `index:cache` fails on a project whose config can't be read, which stops the deploy. Everything they build lives in the cache store set by `INDEX_CACHE_STORE`, and pages rebuild on their own when docs change, so neither is needed in local development. See [search](/docs/serving/search).
+
+Cached manifests, search indexes and rendered pages, including the Markdown that `.md` URLs and `llms-full.txt` serve, are kept under a fingerprint of each version's files. Outside local development, a docs folder in your app is read at most once per request to work that fingerprint out. `index:cache` records it, and from then on requests read no folder until the next `index:cache` or `index:clear`, as `config:cache` does for config. A deploy that runs `optimize` is therefore all you need. If you change docs on a server without it, run `php artisan index:cache`. Delivered docs (`git` and `disk`) are keyed by their revision and never need this.
+
+Rendered pages also depend on your views, kits and config, so `index:cache` drops them, and a deploy renders each page once more. Pages where Blade ran, such as those with live examples, are never cached. If you change a kit or an override on a server without running `optimize`, run `php artisan index:clear`.
 
 ## index:check
 

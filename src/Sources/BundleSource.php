@@ -8,9 +8,9 @@ use Illuminate\Filesystem\Filesystem;
 use RuntimeException;
 
 /**
- * One delivered version of a project, read from its bundle in memory. The
- * fingerprint is the bundle's revision, so nothing is read from the
- * storage disk to tell whether it changed.
+ * One delivered version of a project, read from its bundle's files as they
+ * are asked for. The fingerprint is the bundle's revision, so nothing is
+ * read to tell whether it changed.
  */
 final readonly class BundleSource implements Source
 {
@@ -18,7 +18,7 @@ final readonly class BundleSource implements Source
      * @param  string  $prefix  The folder of the bundle this source is rooted at, without slashes
      */
     public function __construct(
-        public Bundle $bundle,
+        public BundleFiles $bundle,
         public string $prefix = '',
     ) {}
 
@@ -27,9 +27,7 @@ final readonly class BundleSource implements Source
         $files = [];
         $prefix = $this->prefix === '' ? '' : $this->prefix.'/';
 
-        foreach (array_keys($this->bundle->files) as $path) {
-            $path = (string) $path;
-
+        foreach ($this->bundle->paths() as $path) {
             if ($prefix === '' || str_starts_with($path, $prefix)) {
                 $files[] = substr($path, strlen($prefix));
             }
@@ -42,12 +40,12 @@ final readonly class BundleSource implements Source
 
     public function exists(string $path): bool
     {
-        return isset($this->bundle->files[$this->path($path)]);
+        return $this->bundle->has($this->path($path));
     }
 
     public function get(string $path): string
     {
-        return $this->bundle->files[$this->path($path)]
+        return $this->bundle->get($this->path($path))
             ?? throw new RuntimeException("Docs file [{$path}] does not exist in {$this->bundle->project} {$this->bundle->version}.");
     }
 

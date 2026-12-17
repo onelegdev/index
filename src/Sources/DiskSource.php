@@ -39,9 +39,9 @@ final readonly class DiskSource implements Source
      */
     public function folder(string $path): Source
     {
-        $bundle = $this->store->bundle($this->project, trim($path, '/'));
+        $files = $this->store->files($this->project, trim($path, '/'));
 
-        return $bundle === null ? new self($this->store, $this->project) : new BundleSource($bundle);
+        return $files === null ? new self($this->store, $this->project) : new BundleSource($files);
     }
 
     /**

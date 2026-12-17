@@ -16,7 +16,7 @@ final class CacheCommand extends Command
 {
     protected $signature = 'index:cache';
 
-    protected $description = 'Build the manifest and search index of every version of every project; runs as part of optimize';
+    protected $description = 'Build the manifest and search index of every version of every project and drop rendered pages; runs as part of optimize';
 
     public function handle(Index $index, Indexer $indexer): int
     {
@@ -28,11 +28,15 @@ final class CacheCommand extends Command
             $failed = true;
         }
 
+        // A deploy may change views, kits or config, which rendered pages depend on.
+        $index->flushPages();
+
         foreach ($index->projects() as $project) {
             try {
                 $versions = $index->versions($project);
 
                 foreach ($versions->isVersioned() ? $versions->all() : [null] as $version) {
+                    $index->recordFingerprint($project, $version);
                     $index->manifest($project, $version);
                     $indexer->build($project, $version);
                     $built++;

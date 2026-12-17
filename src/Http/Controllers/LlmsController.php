@@ -11,6 +11,7 @@ use Onelegdev\Index\Content\Manifest;
 use Onelegdev\Index\Content\NavigationGroup;
 use Onelegdev\Index\Content\NavigationItem;
 use Onelegdev\Index\Content\NavigationTab;
+use Onelegdev\Index\Http\TextResponse;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Versions\Version;
@@ -53,11 +54,7 @@ final class LlmsController
         $text = $full ? $this->full($project, $version, $manifest) : $this->list($project, $version, $manifest);
         $status = $version === null ? null : $versions->status($version);
 
-        $response = response($text, 200, ['Content-Type' => 'text/plain; charset=utf-8']);
-
-        return $status?->isIndexable() === false
-            ? $response->header('X-Robots-Tag', 'noindex')
-            : $response;
+        return TextResponse::make($request, $text, 'text/plain', $status);
     }
 
     private function list(Project $project, ?Version $version, Manifest $manifest): string

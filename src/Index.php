@@ -13,8 +13,11 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
+use Illuminate\View\Factory as ViewFactory;
+use Illuminate\View\FileViewFinder;
 use InvalidArgumentException;
 use Livewire\Livewire;
+use Onelegdev\Index\Cache\Chunked;
 use Onelegdev\Index\Content\Loader;
 use Onelegdev\Index\Content\Location;
 use Onelegdev\Index\Content\Manifest;
@@ -39,15 +42,20 @@ use Onelegdev\Index\Versions\VersionSet;
 use Throwable;
 
 /**
- * The registry of documented projects.
+ * The registry of documented projects. It is bound `scoped`, so it remembers
+ * what it read for one request, also under Octane and between queued jobs.
  */
 class Index
 {
-    /** @var array<string, true> */
-    private array $registered = [];
-
     /** @var array<string, Manifest> */
     private array $manifests = [];
+
+    /**
+     * Each project's versions, for this request: see versions().
+     *
+     * @var array<string, VersionSet>
+     */
+    private array $versionSets = [];
 
     public function __construct(
         private readonly Repository $config,
@@ -124,11 +132,19 @@ class Index
      * its docs root. Unversioned projects return an empty set. Delivered
      * projects serve the versions that have been delivered, with options
      * from their config.
+     *
+     * A page asks for them many times, so they're read once per request.
+     * forget() reads them again.
      */
     public function versions(Project|string $project): VersionSet
     {
         $project = is_string($project) ? $this->project($project) : $project;
 
+        return $this->versionSets[$project->handle] ??= $this->declareVersions($project);
+    }
+
+    private function declareVersions(Project $project): VersionSet
+    {
         if ($project->isDelivered()) {
             $options = is_array($project->versions) ? $project->versions : [];
             $declaration = [];
@@ -168,21 +184,21 @@ class Index
         }
 
         $key = self::manifestKey($project, $version);
-        $fingerprint = $source->fingerprint();
+        $fingerprint = $this->fingerprintOf($project, $version, $source);
 
         if (isset($this->manifests[$key.'|'.$fingerprint])) {
             return $this->manifests[$key.'|'.$fingerprint];
         }
 
-        $cached = $this->store()->get($key);
+        $cached = Chunked::get($this->store(), $key);
 
         if (is_array($cached) && ($cached['fingerprint'] ?? null) === $fingerprint && is_array($cached['manifest'] ?? null)) {
-            $manifest = Manifest::fromArray($cached['manifest']);
+            $manifest = Manifest::fromArray($cached['manifest'], fn (string $file): string => $this->loader->body($source, $file));
         } else {
             $manifest = $this->loader->load($source);
 
             // Plain arrays, because the cache store may refuse to unserialize objects.
-            $this->store()->forever($key, ['fingerprint' => $fingerprint, 'manifest' => $manifest->toArray()]);
+            Chunked::put($this->store(), $key, ['fingerprint' => $fingerprint, 'manifest' => $manifest->toArray()]);
         }
 
         return $this->manifests[$key.'|'.$fingerprint] = $manifest;
@@ -200,6 +216,9 @@ class Index
             $this->bundles()->forget($project->handle, $version);
         }
 
+        // A delivery or pull may have added or removed versions.
+        unset($this->versionSets[$project->handle]);
+
         try {
             $versions = $this->versions($project);
             $targets = match (true) {
@@ -215,7 +234,8 @@ class Index
         $indexer = $this->container->make(Indexer::class);
 
         foreach ($targets as $target) {
-            $this->store()->forget(self::manifestKey($project, $target));
+            Chunked::forget($this->store(), self::manifestKey($project, $target));
+            $this->store()->forget(self::fingerprintKey($project, $target));
             $indexer->forget($project, $target);
         }
 
@@ -235,6 +255,64 @@ class Index
     public static function manifestKey(Project $project, ?Version $version): string
     {
         return 'index:manifest:'.$project->handle.($version === null ? '' : ':'.$version->label);
+    }
+
+    /**
+     * A fingerprint of one version's docs that changes whenever they do;
+     * cached manifests and search indexes are kept under it. Delivered docs
+     * name their revision. A folder on this server is read once per request,
+     * a stat of every file, unless `index:cache` recorded its fingerprint:
+     * that holds until the next `index:cache` or `index:clear`, as a cached
+     * config does, so a deploy that runs `optimize` reads no folder at all.
+     * Local development always reads the folder.
+     */
+    public function fingerprint(Project|string $project, Version|string|null $version = null): string
+    {
+        $project = is_string($project) ? $this->project($project) : $project;
+        $version = $this->version($project, $version);
+
+        return $this->fingerprintOf($project, $version, $this->source($project, $version));
+    }
+
+    /**
+     * Records the fingerprint of one version's folder for `fingerprint()`,
+     * read from the folder now. Delivered docs need no record.
+     */
+    public function recordFingerprint(Project $project, ?Version $version): void
+    {
+        $source = $this->source($project, $version);
+
+        if ($source instanceof PathSource) {
+            $this->store()->forever(self::fingerprintKey($project, $version), [
+                'root' => $source->root,
+                'fingerprint' => $source->fingerprint(),
+            ]);
+        }
+    }
+
+    public static function fingerprintKey(Project $project, ?Version $version): string
+    {
+        return 'index:fingerprint:'.$project->handle.($version === null ? '' : ':'.$version->label);
+    }
+
+    private function fingerprintOf(Project $project, ?Version $version, Source $source): string
+    {
+        if (! $source instanceof PathSource) {
+            return $source->fingerprint();
+        }
+
+        $local = $this->container instanceof Application && $this->container->environment('local');
+        $recorded = $local ? null : $this->store()->get(self::fingerprintKey($project, $version));
+
+        // A record from another folder, such as an earlier release's, doesn't count.
+        if (is_array($recorded) && ($recorded['root'] ?? null) === $source->root && is_string($recorded['fingerprint'] ?? null)) {
+            return $recorded['fingerprint'];
+        }
+
+        // Once per request and folder; Octane forgets it between requests.
+        $root = $source->root;
+
+        return once(fn (): string => (new PathSource($root))->fingerprint());
     }
 
     /**
@@ -341,13 +419,28 @@ class Index
     {
         $project = is_string($project) ? $this->project($project) : $project;
         $version = $this->version($project, $version);
+        $examples = $this->examples($project, $version, ExampleMode::Source);
+        $linkVersion = $version !== null && ! $this->versions($project)->isLatest($version) ? $version->label : null;
 
-        return $this->renderer->export(
-            $page->body,
-            $version !== null && ! $this->versions($project)->isLatest($version) ? $version->label : null,
-            $this->examples($project, $version, ExampleMode::Source),
-            $page->title,
-        );
+        $export = fn (): string => $this->renderer->export($page->body(), $linkVersion, $examples, $page->title);
+
+        // Cached as rendered pages are, so `llms-full.txt` doesn't parse every page on every request.
+        $key = $this->pageKey('markdown', $project, $version, $examples, $linkVersion, $page);
+
+        if ($key === null) {
+            return $export();
+        }
+
+        $cached = Chunked::get($this->store(), $key);
+
+        if (is_string($cached)) {
+            return $cached;
+        }
+
+        $markdown = $export();
+        Chunked::put($this->store(), $key, $markdown, now()->addWeek());
+
+        return $markdown;
     }
 
     /**
@@ -364,31 +457,20 @@ class Index
         $linkVersion = $version !== null && ! $versions->isLatest($version) ? $version->label : null;
 
         $render = fn (): RenderedMarkdown => $this->kits->using($project->kit, fn (): RenderedMarkdown => $this->renderer->render(
-            $page->body,
+            $page->body(),
             $project->trusted,
             $linkVersion,
             $examples,
         ));
 
-        // Delivered docs change only with their revision, so their pages are
-        // cached; pages where Blade ran render on every request.
-        if (! $examples->source instanceof BundleSource) {
+        // Pages where Blade ran are rendered on every request.
+        $key = $this->pageKey('page', $project, $version, $examples, $linkVersion, $page);
+
+        if ($key === null) {
             return $render();
         }
 
-        $generation = $this->store()->get('index:pages:generation');
-        $key = 'index:page:'.hash('xxh128', implode('|', [
-            is_string($generation) ? $generation : '',
-            $project->handle,
-            $examples->source->fingerprint(),
-            $project->kit,
-            $project->trusted ? 'trusted' : 'untrusted',
-            $examples->mode->name,
-            $linkVersion ?? '',
-            $page->slug,
-        ]));
-
-        $cached = $this->store()->get($key);
+        $cached = Chunked::get($this->store(), $key);
 
         if (is_array($cached) && ($rendered = RenderedMarkdown::fromArray($cached)) !== null) {
             return $rendered;
@@ -397,10 +479,42 @@ class Index
         $rendered = $render();
 
         if (! $rendered->live) {
-            $this->store()->put($key, $rendered->toArray(), now()->addWeek());
+            Chunked::put($this->store(), $key, $rendered->toArray(), now()->addWeek());
         }
 
         return $rendered;
+    }
+
+    /**
+     * Where one page's HTML or Markdown is cached: under the fingerprint of
+     * its version's docs, as manifests are (a delivered revision, or a
+     * folder's files), and under the generation `index:cache` and
+     * `index:clear` replace. Null in local development, which renders every
+     * request.
+     */
+    private function pageKey(string $kind, Project $project, ?Version $version, ExampleRepository $examples, ?string $linkVersion, Page $page): ?string
+    {
+        $source = $examples->source;
+        $local = $this->container instanceof Application && $this->container->environment('local');
+
+        if (! $source instanceof BundleSource && ! ($source instanceof PathSource && ! $local)) {
+            return null;
+        }
+
+        $generation = $this->store()->get('index:pages:generation');
+
+        return 'index:'.$kind.':'.hash('xxh128', implode('|', [
+            is_string($generation) ? $generation : '',
+            $project->handle,
+            // A folder's root too, so a release deployed to its own folder renders afresh.
+            $source instanceof PathSource ? $source->root : '',
+            $this->fingerprintOf($project, $version, $source),
+            $project->kit,
+            $project->trusted ? 'trusted' : 'untrusted',
+            $examples->mode->name,
+            $linkVersion ?? '',
+            $page->slug,
+        ]));
     }
 
     /**
@@ -459,15 +573,28 @@ class Index
     }
 
     /**
-     * Registers the namespaces of every live version's examples, so Livewire
-     * finds their components again when a reader interacts with them.
-     * Projects whose config or docs are invalid, or whose storage disk
-     * can't be reached, are skipped here; their pages report the problem.
+     * Registers the namespaces of live versions' examples, so Livewire finds
+     * their components again when a reader interacts with them. Given the
+     * names of the components in a Livewire update request, only projects
+     * whose namespace one of them could be in are registered; without names,
+     * every project is. Projects whose config or docs are invalid, or whose
+     * storage disk can't be reached, are skipped here; their pages report
+     * the problem.
+     *
+     * @param  list<string>|null  $components
      */
-    public function registerExamples(): void
+    public function registerExamples(?array $components = null): void
     {
+        if ($components === []) {
+            return;
+        }
+
         foreach ($this->projects() as $project) {
             if (! $project->trusted) {
+                continue;
+            }
+
+            if ($components !== null && ! self::ownsAnyComponent($project, $components)) {
                 continue;
             }
 
@@ -493,16 +620,75 @@ class Index
         return 'index-'.Str::slug($project->handle.($version === null ? '' : ' '.str_replace('.', ' ', $version->label)));
     }
 
-    private function register(string $namespace, string $path): void
+    /**
+     * The component names in the payload of a Livewire update request. The
+     * snapshots aren't verified yet, so a name only picks which projects to
+     * register, never what runs.
+     *
+     * @return list<string>
+     */
+    public static function componentNames(mixed $components): array
     {
-        if (isset($this->registered[$namespace.'|'.$path])) {
-            return;
+        $names = [];
+
+        foreach (is_array($components) ? $components : [] as $component) {
+            $snapshot = is_array($component) && is_string($component['snapshot'] ?? null)
+                ? json_decode($component['snapshot'], true)
+                : null;
+            $name = is_array($snapshot) && is_array($snapshot['memo'] ?? null) ? ($snapshot['memo']['name'] ?? null) : null;
+
+            if (is_string($name)) {
+                $names[] = $name;
+            }
         }
 
-        $this->views->addNamespace($namespace, $path);
-        Livewire::addNamespace($namespace, viewPath: $path);
+        return $names;
+    }
 
-        $this->registered[$namespace.'|'.$path] = true;
+    /**
+     * Whether one of the components could live in a namespace of the
+     * project's examples, such as `index-widgets-2-x::counter`. A handle
+     * that another one starts with may match too, which only registers
+     * one project more than needed.
+     *
+     * @param  list<string>  $components
+     */
+    private static function ownsAnyComponent(Project $project, array $components): bool
+    {
+        $prefix = self::namespace($project, null);
+
+        foreach ($components as $component) {
+            if (str_starts_with($component, $prefix.'::') || str_starts_with($component, $prefix.'-')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Points a version's namespace at its examples. A delivered version's
+     * folder changes with each revision, and a process that lives for many
+     * requests, under Octane, keeps the view finder, so the namespace is
+     * replaced rather than added to, and the views found in the old folder
+     * are forgotten.
+     */
+    private function register(string $namespace, string $path): void
+    {
+        $finder = $this->views instanceof ViewFactory ? $this->views->getFinder() : null;
+
+        if (! $finder instanceof FileViewFinder) {
+            $this->views->replaceNamespace($namespace, $path);
+        } elseif (($hints = $finder->getHints()[$namespace] ?? null) !== [realpath($path) ?: $path]) {
+            // The finder keeps paths as realpath() gives them.
+            $this->views->replaceNamespace($namespace, $path);
+
+            if ($hints !== null) {
+                $finder->flush();
+            }
+        }
+
+        Livewire::addNamespace($namespace, viewPath: $path);
     }
 
     private function version(Project $project, Version|string|null $version): ?Version

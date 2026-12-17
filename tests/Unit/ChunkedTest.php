@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
+use Onelegdev\Index\Cache\Chunked;
+
+/**
+ * An array store that lists its keys and the size of its largest entry.
+ */
+function chunkedStore(): ArrayStore
+{
+    return new class extends ArrayStore
+    {
+        public int $largest = 0;
+
+        public function put($key, $value, $seconds)
+        {
+            $this->largest = max($this->largest, strlen(serialize($value)));
+
+            return parent::put($key, $value, $seconds);
+        }
+
+        /** @return list<string> */
+        public function keys(): array
+        {
+            return array_map(strval(...), array_keys($this->storage));
+        }
+    };
+}
+
+it('keeps a small value in one entry', function () {
+    $store = chunkedStore();
+    Chunked::put(new Repository($store), 'key', ['a' => 'b']);
+
+    expect(Chunked::get(new Repository($store), 'key'))->toBe(['a' => 'b'])
+        ->and($store->keys())->toBe(['key']);
+});
+
+it('splits a large value into entries no larger than a chunk', function () {
+    $store = chunkedStore();
+    $value = ['text' => str_repeat('Lörem ipsum. ', 200_000), 'count' => 3, 'none' => null];
+
+    Chunked::put(new Repository($store), 'key', $value);
+
+    expect(Chunked::get(new Repository($store), 'key'))->toBe($value)
+        ->and($store->largest)->toBeLessThan(Chunked::CHUNK_BYTES + 1024)
+        ->and(count($store->keys()))->toBeGreaterThan(5);
+});
+
+it('has no value when the store lost one of its chunks', function () {
+    $store = chunkedStore();
+    Chunked::put(new Repository($store), 'key', str_repeat('x', 3 * Chunked::CHUNK_BYTES));
+
+    $store->forget(collect($store->keys())->first(fn (string $key): bool => str_ends_with($key, ':1')));
+
+    expect(Chunked::get(new Repository($store), 'key'))->toBeNull();
+});
+
+it('removes the chunks of the value it replaces or forgets', function () {
+    $store = chunkedStore();
+    $cache = new Repository($store);
+
+    Chunked::put($cache, 'key', str_repeat('a', 3 * Chunked::CHUNK_BYTES));
+    Chunked::put($cache, 'key', str_repeat('b', 2 * Chunked::CHUNK_BYTES));
+
+    expect($store->keys())->toHaveCount(4)
+        ->and(Chunked::get($cache, 'key'))->toBe(str_repeat('b', 2 * Chunked::CHUNK_BYTES));
+
+    Chunked::put($cache, 'key', 'small');
+
+    expect($store->keys())->toBe(['key']);
+
+    Chunked::put($cache, 'key', str_repeat('c', 2 * Chunked::CHUNK_BYTES));
+    Chunked::forget($cache, 'key');
+
+    expect($store->keys())->toBe([]);
+});
+
+it('keeps text that is not UTF-8 in one entry', function () {
+    $store = chunkedStore();
+    $value = str_repeat("\xff", 2 * Chunked::CHUNK_BYTES);
+
+    Chunked::put(new Repository($store), 'key', $value);
+
+    expect(Chunked::get(new Repository($store), 'key'))->toBe($value)
+        ->and($store->keys())->toBe(['key']);
+});

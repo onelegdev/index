@@ -13,6 +13,7 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Filesystem\Factory as Filesystems;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use InvalidArgumentException;
+use Onelegdev\Index\Cache\Chunked;
 
 /**
  * Delivered docs on the storage disk: one bundle file per version and a
@@ -25,6 +26,12 @@ use InvalidArgumentException;
  * points at it, so readers never see half a version. The index and the
  * bundles are kept in Laravel's cache store, so the disk, which may be a
  * bucket, is read once per revision rather than on every request.
+ *
+ * A bundle is cached as a list of its files and one entry per file, split
+ * into chunks of Chunked::CHUNK_BYTES, never as one entry. Stores limit
+ * the size of an entry (memcached to 1 MB, DynamoDB to 400 KB) and refuse
+ * a larger one without an error, which would leave every request reading
+ * the disk. A request also reads only the files it needs.
  */
 final class BundleStore
 {
@@ -39,6 +46,9 @@ final class BundleStore
 
     /** @var array<string, Bundle> */
     private array $bundles = [];
+
+    /** @var array<string, array<string, int>> */
+    private array $chunks = [];
 
     public function __construct(
         private readonly Filesystems $filesystems,
@@ -69,8 +79,33 @@ final class BundleStore
     }
 
     /**
-     * The current bundle of one delivered version, or null when the
-     * version hasn't been delivered.
+     * The files of one delivered version, or null when the version hasn't
+     * been delivered. Nothing is read until a file or the list of files is
+     * asked for, and then only from the cache store, unless it lost them.
+     */
+    public function files(string $project, string $version): ?BundleFiles
+    {
+        $entry = $this->versions($project)[$version] ?? null;
+
+        if ($entry === null) {
+            return null;
+        }
+
+        $revision = $entry['revision'];
+
+        return new BundleFiles(
+            $project,
+            $version,
+            $revision,
+            fn (): array => array_map(strval(...), array_keys($this->chunks($project, $version, $revision))),
+            fn (string $path): ?string => $this->read($project, $version, $revision, $path),
+        );
+    }
+
+    /**
+     * The current bundle of one delivered version, read whole from the
+     * storage disk once per request, or null when the version hasn't been
+     * delivered. Reading it caches its files for later requests.
      */
     public function bundle(string $project, string $version): ?Bundle
     {
@@ -86,24 +121,15 @@ final class BundleStore
             return $this->bundles[$memo];
         }
 
-        $cached = $this->store()->get(self::bundleKey($project, $version));
+        $payload = $this->disk()->get($entry['file']);
 
-        if (is_array($cached) && ($cached['revision'] ?? null) === $entry['revision'] && is_array($cached['files'] ?? null)) {
-            /** @var array<string, string> $files */
-            $files = $cached['files'];
-            $bundle = new Bundle($project, $version, $files, $entry['revision'], $entry['ref']);
-        } else {
-            $payload = $this->disk()->get($entry['file']);
-
-            if ($payload === null) {
-                throw new InvalidArgumentException("The bundle of Index project [{$project}] {$version} is missing from the storage disk: deliver it again.");
-            }
-
-            $bundle = Bundle::decode($payload, $this->maxSize());
-
-            // Plain arrays, because the cache store may refuse to unserialize objects.
-            $this->store()->forever(self::bundleKey($project, $version), ['revision' => $bundle->revision, 'files' => $bundle->files]);
+        if ($payload === null) {
+            throw new InvalidArgumentException("The bundle of Index project [{$project}] {$version} is missing from the storage disk: deliver it again.");
         }
+
+        $bundle = Bundle::decode($payload, $this->maxSize());
+
+        $this->cache($bundle);
 
         return $this->bundles[$memo] = $bundle;
     }
@@ -174,18 +200,22 @@ final class BundleStore
         $labels = $version !== null ? [$version] : array_keys($this->versions[$project] ?? $this->cachedVersions($project));
 
         foreach ($labels as $label) {
-            $this->store()->forget(self::bundleKey($project, (string) $label));
+            $label = (string) $label;
+            $cached = $this->cachedChunks($project, $label);
+
+            if ($cached !== null) {
+                $this->store()->deleteMultiple(self::chunkKeys($project, $label, $cached['revision'], $cached['chunks']));
+            }
+
+            Chunked::forget($this->store(), self::bundleKey($project, $label));
         }
 
         $this->store()->forget(self::versionsKey($project));
 
         unset($this->versions[$project]);
 
-        foreach (array_keys($this->bundles) as $memo) {
-            if (str_starts_with($memo, $project.'|')) {
-                unset($this->bundles[$memo]);
-            }
-        }
+        $this->bundles = array_filter($this->bundles, fn (string $memo): bool => ! str_starts_with($memo, $project.'|'), ARRAY_FILTER_USE_KEY);
+        $this->chunks = array_filter($this->chunks, fn (string $memo): bool => ! str_starts_with($memo, $project.'|'), ARRAY_FILTER_USE_KEY);
     }
 
     public function disk(?string $name = null): Filesystem
@@ -214,6 +244,15 @@ final class BundleStore
     public static function bundleKey(string $project, string $version): string
     {
         return 'index:bundle:'.$project.':'.$version;
+    }
+
+    /**
+     * Where one chunk of one file of a revision is cached. The revision is
+     * part of the key, so chunks of different revisions never mix.
+     */
+    public static function chunkKey(string $project, string $version, string $revision, string $path, int $chunk): string
+    {
+        return self::bundleKey($project, $version).':'.$revision.':'.hash('xxh128', $path).':'.$chunk;
     }
 
     public static function lockKey(string $project): string
@@ -272,6 +311,147 @@ final class BundleStore
         $cached = $this->store()->get(self::versionsKey($project));
 
         return is_array($cached) ? $cached : [];
+    }
+
+    /**
+     * How many chunks each file of a revision has, from the cache store,
+     * or from the storage disk when the store has lost the list.
+     *
+     * @return array<string, int>
+     */
+    private function chunks(string $project, string $version, string $revision): array
+    {
+        $memo = $project.'|'.$version.'|'.$revision;
+
+        if (isset($this->chunks[$memo])) {
+            return $this->chunks[$memo];
+        }
+
+        $cached = $this->cachedChunks($project, $version);
+
+        if ($cached !== null && $cached['revision'] === $revision) {
+            return $this->chunks[$memo] = $cached['chunks'];
+        }
+
+        $this->bundle($project, $version);
+
+        return $this->chunks[$memo] ?? [];
+    }
+
+    /**
+     * One file of a revision, joined from its chunks. When the store has
+     * evicted any of them, the bundle is read from the disk again, which
+     * caches them anew.
+     */
+    private function read(string $project, string $version, string $revision, string $path): ?string
+    {
+        $count = $this->chunks($project, $version, $revision)[$path] ?? null;
+
+        if ($count === null) {
+            return null;
+        }
+
+        $memo = $project.'|'.$version.'|'.$revision;
+
+        if (! isset($this->bundles[$memo])) {
+            $keys = self::chunkKeys($project, $version, $revision, [$path => $count]);
+            $values = $this->store()->many($keys);
+            $contents = '';
+
+            foreach ($keys as $key) {
+                if (! is_string($values[$key] ?? null)) {
+                    return $this->bundle($project, $version)?->files[$path] ?? null;
+                }
+
+                $contents .= $values[$key];
+            }
+
+            return $contents;
+        }
+
+        return $this->bundles[$memo]->files[$path] ?? null;
+    }
+
+    /**
+     * Caches a bundle's files in chunks, then the list of them, so a list
+     * in the store always has its chunks written before it.
+     */
+    private function cache(Bundle $bundle): void
+    {
+        $chunks = [];
+        $batch = [];
+        $size = 0;
+
+        foreach ($bundle->files as $path => $contents) {
+            $path = (string) $path;
+            $pieces = $contents === '' ? [''] : str_split($contents, Chunked::CHUNK_BYTES);
+            $chunks[$path] = count($pieces);
+
+            foreach ($pieces as $chunk => $piece) {
+                $batch[self::chunkKey($bundle->project, $bundle->version, $bundle->revision, $path, $chunk)] = $piece;
+                $size += strlen($piece);
+
+                if ($size >= 4 * Chunked::CHUNK_BYTES) {
+                    $this->store()->putMany($batch);
+                    $batch = [];
+                    $size = 0;
+                }
+            }
+        }
+
+        if ($batch !== []) {
+            $this->store()->putMany($batch);
+        }
+
+        // Plain arrays, because the cache store may refuse to unserialize objects.
+        Chunked::put($this->store(), self::bundleKey($bundle->project, $bundle->version), ['revision' => $bundle->revision, 'chunks' => $chunks]);
+
+        $this->chunks[$bundle->project.'|'.$bundle->version.'|'.$bundle->revision] = $chunks;
+    }
+
+    /**
+     * The cached list of a version's files and their chunks, if the store
+     * has one. A whole bundle cached before files were chunked counts as
+     * none, and is replaced when it is next read.
+     *
+     * @return array{revision: string, chunks: array<string, int>}|null
+     */
+    private function cachedChunks(string $project, string $version): ?array
+    {
+        $cached = Chunked::get($this->store(), self::bundleKey($project, $version));
+
+        if (! is_array($cached) || ! is_string($cached['revision'] ?? null) || ! is_array($cached['chunks'] ?? null)) {
+            return null;
+        }
+
+        $chunks = [];
+
+        foreach ($cached['chunks'] as $path => $count) {
+            if (! is_int($count) || $count < 1) {
+                return null;
+            }
+
+            $chunks[(string) $path] = $count;
+        }
+
+        return ['revision' => $cached['revision'], 'chunks' => $chunks];
+    }
+
+    /**
+     * @param  array<string, int>  $chunks
+     * @return list<string>
+     */
+    private static function chunkKeys(string $project, string $version, string $revision, array $chunks): array
+    {
+        $keys = [];
+
+        foreach ($chunks as $path => $count) {
+            for ($chunk = 0; $chunk < $count; $chunk++) {
+                $keys[] = self::chunkKey($project, $version, $revision, (string) $path, $chunk);
+            }
+        }
+
+        return $keys;
     }
 
     /**
