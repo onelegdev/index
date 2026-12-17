@@ -6,7 +6,9 @@ namespace Onelegdev\Index\Console\Commands;
 
 use DateTimeImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as Http;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Process\Factory as Process;
 use Illuminate\Support\Str;
@@ -19,6 +21,7 @@ use Onelegdev\Index\Index;
 use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Sources\Bundle;
 use Onelegdev\Index\Sources\BundleStore;
+use Psr\Http\Message\RequestInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Throwable;
 
@@ -131,8 +134,14 @@ final class PublishCommand extends Command
 
     private function send(Http $http, string $url, string $secret, string $event, string $body, string $type): Response
     {
+        // A hiccup on the network or the docs site shouldn't fail CI, so
+        // connection errors, 429 and 5xx are tried again. The webhook takes
+        // each signature once, so every attempt is signed anew.
         $response = $http->timeout(120)
-            ->withHeaders(['X-Index-Event' => $event, Signature::HEADER => Signature::sign($body, $secret), 'Accept' => 'application/json'])
+            ->retry([1_000, 5_000], when: fn (Throwable $e): bool => $e instanceof ConnectionException
+                || ($e instanceof RequestException && ($e->response->serverError() || $e->response->status() === 429)), throw: false)
+            ->withHeaders(['X-Index-Event' => $event, 'Accept' => 'application/json'])
+            ->withRequestMiddleware(fn (RequestInterface $request): RequestInterface => $request->withHeader(Signature::HEADER, Signature::sign($body, $secret)))
             ->withBody($body, $type)
             ->post($url);
 

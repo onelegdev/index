@@ -1,0 +1,113 @@
+# Kodgranskning
+
+Granskning av `onelegdev/index` på grenen `checks`, 17 december 2026. Den omfattar `src/` (ca 10 600 rader), vyer, config, routes, tester och CI.
+
+**Läge vid granskningen:** PHPStan (nivå 7), Pint och alla 356 Pest-tester går igenom. Arkitekturen är genomtänkt: betrodd och obetrodd rendering hålls isär, webhooks är signerade, Livewire-egenskaper är `#[Locked]` och arch-tester skyddar lagergränserna.
+
+Prioritet: 🔴 hög · 🟠 medel · 🟢 låg. Åtgärdade punkter är bockade och överstrukna: ✅ ~~1.1~~.
+
+## Börja här
+
+- ✅ ~~**1.1** XSS via `pinned`-länkar i `docs.yaml` (säkerhet).~~
+- **2.1** `PullDocs` tappar pushar som kommer under en pågående pull (korrekthet).
+- **3.1** `registerExamples()` körs vid varje request i hela värdappen (prestanda).
+- **3.2** `PathSource::fingerprint()` går igenom hela katalogträdet vid varje request (prestanda).
+
+Alla fyra är små ändringar med stor effekt.
+
+## 1. Säkerhet
+
+- ✅ ~~1.1 🔴 **XSS via `pinned`-länkar.**~~ *Åtgärdat i `00290ef` (#18).* URL:en från `docs.yaml` sparas utan kontroll av schemat ([Loader.php:355](src/Content/Loader.php#L355)) och skrivs direkt i `href` i sidebaren, i både default- och Flux-kitet. För git- och disk-projekt, som är obetrodda, ger `url: "javascript:…"` lagrad XSS.
+  *Åtgärd:* tillåt bara `http`, `https` och relativa länkar, och lägg till ett regressionstest.
+- ✅ ~~1.2 🟠 **Öppen omdirigering.**~~ *Åtgärdat i `66f1b77`.* `redirects` och `redirect_from` får peka på vilken extern URL som helst ([PageController.php:54](src/Http/Controllers/PageController.php#L54)).
+  *Åtgärd:* blockera externa mål för obetrodda projekt, eller begränsa dem till en lista över tillåtna värdar.
+- ✅ ~~1.3 🟠 **En enda webhook-hemlighet för alla projekt.**~~ *Åtgärdat i `a99ed09`.* Om ett pakets CI läcker hemligheten kan den användas för att publicera till alla projekt på docs-sajten. Med `trusted: true` på ett disk-projekt kan den dessutom köra PHP och Blade på servern.
+  *Åtgärd:* inför hemligheter per projekt och dokumentera tydligt att hemligheten i det fallet ger kodkörning.
+- ✅ ~~1.4 🟠 **Ingen gräns för uppackning.**~~ *Åtgärdat i `86ad640`.* `gzdecode()` körs utan maxlängd ([Bundle.php:109](src/Sources/Bundle.php#L109)), vilket öppnar för en gzip-bomb. Hela bundlen hålls också i minnet.
+  *Åtgärd:* sätt en maxstorlek som går att konfigurera, både för request-kroppen och för den uppackade datan.
+- ✅ ~~1.5 🟢 **Replay.**~~ *Åtgärdat i `e2fc1c9`.* Index egna signaturer kunde spelas upp igen inom fem minuter. Den verkliga risken var att en uppfångad bundle skickades igen efter en nyare och rullade tillbaka versionen. Webhooken sparar nu varje signatur i cachen medan den är giltig och svarar `409` om den kommer igen. Om den första requesten gav 5xx släpps signaturen, så att ett nytt försök med samma request går igenom.
+  GitHub-signaturer avdupliceras inte: `X-GitHub-Delivery` ingår inte i signaturen och kan bytas ut fritt, och en uppspelad push köar bara en pull, som hoppar över commits som redan är lagrade.
+- ✅ ~~1.6 🟢 **Playground kontrollerar inte `viewIndex` vid uppdateringar.**~~ *Åtgärdat.* Search gör det, men [Playground.php](src/Livewire/Playground.php) gjorde det inte. LiveReload saknade också ett skydd på serversidan som bara tillåter local-miljön.
+  Risken var liten: en Livewire-snapshot är signerad, så den måste komma från en sida som läsaren en gång fick se. Men den signeras med appnyckeln och är inte knuten till sessionen, så den kunde fortsätta användas efter utloggning eller när behörigheten drogs in. Playground frågar nu gaten vid varje rendering, precis som sökningen. LiveReload vägrar med 404 utanför `local` och för projekt som inte är path-projekt, samma villkor som sidan använder när den placerar komponenten. Utan skyddet kunde en uppdatering i produktion gå igenom hela katalogträdet (jfr 3.2). Båda har regressionstester.
+- ✅ ~~1.7 🟢 **Ingen rate limiting.** Varken sök, `llms-full.txt`, sitemap eller webhook har throttle.~~ *Åtgärdat.* Fyndet stämde bara för de två ändpunkter som värdappen inte når. Sidor, `.md`, `llms.txt`, `llms-full.txt` och sitemap kör projektets `middleware`, så appen kan lägga till `throttle` där som för vilken route som helst. En gräns per IP i paketet skulle dessutom slå mot AI-tjänsternas delade hämtare, och agentutdata är en av paketets poänger. Kostnaden för `llms-full.txt` och sitemap löses med cachning (3.6). Sökningen går via Livewires update-endpoint och webhooken är paketets egen route. De begränsas nu med namngivna rate limiters, som appen kan definiera om med `RateLimiter::for()`:
+  - `index-search`: 120 sökningar i minuten per inloggad användare, annars per IP. Den som överskrider gränsen får ett meddelande i stället för resultat, inte ett Livewire-fel.
+  - `index-webhook`: 10 nekade requests i minuten per IP (osignerade, felsignerade eller för stora), därefter `429` med `Retry-After`. Signerade requests räknas aldrig, så CI som publicerar många versioner bromsas inte. Gränsen kontrolleras innan kroppen läses och hashas mot varje projekthemlighet.
+
+  Konfigurationssidan dokumenterar båda och visar hur man throttlar övriga routes via projektets `middleware`. Båda har regressionstester.
+
+## 2. Korrekthet och robusthet
+
+- 2.1 🔴 **`PullDocs` implementerar `ShouldBeUnique`** ([PullDocs.php:18](src/Delivery/PullDocs.php#L18)). En push som kommer medan en pull körs kastas bort, och dokumentationen kan bli kvar på den äldre committen.
+  *Åtgärd:* använd `ShouldBeUniqueUntilProcessing` och sätt `$uniqueFor`, annars kan låset bli kvar för alltid om en worker dör.
+- 2.2 🟠 **Låsets timeout blir en 500:a.** `block(30)` ([BundleStore.php:269](src/Sources/BundleStore.php#L269)) kastar `LockTimeoutException`.
+  *Åtgärd:* svara med 409 eller 503 och `Retry-After`.
+- 2.3 🟠 **Kapplöpning i `materialize()`** ([BundleSource.php:87](src/Sources/BundleSource.php#L87)). Parallella requests skriver samma filer och tar bort gamla revisioner som andra workers fortfarande läser.
+  *Åtgärd:* skriv till en temporär katalog och byt sedan namn atomärt.
+- 2.4 🟠 **Fel config i ett projekt sänker hela appen.** Routes byggs från config när de laddas ([routes/index.php:23](routes/index.php#L23)), så ett ogiltigt projekt gör att alla routes i värdappen kastar fel.
+  *Åtgärd:* validera config med ett tydligt felmeddelande, och hoppa över eller rapportera det trasiga projektet.
+- 2.5 🟢 **`prefix => ''` utan `domain`.** Paketets routes registreras före appens, så catch-all-routen `{path?}` skuggar då appens egna GET-routes.
+  *Åtgärd:* validera eller varna, eller registrera docs-routes sist.
+- 2.6 🟢 **`Renderer` är en singleton med muterbar `RenderContext`.** En nästlad rendering skriver över fragmenten från den yttre.
+
+## 3. Prestanda
+
+- 3.1 🔴 **`registerExamples()` körs vid varje request i hela värdappen** ([IndexServiceProvider.php:72](src/IndexServiceProvider.php#L72)), även API-anrop. Den löser versioner, läser bundles och kan materialisera filer till disk.
+  *Åtgärd:* begränsa den till Livewire-uppdateringar och Index egna routes.
+- 3.2 🔴 **`PathSource::fingerprint()` går igenom hela katalogträdet och kör `stat` på varje fil vid varje request** ([PathSource.php:87](src/Sources/PathSource.php#L87)). Versionsmenyn laddar dessutom manifestet för varje version, så det blir N genomgångar per sidvisning.
+  *Åtgärd:* lita på `index:cache` i produktion, till exempel med en flagga `index.cache.watch` som är av utanför local.
+- 3.3 🟠 **Sidor från path-källor cachas aldrig** ([Index.php:343](src/Index.php#L343)). Phiki-highlighting körs vid varje request.
+  *Åtgärd:* cacha sidor som inte är live, med fingerprint som nyckel, precis som för bundles.
+- 3.4 🟠 **`projects()` och `versions()` byggs om vid varje anrop**, många gånger per request.
+  *Åtgärd:* memoisera per request.
+- 3.5 🟠 **`LocalDriver` normaliserar all text vid varje tangenttryckning** ([LocalDriver.php:79](src/Search/LocalDriver.php#L79)), med `Str::ascii` och regex på varje sektion.
+  *Åtgärd:* förberäkna den normaliserade texten när indexet byggs.
+- 3.6 🟠 **`llms-full.txt` och `sitemap.xml` cachas inte.** `llms-full.txt` exporterar alla sidor vid varje anrop.
+- 3.7 🟢 **Inga HTTP-cachehuvuden.** Middleware-stacken `web` sätter sessionscookies som stoppar CDN-cachning.
+  *Åtgärd:* lägg till `ETag` eller `Cache-Control` baserat på revision eller fingerprint, och erbjud en lättare middleware-stack för publika docs.
+- 3.8 🟢 **Hela bundlen ligger i en enda cachepost.** Det krockar med memcacheds gräns på 1 MB.
+- 3.9 🟢 **Småsaker:** `hash_file` på CSS:en vid varje sidvisning ([StylesheetController.php:27](src/Http/Controllers/StylesheetController.php#L27)), `glob` i `KitResolver::kits()` vid varje `using()`, och `wire:poll.1s` i LiveReload borde vara `.visible`.
+
+## 4. Laravel Octane och långlivade processer
+
+- 4.1 🟠 **Singletons med tillstånd.** `Index`, `Renderer` och `KitResolver` registreras som singletons ([IndexServiceProvider.php:37](src/IndexServiceProvider.php#L37)) med injicerade `Gate`, `Config` och `Container`, och `$manifests` växer obegränsat. Octane avråder uttryckligen från det.
+  *Åtgärd:* gör dem `scoped` eller nollställ dem när en request avslutas, och lägg till ett test som återanvänder appen mellan requests.
+
+## 5. Kodkvalitet och arkitektur
+
+- 5.1 🟠 **`Index` är en gudsklass** (534 rader). Den hanterar register, versioner, manifest-cache, rendering, exempel, URL:er och gate.
+  *Åtgärd:* dela upp den, till exempel i `ProjectRepository`, `ManifestCache`, `PageRenderer` och `UrlGenerator`.
+- 5.2 🟠 **Service locator och cirkulärt beroende.** `Index` anropar `container->make(Indexer::class)`, och `Indexer` och `LocalDriver` beror i sin tur på `Index`.
+- 5.3 🟠 **Duplicerad kod.** Logiken som väljer cache store finns på tre ställen (`Index`, `Indexer`, `BundleStore`). Cachenycklarna är magiska strängar utspridda i koden, och `is_string($project) ? $this->project(...) : $project` upprepas i nästan varje metod i `Index`.
+- 5.4 🟢 **Blandad stil.** Ibland används `config()`, `app()` och `redirect()` som helpers, ibland injiceras beroenden. `WebhookController` läser till exempel config via helpern.
+- 5.5 🟢 **Breda `catch (Throwable)` som sväljer fel tyst** ([Index.php:449](src/Index.php#L449)).
+  *Åtgärd:* anropa åtminstone `report($e)`.
+- 5.6 🟢 **Webhook-controllern gör allt.**
+  *Åtgärd:* bryt ut signaturkontrollen till en middleware (`VerifyIndexSignature`) och varje event till en egen action-klass.
+- 5.7 🟢 **Logik i vyn.** [page.blade.php](resources/views/page.blade.php) har ett `@php`-block som räknar ut flikar och persist-nycklar.
+  *Åtgärd:* flytta det till controllern.
+
+## 6. Statisk analys och typer
+
+- 6.1 🟠 **Höj PHPStan från nivå 7 till `max`.** En testkörning på `max` ger bara 33 fel, nästan alla `mixed`-casts från cache- och arraydata (`Manifest::fromArray`, `Indexer`, `RenderedMarkdown`). Med riktig validering vid hydrering försvinner de.
+- 6.2 🟢 **Fasaden saknar `@method`-docblocks**, så IDE:er och PHPStan inte känner till metoderna ([Facades/Index.php](src/Facades/Index.php)).
+
+## 7. Laravel- och Livewire-idiom
+
+- 7.1 🟠 **Inga events.** Lägg till till exempel `BundleStored`, `DocsPulled` och `CachesCleared`, så att appar kan haka på, till exempel för att rensa CDN-cachen.
+- 7.2 🟢 **Konfiguration för kön.** Låt `PullDocs` köras på en kö och connection som går att konfigurera, och lägg till `$backoff`.
+- 7.3 🟢 **Integration med `php artisan about`** via `AboutCommand::add`, som visar projekt, drivrutiner, kit och cache store.
+- 7.4 🟢 **Validera config i `index:check`**, inte bara dokumentationen, så att fel syns före deploy.
+- ✅ ~~7.5 🟢 **Retries i `PublishCommand`.**~~ *Åtgärdat.* Nätverksfel, 429 och 5xx försöks två gånger till, efter 1 och 5 sekunder. Andra svar ger fel direkt. Eftersom webhooken tar emot varje signatur bara en gång (1.5) signeras varje försök på nytt i en request-middleware. Ett vanligt `Http::retry()` hade skickat samma signatur igen och fått `409` när det första försöket nått servern men klienten tappat svaret. `Signature` läser tiden via `Date::now()`, så att testerna kan styra klockan.
+
+## 8. Tillgänglighet och UX
+
+- 8.1 🟠 **Felaktig ARIA i sökdialogen.** Resultatlistan använder `role="listbox"`, men barnen är länkar utan `role="option"`, `aria-selected` och `aria-activedescendant`. Skärmläsare kan därför inte följa urvalet med tangentbordet.
+  *Åtgärd:* använd combobox-mönstret.
+- 8.2 🟢 **Global ⌘K/Ctrl+K med `.prevent`** kan krocka med webbläsarens och appens egna genvägar.
+
+## 9. Tester och CI
+
+- 9.1 🟠 **Säkerhetsfynden saknar regressionstester.** Det gäller XSS via `pinned`, omdirigering för obetrodda projekt, storleksgräns för bundles och unikhet för pulls.
+  *Delvis åtgärdat:* tester finns nu för `pinned`, omdirigeringar och storleksgränsen. Unikhet för pulls återstår (2.1).
+- 9.2 🟢 **Ingen kodtäckning i CI.** Lägg till ett jobb med `--coverage --min=…`, och prova `pest --mutate` på `Signature`, `Bundle::assertPath` och `PlaygroundProp::accept`.
+- 9.3 🟢 **Produktionens cachevägar testas sparsamt.** Testa `fingerprint`, sidcachen och manifest-cachen utanför `local`.

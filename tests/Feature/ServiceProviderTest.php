@@ -21,7 +21,7 @@ it('resolves the facade to the singleton', function () {
 it('merges the default config', function () {
     expect(config('index'))->toBe([
         'projects' => [],
-        'storage' => ['disk' => 'local', 'path' => 'index'],
+        'storage' => ['disk' => 'local', 'path' => 'index', 'max_bundle_size' => 32 * 1024 * 1024],
         'cache' => ['store' => null],
         'webhook' => ['secret' => null, 'path' => 'index/webhook'],
         'search' => ['driver' => 'local'],

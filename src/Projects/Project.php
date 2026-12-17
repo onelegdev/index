@@ -24,6 +24,7 @@ final readonly class Project
      * @param  string  $driver  path, git or disk; git and disk projects are read from the storage disk
      * @param  string|null  $repository  The git URL a git project is pulled from
      * @param  string  $repositoryPath  The docs folder inside that repository
+     * @param  string|null  $secret  The project's own webhook secret; the global one signs for it when null
      */
     public function __construct(
         public string $handle,
@@ -41,6 +42,7 @@ final readonly class Project
         public string $driver = 'path',
         public ?string $repository = null,
         public string $repositoryPath = 'docs',
+        public ?string $secret = null,
     ) {}
 
     /**
@@ -103,6 +105,8 @@ final readonly class Project
             driver: $driver,
             repository: $driver === 'git' ? self::string($source, 'url') : null,
             repositoryPath: trim(self::string($source, 'path') ?? 'docs', '/'),
+            // Only delivered docs arrive through the webhook.
+            secret: $driver === 'path' ? null : self::string($source, 'secret'),
         );
     }
 

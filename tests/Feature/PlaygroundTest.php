@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Onelegdev\Index\Tests\TestCase;
@@ -62,6 +64,21 @@ it('locks the project, version and file', function () {
     Livewire::test('index-playground', ['project' => 'widgets', 'version' => '2.x', 'file' => 'button'])
         ->set('file', 'other');
 })->throws(CannotUpdateLockedPropertyException::class);
+
+it('asks the viewIndex gate on every update', function () {
+    $allowed = true;
+    Gate::define('viewIndex', function (?Authenticatable $user) use (&$allowed): bool {
+        return $allowed;
+    });
+    $this->withProjects(playgroundWidgets());
+
+    $component = Livewire::test('index-playground', ['project' => 'widgets', 'version' => '2.x', 'file' => 'button'])
+        ->assertOk();
+
+    $allowed = false;
+
+    $component->set('values.variant', 'danger')->assertForbidden();
+});
 
 it('runs only where the version is installed', function () {
     $this->withProjects(playgroundWidgets());

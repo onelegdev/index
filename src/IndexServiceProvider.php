@@ -16,6 +16,7 @@ use Onelegdev\Index\Console\Commands\KitCommand;
 use Onelegdev\Index\Console\Commands\PublishCommand;
 use Onelegdev\Index\Console\Commands\PullCommand;
 use Onelegdev\Index\Console\Commands\SnapshotCommand;
+use Onelegdev\Index\Http\RateLimits;
 use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Livewire\LiveReload;
 use Onelegdev\Index\Livewire\Playground;
@@ -67,6 +68,9 @@ class IndexServiceProvider extends ServiceProvider
         Livewire::component('index-live-reload', LiveReload::class);
         Livewire::component('index-playground', Playground::class);
         Livewire::component('index-search', Search::class);
+
+        // Search and the webhook are out of reach of an app's route middleware.
+        $this->app->make(RateLimits::class)->define();
 
         // Livewire must find live examples again on every request that updates one.
         $this->app->booted(fn () => $this->app->make(Index::class)->registerExamples());

@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Onelegdev\Index\Delivery;
 
+use Illuminate\Support\Facades\Date;
+
 /**
  * Signs and verifies webhook requests with the shared secret.
  *
  * Index's own requests send `X-Index-Signature: t={timestamp},v1={hmac}`,
- * an HMAC-SHA256 of the timestamp and body, and are refused once they are
- * five minutes old, so a captured upload can't be replayed. GitHub's push
- * webhooks send `X-Hub-Signature-256: sha256={hmac}` of the body alone.
+ * an HMAC-SHA256 of the timestamp and body. They are refused once they are
+ * five minutes off, and the webhook takes each one only once, so a captured
+ * upload can't be replayed. GitHub's push webhooks send
+ * `X-Hub-Signature-256: sha256={hmac}` of the body alone.
  */
 final class Signature
 {
@@ -22,7 +25,7 @@ final class Signature
 
     public static function sign(string $body, string $secret, ?int $timestamp = null): string
     {
-        $timestamp ??= time();
+        $timestamp ??= Date::now()->getTimestamp();
 
         return 't='.$timestamp.',v1='.hash_hmac('sha256', $timestamp.'.'.$body, $secret);
     }
@@ -33,7 +36,7 @@ final class Signature
             return false;
         }
 
-        if (abs(($now ?? time()) - (int) $match[1]) > self::TOLERANCE) {
+        if (abs(($now ?? Date::now()->getTimestamp()) - (int) $match[1]) > self::TOLERANCE) {
             return false;
         }
 

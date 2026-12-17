@@ -199,6 +199,18 @@ it('keeps absolute redirect targets and never shadows a page', function () {
         ->toBe(['old' => 'https://example.com/new', 'legacy' => '/elsewhere']);
 });
 
+it('tells redirect targets that leave the site', function (string $target, bool $external) {
+    expect(Loader::isExternal($target))->toBe($external);
+})->with([
+    'https url' => ['https://example.com/new', true],
+    'other scheme' => ['javascript:alert(1)', true],
+    'protocol-relative' => ['//example.com', true],
+    'backslash' => ['/\\example.com', true],
+    'whitespace' => [" /\t/example.com", true],
+    'absolute path' => ['/elsewhere', false],
+    'slug' => ['components/button', false],
+]);
+
 it('fails on malformed redirects', function () {
     $this->docs = docsFolder(['docs.yaml' => "redirects:\n  - old\n  - [new]\n"]);
 

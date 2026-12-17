@@ -188,6 +188,8 @@ INDEX_DISK=s3
 INDEX_WEBHOOK_SECRET=...
 ```
 
+A project can also set its own secret (`source.secret`, §9), so a secret that leaks from one package's CI reaches only that project.
+
 Moving the docs site between hosts changes only `INDEX_DISK`. The package's CI keeps calling the same webhook.
 
 ## §3 Render pipeline
@@ -462,7 +464,7 @@ return [
             'versions' => 'folders',        // handbook/1.x and handbook/2.x are versions
         ],
     ],
-    'storage' => ['disk' => env('INDEX_DISK', 'local'), 'path' => 'index'],
+    'storage' => ['disk' => env('INDEX_DISK', 'local'), 'path' => 'index', 'max_bundle_size' => 32 * 1024 * 1024],
     'webhook' => ['secret' => env('INDEX_WEBHOOK_SECRET')],
     'search' => ['driver' => 'local'],
 ];
@@ -472,12 +474,16 @@ return [
 - Version labels and git refs are separate. A pulled project maps each label to a ref, so `'2.x' => ['ref' => 'main']` serves `main` as 2.x. A pushed project (`'driver' => 'disk'`) needs no `versions` list: each bundle carries its label from the package's branch alias (§2).
 - A `path` project is unversioned unless it sets `versions`. `'folders'` makes each top-level folder a version; a list such as `['2.x', '1.x']` names them. A folder never becomes a version from its name alone (§5).
 - Pushed bundles and pulled refs both land on the `storage` disk: `local` on a server with a persistent disk, a bucket anywhere else (§2).
+- A bundle is read into memory whole, so `storage.max_bundle_size` caps it at 32 MiB once unpacked. The webhook refuses a larger body before checking its signature, unpacking stops as soon as a bundle passes the limit, and a larger bundle written straight into a bucket is never read.
 - The webhook is enabled when `INDEX_WEBHOOK_SECRET` is set, and every request must be signed with that secret. It does three things:
   - accepts an uploaded bundle;
   - queues `index:pull` when GitHub or the package's CI reports a push;
   - clears that version's cached manifest, search index and pages.
 
-  Docs changes therefore go live without redeploying the docs site.
+  Docs changes therefore go live without redeploying the docs site. A sender whose requests are refused before their signature is accepted gets `429` after ten a minute, through the `index-webhook` rate limiter; signed requests never count. Index's own signatures carry a timestamp and are taken once each, so a captured upload can't roll a version back. GitHub signs only a push's body, and replaying one only queues a pull of commits already stored.
+
+  A `git` or `disk` project can set its own `source.secret`. It then takes only requests signed with that secret, and the global secret signs only for projects without one. On a `trusted` project the secret lets its holder run PHP on the docs site, so trusted projects should each get their own.
+- Pages, Markdown, `llms.txt` and sitemaps run the project's `middleware`, where the app adds `throttle` as for any route. Search and the webhook run none of it, so Index limits them with named rate limiters, `index-search` and `index-webhook`, which an app redefines with `RateLimiter::for()`.
 - Access goes through a `viewIndex` gate that receives the project and version — the pattern Horizon uses for `viewHorizon` — so private or pre-release docs can require sign-in.
 - With `layout` left as `null`, Index uses `layouts::app` (Livewire 4's default), then `components.layouts.app` (earlier starter kits), then its own standalone layout. The sidebar, table of contents and pager render inside the layout's `$slot`.
 
@@ -567,7 +573,7 @@ This milestone adds:
 - installed-version detection.
 
 *Done when* one docs site serves two projects published from separate repositories, with only `INDEX_DISK` changing between a single Forge server and Laravel Cloud. On both hosts, a docs change must go live without redeploying the site.
-*Shipped:* Each delivered version is one gzipped JSON bundle (`index/{project}/{label}/{revision}.bundle`, base64 file contents, so no zip extension) next to a `versions.json` that names the current revision; a new revision is written before `versions.json` points at it, deliveries to one project take turns under a cache lock, and the old bundle is deleted. Both drivers read through `DiskSource`, whose folders are the delivered labels; a `disk` project serves what it receives, with options from its config, and a `git` project maps labels to refs. The bundle store keeps `versions.json` and each bundle in the cache store, keyed by revision, and remembers them for one request (it's bound `scoped`, for Octane). Manifests are cached as plain arrays for every source outside `local`, keyed by the source's fingerprint; rendered pages only for delivered sources, under a generation that `index:clear` replaces, and never when Blade ran. `index:publish` bundles the project's docs with fresh snapshots from a `Snapshotter` that `index:snapshot` now shares, labels them through `VersionLabel` (on GitHub Actions from `GITHUB_REF_TYPE`/`GITHUB_REF_NAME`, otherwise from git) and either uploads them or writes them with `--disk` and then sends a `clear` event. The webhook (`POST index/webhook`, only with a secret) takes `bundle`, `clear` and `pull` events signed as `t=…,v1=…` over the timestamp and body, refused after five minutes, and GitHub `push` and `ping` events signed with `X-Hub-Signature-256`; pushes queue a unique `PullDocs` job for every git project with a version on that ref of that repository. `index:pull` runs `git ls-remote` first and skips refs whose commit is already stored, otherwise shallow-clones the ref, keeps the docs folder and stores the commit as the revision; it removes stored versions that left the config, rejects refs that could be read as git options, and masks credentials in errors. Delivered projects are untrusted by default and run examples only for the version matching their installed `package` (latest no longer runs live without one), writing that bundle's `examples/` to `storage/framework/index` once per revision. Folder bundles (D6) are refused by `index:publish` for now. The hosting checks under the risks below weren't redone against current documentation.
+*Shipped:* Each delivered version is one gzipped JSON bundle (`index/{project}/{label}/{revision}.bundle`, base64 file contents, so no zip extension) next to a `versions.json` that names the current revision; a new revision is written before `versions.json` points at it, deliveries to one project take turns under a cache lock, and the old bundle is deleted. Both drivers read through `DiskSource`, whose folders are the delivered labels; a `disk` project serves what it receives, with options from its config, and a `git` project maps labels to refs. The bundle store keeps `versions.json` and each bundle in the cache store, keyed by revision, and remembers them for one request (it's bound `scoped`, for Octane). Manifests are cached as plain arrays for every source outside `local`, keyed by the source's fingerprint; rendered pages only for delivered sources, under a generation that `index:clear` replaces, and never when Blade ran. `index:publish` bundles the project's docs with fresh snapshots from a `Snapshotter` that `index:snapshot` now shares, labels them through `VersionLabel` (on GitHub Actions from `GITHUB_REF_TYPE`/`GITHUB_REF_NAME`, otherwise from git) and either uploads them or writes them with `--disk` and then sends a `clear` event, trying network errors, 429 and 5xx twice more with a fresh signature each time. The webhook (`POST index/webhook`, only with a secret) takes `bundle`, `clear` and `pull` events signed as `t=…,v1=…` over the timestamp and body, refused after five minutes and taken only once (the cache store remembers each signature while it is fresh), and GitHub `push` and `ping` events signed with `X-Hub-Signature-256`; pushes queue a unique `PullDocs` job for every git project with a version on that ref of that repository. `index:pull` runs `git ls-remote` first and skips refs whose commit is already stored, otherwise shallow-clones the ref, keeps the docs folder and stores the commit as the revision; it removes stored versions that left the config, rejects refs that could be read as git options, and masks credentials in errors. Delivered projects are untrusted by default and run examples only for the version matching their installed `package` (latest no longer runs live without one), writing that bundle's `examples/` to `storage/framework/index` once per revision. Folder bundles (D6) are refused by `index:publish` for now. The hosting checks under the risks below weren't redone against current documentation.
 
 **M7 — First release**
 Index's own docs, README, regenerated Boost skill, changelog and a `0.1.0` tag.

@@ -22,6 +22,9 @@ final readonly class Bundle
 {
     public const int FORMAT = 1;
 
+    /** The default largest bundle a docs site reads, unpacked: 32 MiB. */
+    public const int MAX_SIZE = 32 * 1024 * 1024;
+
     /**
      * @param  array<string, string>  $files  Contents keyed by path relative to the version's docs root
      * @param  string  $revision  Changes whenever any file changes: a content hash, or the commit of a pulled ref
@@ -102,12 +105,16 @@ final readonly class Bundle
     }
 
     /**
+     * @param  int  $maxSize  The largest bundle to unpack, in bytes of JSON, so a small gzip bomb can't fill the memory
+     *
+     * @throws BundleTooLargeException when the payload, packed or unpacked, is larger than $maxSize
      * @throws InvalidArgumentException when the payload is not a bundle
      */
-    public static function decode(string $payload): self
+    public static function decode(string $payload, int $maxSize = self::MAX_SIZE): self
     {
-        $json = @gzdecode($payload);
+        $json = self::inflate($payload, $maxSize);
         $data = is_string($json) ? json_decode($json, true) : null;
+        unset($json);
 
         if (! is_array($data) || ($data['format'] ?? null) !== self::FORMAT) {
             throw new InvalidArgumentException('The payload is not an Index bundle of format '.self::FORMAT.'.');
@@ -145,6 +152,47 @@ final readonly class Bundle
             is_string($data['ref'] ?? null) ? $data['ref'] : null,
             $createdAt,
         );
+    }
+
+    /**
+     * Unpacks gzip a little at a time and stops as soon as the output
+     * passes $maxSize, rather than unpacking everything first as
+     * gzdecode() does.
+     *
+     * @throws BundleTooLargeException
+     */
+    private static function inflate(string $payload, int $maxSize): ?string
+    {
+        if (strlen($payload) > $maxSize) {
+            throw BundleTooLargeException::of($maxSize);
+        }
+
+        $context = @inflate_init(ZLIB_ENCODING_GZIP);
+
+        if ($context === false) {
+            return null;
+        }
+
+        $json = '';
+
+        // Small input chunks bound how far one call can overshoot: gzip
+        // unpacks at most about 1,000 bytes per byte.
+        foreach (str_split($payload, 4096) as $chunk) {
+            $piece = @inflate_add($context, $chunk, ZLIB_SYNC_FLUSH);
+
+            if ($piece === false) {
+                return null;
+            }
+
+            $json .= $piece;
+
+            if (strlen($json) > $maxSize) {
+                throw BundleTooLargeException::of($maxSize);
+            }
+        }
+
+        // Every byte went in with a flush, so a whole payload has ended.
+        return inflate_get_status($context) === ZLIB_STREAM_END ? $json : null;
     }
 
     /**

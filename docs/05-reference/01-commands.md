@@ -47,6 +47,8 @@ vendor/bin/testbench index:publish widgets --url=https://docs.example.com/index/
 | `--url=` | The docs site's webhook. The bundle is uploaded to it, or with `--disk` the webhook is told to clear its cache |
 | `--disk=s3` | Writes the bundle straight into a disk the docs site reads, such as a bucket |
 
+When the network fails or the docs site answers `429` or a `5xx` status, the request is sent twice more, after one and after five seconds, signed anew each time. Any other refusal fails the command at once.
+
 `INDEX_WEBHOOK_SECRET` must hold the docs site's secret. See [delivering docs](/docs/serving/delivering-docs#push-from-a-packages-ci).
 
 ## index:pull

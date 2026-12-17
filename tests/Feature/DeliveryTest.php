@@ -2,15 +2,23 @@
 
 declare(strict_types=1);
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use Onelegdev\Index\Delivery\PullDocs;
 use Onelegdev\Index\Delivery\Signature;
+use Onelegdev\Index\Http\RateLimits;
 use Onelegdev\Index\Sources\Bundle;
+use Onelegdev\Index\Sources\BundleStore;
+use Onelegdev\Index\Sources\BundleTooLargeException;
 use Onelegdev\Index\Sources\PathSource;
 use Onelegdev\Index\Tests\TestCase;
 
@@ -124,12 +132,169 @@ it('refuses unsigned, expired and misdirected requests', function () {
     Storage::disk('local')->assertMissing('index/widgets/versions.json');
 });
 
+it('takes each signed request only once', function () {
+    docsSite($this);
+
+    $old = bundleOf(TestCase::fixture('widgets/1.3.x'), 'widgets', '2.x')->encode();
+    $new = bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode();
+    $captured = Signature::sign($old, 'secret');
+
+    webhook($this, 'bundle', $old, $captured)->assertOk();
+    webhook($this, 'bundle', $new)->assertOk();
+
+    // Sent again while fresh, a captured upload can't roll the version back.
+    webhook($this, 'bundle', $old, $captured)->assertConflict();
+    $this->get('/docs/widgets')->assertOk()->assertSee('Widgets 2.x');
+
+    // A request signed anew goes through.
+    webhook($this, 'bundle', $old, Signature::sign($old, 'secret', time() - 1))->assertOk();
+});
+
+it('takes a signed request again after it failed on the server', function () {
+    docsSite($this);
+    config(['index.projects.gizmos' => [
+        'source' => ['driver' => 'git', 'url' => 'git@github.com:acme/gizmos.git'],
+        'versions' => ['2.x' => ['ref' => 'main']],
+    ]]);
+
+    $body = (string) json_encode(['project' => 'gizmos']);
+    $signature = Signature::sign($body, 'secret');
+
+    $bus = Mockery::mock(Dispatcher::class);
+    $bus->shouldReceive('dispatch')->once()->andThrow(new RuntimeException('The queue is down.'));
+    $bus->shouldReceive('dispatch')->once()->andReturnNull();
+    $this->app->instance(Dispatcher::class, $bus);
+
+    webhook($this, 'pull', $body, $signature)->assertServerError();
+    webhook($this, 'pull', $body, $signature)->assertStatus(202);
+    webhook($this, 'pull', $body, $signature)->assertConflict();
+});
+
+it('slows down a sender whose requests it refuses, but never one that signs them', function () {
+    docsSite($this);
+
+    $body = (string) json_encode(['project' => 'widgets']);
+
+    // Signed requests don't count, however many there are.
+    foreach (range(1, 12) as $i) {
+        webhook($this, 'clear', (string) json_encode(['project' => 'widgets', 'version' => "1.{$i}.x"]))->assertOk();
+    }
+
+    foreach (range(1, 10) as $i) {
+        webhook($this, 'clear', $body, Signature::sign($body, 'wrong'))->assertUnauthorized();
+    }
+
+    webhook($this, 'clear', $body, Signature::sign($body, 'wrong'))
+        ->assertTooManyRequests()
+        ->assertHeader('Retry-After');
+
+    // Another sender is unaffected.
+    webhook($this, 'clear', $body, Signature::sign($body, 'wrong'), ['REMOTE_ADDR' => '10.0.0.2'])->assertUnauthorized();
+
+    $this->travel(61)->seconds();
+
+    webhook($this, 'clear', $body)->assertOk();
+});
+
+it('counts oversized bodies as refused requests', function () {
+    docsSite($this);
+    config(['index.storage.max_bundle_size' => 10]);
+    RateLimiter::for(RateLimits::WEBHOOK, fn (Request $request): Limit => Limit::perMinute(1)->by((string) $request->ip()));
+
+    webhook($this, 'clear', str_repeat('x', 11))->assertStatus(413);
+    webhook($this, 'clear', '{}')->assertTooManyRequests();
+});
+
+it('refuses bundles larger than the size limit', function () {
+    docsSite($this);
+
+    $body = bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode();
+    config(['index.storage.max_bundle_size' => strlen((string) gzdecode($body)) - 1]);
+
+    // Unpacked past the limit.
+    webhook($this, 'bundle', $body)->assertStatus(413)
+        ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'index.storage.max_bundle_size'));
+
+    // A gzip bomb, signed with the secret.
+    $bomb = (string) gzencode(str_repeat(' ', 8 * 1024 * 1024), 9);
+    webhook($this, 'bundle', $bomb)->assertStatus(413);
+
+    // A body larger than the limit is refused before its signature is checked.
+    config(['index.storage.max_bundle_size' => 1024]);
+    webhook($this, 'bundle', str_repeat('x', 2048), 'unsigned')->assertStatus(413);
+    webhook($this, 'bundle', 'x', 'unsigned', ['CONTENT_LENGTH' => '4096'])->assertStatus(413);
+
+    Storage::disk('local')->assertMissing('index/widgets/versions.json');
+});
+
+it('never reads a bundle from the disk that is larger than the size limit', function () {
+    docsSite($this);
+
+    // As index:publish --disk writes it, past the webhook.
+    $store = app(BundleStore::class);
+    $store->put(bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x'));
+    config(['index.storage.max_bundle_size' => 1024]);
+    app()->forgetScopedInstances();
+
+    app(BundleStore::class)->bundle('widgets', '2.x');
+})->throws(BundleTooLargeException::class);
+
 it('has no webhook without a secret', function () {
     Storage::fake('local');
     config(['index.webhook.secret' => null]);
     $this->withProjects(['widgets' => ['source' => ['driver' => 'disk']]]);
 
     webhook($this, 'bundle', 'x')->assertNotFound();
+});
+
+it('lets a project with its own secret be reached only with that secret', function () {
+    docsSite($this, widgets: ['source' => ['driver' => 'disk', 'secret' => 'widgets-secret']]);
+
+    $widgets = bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode();
+    $gadgets = bundleOf(TestCase::fixture('handbook'), 'gadgets', '1.x')->encode();
+
+    // The global secret still signs for projects without one of their own.
+    webhook($this, 'bundle', $widgets)->assertForbidden()
+        ->assertJson(['message' => 'The request is not signed with the webhook secret of Index project [widgets].']);
+    webhook($this, 'bundle', $gadgets)->assertOk();
+
+    // A project's secret signs for that project and no other.
+    webhook($this, 'bundle', $widgets, Signature::sign($widgets, 'widgets-secret'))->assertOk();
+    webhook($this, 'bundle', $gadgets, Signature::sign($gadgets, 'widgets-secret'))->assertForbidden();
+    webhook($this, 'clear', $clear = (string) json_encode(['project' => 'gadgets']), Signature::sign($clear, 'widgets-secret'))->assertForbidden();
+
+    Storage::disk('local')->assertExists('index/widgets/versions.json');
+});
+
+it('has a webhook when only a project has a secret', function () {
+    Storage::fake('local');
+    config(['index.webhook.secret' => null]);
+    $this->withProjects(['widgets' => ['source' => ['driver' => 'disk', 'secret' => 'widgets-secret']]]);
+
+    $body = bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode();
+
+    webhook($this, 'bundle', $body)->assertUnauthorized();
+    webhook($this, 'bundle', $body, Signature::sign($body, 'widgets-secret'))->assertOk();
+});
+
+it('queues pulls on a GitHub push only for projects the secret signs for', function () {
+    Bus::fake();
+    docsSite($this);
+    config(['index.projects.gizmos' => [
+        'source' => ['driver' => 'git', 'url' => 'https://github.com/acme/gizmos.git', 'secret' => 'gizmos-secret'],
+        'versions' => ['2.x' => ['ref' => 'main']],
+    ]]);
+
+    $push = fn (string $secret): TestResponse => $this->call('POST', '/index/webhook', server: [
+        'HTTP_X_GITHUB_EVENT' => 'push',
+        'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body = (string) json_encode(['ref' => 'refs/heads/main', 'repository' => ['clone_url' => 'https://github.com/acme/gizmos.git']]), $secret),
+        'CONTENT_TYPE' => 'application/json',
+    ], content: $body);
+
+    $push('secret')->assertStatus(202)->assertJson(['projects' => []]);
+    $push('gizmos-secret')->assertStatus(202)->assertJson(['projects' => ['gizmos']]);
+
+    Bus::assertDispatchedTimes(PullDocs::class, 1);
 });
 
 it('queues pulls when asked and when GitHub reports a push', function () {
@@ -247,6 +412,40 @@ it('writes a bundle straight into a bucket and asks the docs site to clear its c
 
     Http::assertSent(fn (ClientRequest $request): bool => $request->header('X-Index-Event') === ['clear']
         && $request->data() === ['project' => 'widgets', 'version' => '2.x']);
+});
+
+it('tries a delivery again, signed anew, when the docs site or the network fails', function () {
+    Sleep::fake(syncWithCarbon: true);
+    config(['index.webhook.secret' => 'secret']);
+    $this->withProjects(['widgets' => ['source' => ['driver' => 'path', 'path' => TestCase::fixture('widgets/2.x')]]]);
+
+    Http::fakeSequence('docs.test/*')
+        ->pushStatus(503)
+        ->pushStatus(429)
+        ->push(['message' => 'Stored.']);
+
+    $this->artisan('index:publish', ['project' => 'widgets', '--label' => '2.x', '--url' => 'https://docs.test/index/webhook'])
+        ->assertSuccessful();
+
+    $signatures = Http::recorded()->map(fn (array $pair): string => $pair[0]->header(Signature::HEADER)[0]);
+
+    expect($signatures)->toHaveCount(3)
+        ->and($signatures->unique())->toHaveCount(3)
+        ->and($signatures->every(fn (string $signature, int $i): bool => Signature::verify($signature, Http::recorded()[$i][0]->body(), 'secret')))->toBeTrue();
+});
+
+it('gives up on a delivery the docs site refuses', function () {
+    Sleep::fake();
+    config(['index.webhook.secret' => 'secret']);
+    $this->withProjects(['widgets' => ['source' => ['driver' => 'path', 'path' => TestCase::fixture('widgets/2.x')]]]);
+
+    Http::fake(['docs.test/*' => Http::response(['message' => 'Index has no project [widgets].'], 422)]);
+
+    $this->artisan('index:publish', ['project' => 'widgets', '--label' => '2.x', '--url' => 'https://docs.test/index/webhook'])
+        ->expectsOutputToContain('The docs site answered 422: Index has no project [widgets].')
+        ->assertFailed();
+
+    Http::assertSentCount(1);
 });
 
 it('tells the publisher what is missing', function (array $options, array $config, string $message) {

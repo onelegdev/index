@@ -35,6 +35,27 @@ A `disk` project serves the versions it receives, so its config needs no `versio
 
 The webhook listens at `POST /index/webhook` (`index.webhook.path`) once the secret is set. Every request must be signed with the secret, so it needs no session or CSRF token.
 
+`index:publish` signs each request with the current time. The webhook refuses a signature that is more than five minutes off, and takes each one only once, so a captured upload can't be sent again to roll a version back. It answers a repeated signature with `409`, unless the first request failed on the server. The record lives in the cache store, so servers behind a load balancer need a shared one, such as Redis or the database. GitHub signs only the body of its push events, so they aren't deduplicated. Sending one again only queues a pull, which skips refs whose commit is already stored.
+
+A sender whose requests the webhook refuses, unsigned, wrongly signed or too large, is slowed down by the `index-webhook` [rate limiter](/docs/getting-started/configuration#rate-limits): after ten in a minute it gets `429`. Requests signed with a secret never count.
+
+### A secret per project
+
+`INDEX_WEBHOOK_SECRET` signs for every project, so a secret that leaks from one package's CI could publish to all of them. Give a project its own secret to keep it apart:
+
+```php title="config/index.php"
+'widgets' => [
+    'source' => ['driver' => 'disk', 'secret' => env('INDEX_WIDGETS_SECRET')],
+    'trusted' => true,
+],
+```
+
+That project then takes only requests signed with its own secret, and its secret reaches no other project. The global secret still signs for projects without one, and can be left out once every project has its own. The package's CI keeps its project's secret in `INDEX_WEBHOOK_SECRET`, as before.
+
+::: warning
+On a `trusted` project the secret is as good as access to your server: anyone holding it can deliver Blade and PHP that the docs site runs. Give every trusted project its own secret, and only to CI you control.
+:::
+
 ### Storage disk
 
 `INDEX_DISK` names any filesystem disk in `config/filesystems.php`:
@@ -46,6 +67,8 @@ The webhook listens at `POST /index/webhook` (`index.webhook.path`) once the sec
 | Laravel Cloud, whose filesystem resets on every deploy | An object storage bucket attached to the app |
 
 Each version is stored as one bundle file next to a `versions.json` that names its current revision. Bundles, manifests and rendered pages are kept in the cache store (`INDEX_CACHE_STORE`), so the disk is read once per revision, not on every request. Use a cache store that every server shares, such as Redis or the database, when there is more than one.
+
+A bundle is read into memory whole, so the docs site takes bundles up to 32 MiB once unpacked. The webhook answers larger uploads with `413` before checking their signature, stops unpacking a bundle as soon as it passes the limit, and never reads a larger bundle from the disk. Docs rarely come near it; if yours do, raise `INDEX_MAX_BUNDLE_SIZE` (in bytes) together with PHP's `memory_limit`, which needs about three times the bundle's size. Your web server and PHP's `post_max_size` limit uploads too.
 
 ## Push from a package's CI
 

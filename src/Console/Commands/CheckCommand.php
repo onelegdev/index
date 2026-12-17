@@ -96,7 +96,9 @@ final class CheckCommand extends Command
         }
 
         foreach ($manifest->redirects as $from => $to) {
-            if (! Loader::isUrl($to) && $manifest->page($to) === null) {
+            if (! $project->trusted && Loader::isExternal($to)) {
+                $this->errors[] = "[{$where}] The redirect from [{$from}] points at [{$to}], which leaves the site. Only trusted projects may redirect elsewhere.";
+            } elseif (! Loader::isUrl($to) && $manifest->page($to) === null) {
                 $this->errors[] = "[{$where}] The redirect from [{$from}] points at [{$to}], which is not a page.";
             }
         }

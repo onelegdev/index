@@ -20,7 +20,8 @@ use Onelegdev\Index\Markdown\Highlighter;
 /**
  * A props playground: the component declared in `examples/{file}.yaml`,
  * rendered with the values a reader picks. Which component and file are
- * locked; every value is checked against the declaration before use.
+ * locked; every value is checked against the declaration before use, and
+ * every render asks the `viewIndex` gate again, as search does.
  */
 final class Playground extends Component
 {
@@ -61,6 +62,11 @@ final class Playground extends Component
 
     private function declaration(Index $index): Declaration
     {
+        $project = $index->project($this->project);
+        $version = $this->version === null ? null : $index->versions($project)->find($this->version);
+
+        abort_unless($index->allows($project, $version), 403);
+
         $examples = $index->examples($this->project, $this->version);
 
         if ($examples->mode !== ExampleMode::Live) {

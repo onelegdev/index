@@ -230,6 +230,7 @@ it('serves the default version the project names', function () {
 });
 
 it('reloads the page of the version being read', function () {
+    $this->app['env'] = 'local';
     $component = Livewire::test(LiveReload::class, ['project' => 'widgets', 'version' => '1.3.x', 'url' => 'http://localhost/docs/widgets/1.3.x']);
 
     $component->call('check')->assertNoRedirect();

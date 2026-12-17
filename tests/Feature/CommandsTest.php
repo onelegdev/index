@@ -84,6 +84,20 @@ it('fails on broken links, broken redirects and examples that throw', function (
         ->assertFailed();
 });
 
+it('fails on redirects off the site in untrusted projects', function () {
+    File::put($this->root.'/2.x/docs.yaml', "redirects:\n  old: https://example.com\n");
+
+    $this->withProjects(['widgets' => [
+        'trusted' => false,
+        'source' => ['driver' => 'path', 'path' => $this->root],
+        'versions' => 'folders',
+    ]]);
+
+    $this->artisan('index:check', ['project' => 'widgets'])
+        ->expectsOutputToContain('The redirect from [old] points at [https://example.com], which leaves the site.')
+        ->assertFailed();
+});
+
 it('reports links to missing pages', function () {
     File::put($this->root.'/2.x/links.md', "# Links\n\n[Gone](/docs/widgets/nope) and [Older](/docs/widgets/1.3.x/components/modal) and [Alias](/docs/widgets/next/getting-started/installation)");
 

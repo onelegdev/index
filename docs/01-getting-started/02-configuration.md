@@ -27,7 +27,7 @@ Each entry under `projects` in `config/index.php` is one documented project with
 
 `versions` and `default` are described under [versions](/docs/writing-docs/versions), `kit` under [kits](/docs/customizing/kits), and `package` under [live code](/docs/writing-docs/live-code): it names the Composer package whose installed version runs examples live.
 
-The `path` driver reads docs from a folder of this app. The `disk` and `git` drivers serve docs that a package's CI publishes or that the app pulls from git, as described under [delivering docs](/docs/serving/delivering-docs).
+The `path` driver reads docs from a folder of this app. The `disk` and `git` drivers serve docs that a package's CI publishes or that the app pulls from git, as described under [delivering docs](/docs/serving/delivering-docs). Their `source.secret` gives the project a webhook secret of its own, in place of `webhook.secret`.
 
 ## Routes
 
@@ -57,7 +57,7 @@ The page receives `$slot` and `$title`, the same variables a Livewire page passe
 
 ## Trust
 
-Markdown is rendered with raw HTML allowed, and its examples and component tags run as Blade on your server. Set `trusted` to `false` for docs you don't control: their HTML is escaped and their examples show as source. Projects with the `disk` or `git` driver are untrusted unless they set `trusted` to `true`.
+Markdown is rendered with raw HTML allowed, and its examples and component tags run as Blade on your server. Set `trusted` to `false` for docs you don't control: their HTML is escaped and their examples show as source. Projects with the `disk` or `git` driver are untrusted unless they set `trusted` to `true`. For those, whoever holds the webhook secret that signs for the project can run PHP on your server, so give them a [secret of their own](/docs/serving/delivering-docs#a-secret-per-project).
 
 ## Access
 
@@ -73,7 +73,30 @@ Gate::define('viewIndex', function (?User $user, Project $project, ?Version $ver
 });
 ```
 
-Make the `$user` parameter nullable, or guests are always denied. Versions the gate denies are also left out of the version menu.
+Make the `$user` parameter nullable, or guests are always denied. Versions the gate denies are also left out of the version menu. Search and props playgrounds ask the gate again on every Livewire update, so a reader who loses access can't keep using a page that is already open.
+
+## Rate limits
+
+Pages, Markdown pages, `llms.txt` and sitemaps run the project's `middleware`, so throttle them as you would any route of your app, for example with `'middleware' => ['web', 'throttle:docs']`. Many AI agents fetch pages through a few shared addresses, so give them a generous limit.
+
+Two endpoints run none of that middleware, so Index limits them itself with named rate limiters:
+
+| Limiter | Default | Counts |
+|---|---|---|
+| `index-search` | 120 a minute | Searches from the dialog, per signed-in user or, for guests, per IP address. A reader over the limit sees a message instead of results. |
+| `index-webhook` | 10 a minute | Webhook requests refused before their signature was accepted, per IP address. A sender over the limit gets `429` with `Retry-After`. Signed requests never count. |
+
+Define a limiter with the same name to change it:
+
+```php title="app/Providers/AppServiceProvider.php"
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+
+RateLimiter::for('index-search', function (Request $request) {
+    return Limit::perMinute(300)->by($request->user()?->id ?: $request->ip());
+});
+```
 
 ## Other settings
 
@@ -83,8 +106,9 @@ The rest of `config/index.php` applies to every project:
 |---|---|---|---|
 | `storage.disk` | `INDEX_DISK` | `local` | The disk that keeps docs delivered by `index:publish` and `index:pull` |
 | `storage.path` | | `index` | The folder on that disk |
+| `storage.max_bundle_size` | `INDEX_MAX_BUNDLE_SIZE` | 32 MiB | The largest bundle the docs site takes or reads, in bytes once unpacked |
 | `cache.store` | `INDEX_CACHE_STORE` | the app's default | The cache store for manifests, search indexes, bundles and rendered pages |
-| `webhook.secret` | `INDEX_WEBHOOK_SECRET` | none | Enables the webhook and signs every request to it |
+| `webhook.secret` | `INDEX_WEBHOOK_SECRET` | none | Enables the webhook and signs requests for every project without a `source.secret` |
 | `webhook.path` | | `index/webhook` | The webhook's URL |
 | `search.driver` | | `local` | `local`, or a class that implements `SearchDriver` |
 
