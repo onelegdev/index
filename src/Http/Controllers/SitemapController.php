@@ -6,6 +6,7 @@ namespace Onelegdev\Index\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Onelegdev\Index\Http\TextResponse;
 use Onelegdev\Index\Index;
 
 /**
@@ -58,6 +59,6 @@ final class SitemapController
             $xml .= '  <url><loc>'.htmlspecialchars($url, ENT_XML1 | ENT_QUOTES, 'UTF-8').'</loc></url>'."\n";
         }
 
-        return response($xml.'</urlset>'."\n", 200, ['Content-Type' => 'application/xml; charset=utf-8']);
+        return TextResponse::make($request, $xml.'</urlset>'."\n", 'application/xml');
     }
 }

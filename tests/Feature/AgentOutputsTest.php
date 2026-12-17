@@ -236,3 +236,47 @@ it('lists only pages that latest lacks from other versions in the sitemap', func
         ->and($xml)->toContain('/docs/guide</loc>', '/docs/guide/3.0.0-beta.1/preview</loc>', '/docs/guide/1.x/legacy</loc>')
         ->not->toContain('ancient');
 });
+
+it('answers a repeated fetch of Markdown, llms.txt and sitemaps with 304', function (string $uri, array $headers) {
+    $first = $this->get($uri, $headers)->assertOk();
+    $etag = $first->headers->get('ETag');
+
+    expect($etag)->toBeString()->not->toBe('')
+        ->and($first->headers->get('Cache-Control'))->toContain('private');
+
+    $this->get($uri, [...$headers, 'If-None-Match' => $etag])
+        ->assertStatus(304)
+        ->assertContent('');
+
+    $this->get($uri, [...$headers, 'If-None-Match' => '"stale"'])->assertOk();
+})->with([
+    'Markdown' => ['/docs/widgets/components/button.md', []],
+    'Markdown by Accept' => ['/docs/widgets/components/button', ['Accept' => 'text/markdown']],
+    'llms.txt' => ['/docs/widgets/llms.txt', []],
+    'llms-full.txt' => ['/docs/widgets/1.3.x/llms-full.txt', []],
+    'sitemap' => ['/docs/widgets/sitemap.xml', []],
+]);
+
+it('gives llms.txt a new ETag when the reader may see other versions', function () {
+    $before = $this->get('/docs/widgets/llms.txt')->headers->get('ETag');
+
+    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.2');
+
+    $this->get('/docs/widgets/llms.txt', ['If-None-Match' => $before])
+        ->assertOk()
+        ->assertDontSee('3.0.0-beta.2');
+});
+
+it('asks the viewIndex gate before answering with 304', function () {
+    $etag = $this->get('/docs/widgets/3.0.0-beta.2/index.md')->headers->get('ETag');
+
+    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.2');
+
+    $this->get('/docs/widgets/3.0.0-beta.2/index.md', ['If-None-Match' => $etag])->assertForbidden();
+});
+
+it('sends no ETag with pages', function () {
+    $this->get('/docs/widgets/components/button')
+        ->assertOk()
+        ->assertHeaderMissing('ETag');
+});

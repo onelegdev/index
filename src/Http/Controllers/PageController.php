@@ -60,7 +60,7 @@ final class PageController
 
         // Agents ask for the page's Markdown twin with `Accept: text/markdown`.
         if ($request->prefers(['text/html', 'text/markdown']) === 'text/markdown') {
-            return MarkdownController::response($this->index->markdown($project, $version, $page), $status);
+            return MarkdownController::response($request, $this->index->markdown($project, $version, $page), $status);
         }
 
         $markdown = $this->index->markdownUrl($project->handle, $page->slug, $version);
