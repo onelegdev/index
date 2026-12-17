@@ -18,7 +18,6 @@ use Onelegdev\Index\Content\PageRenderer;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Sources\PathSource;
 use Onelegdev\Index\Versions\Version;
 use Onelegdev\Index\Versions\VersionSet;
 use Onelegdev\Index\Versions\VersionStatus;
@@ -86,7 +85,7 @@ final class PageController
             'markdown' => $markdown,
             'previous' => $manifest->previous($page),
             'next' => $manifest->next($page),
-            'liveReload' => app()->environment('local') && $project->source instanceof PathSource,
+            'liveReload' => $this->index->liveReloads($project),
         ])->render());
 
         $title = $page->slug === '' ? $project->title : $page->title.' · '.$project->title;

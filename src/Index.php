@@ -430,6 +430,15 @@ class Index
     }
 
     /**
+     * Whether a project's pages poll for changes: only a path project in
+     * the local environment, where nothing is cached (plan §3, §10).
+     */
+    public function liveReloads(Project|string $project): bool
+    {
+        return $this->isLocal() && $this->project($project)->source instanceof PathSource;
+    }
+
+    /**
      * Resolved on use, because the store remembers what it read for one
      * request only.
      */
