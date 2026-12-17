@@ -109,5 +109,5 @@ it('always reads the folder in local development', function () {
     Once::flush();
 
     expect(Index::fingerprint('guide', '2.x'))->not->toBe($before)
-        ->and(Index::search('guide', '2.x', 'bravo'))->toHaveCount(1);
+        ->and(searchDocs('guide', '2.x', 'bravo'))->toHaveCount(1);
 });

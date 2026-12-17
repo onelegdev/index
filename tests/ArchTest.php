@@ -63,5 +63,6 @@ arch('the registry does not depend on what reads from it')
         'Onelegdev\Index\Examples\ExampleResolver',
         'Onelegdev\Index\Markdown',
         'Onelegdev\Index\Kits',
+        'Onelegdev\Index\Search',
         'Livewire',
     ]);

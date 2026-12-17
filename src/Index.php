@@ -19,9 +19,6 @@ use Onelegdev\Index\Content\Location;
 use Onelegdev\Index\Content\Manifest;
 use Onelegdev\Index\Projects\InvalidProjectException;
 use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Search\Indexer;
-use Onelegdev\Index\Search\SearchDriver;
-use Onelegdev\Index\Search\SearchResult;
 use Onelegdev\Index\Sources\BundleStore;
 use Onelegdev\Index\Sources\PathSource;
 use Onelegdev\Index\Sources\Source;
@@ -220,12 +217,10 @@ class Index
             $targets = [null];
         }
 
-        $indexer = $this->container->make(Indexer::class);
-
         foreach ($targets as $target) {
             Chunked::forget($this->store(), self::manifestKey($project, $target));
+            Chunked::forget($this->store(), self::searchKey($project, $target));
             $this->store()->forget(self::fingerprintKey($project, $target));
-            $indexer->forget($project, $target);
         }
 
         $this->manifests = [];
@@ -244,6 +239,16 @@ class Index
     public static function manifestKey(Project $project, ?Version $version): string
     {
         return 'index:manifest:'.$project->handle.($version === null ? '' : ':'.$version->label);
+    }
+
+    /**
+     * Where the search index of one version is cached. The registry owns
+     * the key because forget() drops the index, but never builds or reads
+     * it: that is the Indexer's job.
+     */
+    public static function searchKey(Project $project, ?Version $version): string
+    {
+        return 'index:search:'.$project->handle.($version === null ? '' : ':'.$version->label);
     }
 
     /**
@@ -384,18 +389,6 @@ class Index
         $project = is_string($project) ? $this->project($project) : $project;
 
         return ! $this->gate->has('viewIndex') || $this->gate->allows('viewIndex', [$project, $version]);
-    }
-
-    /**
-     * Searches one version of a project with the configured driver.
-     *
-     * @return list<SearchResult>
-     */
-    public function search(Project|string $project, Version|string|null $version, string $query, int $limit = 10): array
-    {
-        $project = is_string($project) ? $this->project($project) : $project;
-
-        return $this->container->make(SearchDriver::class)->search($project, $this->version($project, $version), $query, $limit);
     }
 
     /**

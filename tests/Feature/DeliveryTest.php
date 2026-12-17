@@ -172,7 +172,7 @@ it('caches a large bundle in entries a store limited to 1 MB accepts', function 
     // larger than 1 MB, and the store takes every entry Index writes.
     $this->get('/docs/widgets/reference')->assertOk()->assertSee('The last line.');
     $this->get('/docs/widgets/reference.md')->assertOk()->assertSee('The last line.');
-    expect(Index::search('widgets', null, 'last line'))->not->toBeEmpty();
+    expect(searchDocs('widgets', null, 'last line'))->not->toBeEmpty();
 
     expect($store->largest)->toBeLessThan(1024 * 1024);
 

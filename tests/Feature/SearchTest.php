@@ -14,7 +14,6 @@ use Illuminate\Support\Once;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 use Onelegdev\Index\Cache\Chunked;
-use Onelegdev\Index\Facades\Index;
 use Onelegdev\Index\Http\RateLimits;
 use Onelegdev\Index\Livewire\Search;
 use Onelegdev\Index\Projects\Project;
@@ -51,7 +50,7 @@ afterEach(function () {
 it('finds a heading in an older version', function () {
     $this->withProjects(searchWidgets());
 
-    $results = Index::search('widgets', '1.3.x', 'legacy themes');
+    $results = searchDocs('widgets', '1.3.x', 'legacy themes');
 
     expect($results)->toHaveCount(1)
         ->and($results[0])->toBeInstanceOf(SearchResult::class)
@@ -60,14 +59,14 @@ it('finds a heading in an older version', function () {
         ->and($results[0]->url)->toBe('http://localhost/docs/widgets/1.3.x/getting-started/configuration#legacy-themes')
         ->and($results[0]->excerpt->toHtml())->toContain('<mark>Themes</mark> from 1.2');
 
-    expect(Index::search('widgets', '2.x', 'legacy themes'))->toBe([])
-        ->and(Index::search('widgets', null, 'legacy'))->toBe([]);
+    expect(searchDocs('widgets', '2.x', 'legacy themes'))->toBe([])
+        ->and(searchDocs('widgets', null, 'legacy'))->toBe([]);
 });
 
 it('links latest results to unversioned URLs', function () {
     $this->withProjects(searchWidgets());
 
-    expect(array_map(fn (SearchResult $result): string => $result->url, Index::search('widgets', null, 'modal')))
+    expect(array_map(fn (SearchResult $result): string => $result->url, searchDocs('widgets', null, 'modal')))
         ->toContain('http://localhost/docs/widgets/components/modal');
 });
 
@@ -80,15 +79,15 @@ it('ranks titles and headings above text, and needs every word', function () {
 
     $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
 
-    $results = Index::search('guide', null, 'install');
+    $results = searchDocs('guide', null, 'install');
 
     expect(array_map(fn (SearchResult $result): string => $result->title.' › '.$result->heading, $results))
         ->toBe(['Installation › ', 'Configuration › Install a theme', 'Home › ']);
 
-    expect(Index::search('guide', null, 'install requirements')[0]->heading)->toBe('Requirements')
-        ->and(Index::search('guide', null, 'install unrelated'))->toBe([])
-        ->and(Index::search('guide', null, 'php later')[0]->heading)->toBe('Requirements')
-        ->and(Index::search('guide', null, '   '))->toBe([]);
+    expect(searchDocs('guide', null, 'install requirements')[0]->heading)->toBe('Requirements')
+        ->and(searchDocs('guide', null, 'install unrelated'))->toBe([])
+        ->and(searchDocs('guide', null, 'php later')[0]->heading)->toBe('Requirements')
+        ->and(searchDocs('guide', null, '   '))->toBe([]);
 });
 
 it('indexes prose but not code, examples or raw HTML', function () {
@@ -98,18 +97,18 @@ it('indexes prose but not code, examples or raw HTML', function () {
 
     $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
 
-    expect(Index::search('guide', null, 'secretfunction'))->toBe([])
-        ->and(Index::search('guide', null, 'hiddenmarkup'))->toBe([])
-        ->and(Index::search('guide', null, 'inlinecode'))->toHaveCount(1)
-        ->and(Index::search('guide', null, 'containers'))->toHaveCount(1)
-        ->and(Index::search('guide', null, 'welcome'))->toHaveCount(1);
+    expect(searchDocs('guide', null, 'secretfunction'))->toBe([])
+        ->and(searchDocs('guide', null, 'hiddenmarkup'))->toBe([])
+        ->and(searchDocs('guide', null, 'inlinecode'))->toHaveCount(1)
+        ->and(searchDocs('guide', null, 'containers'))->toHaveCount(1)
+        ->and(searchDocs('guide', null, 'welcome'))->toHaveCount(1);
 });
 
 it('caches the index and rebuilds it when a page changes', function () {
     $this->docs = docsFolder(['index.md' => "# Home\n\nAlpha."]);
     $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
 
-    expect(Index::search('guide', null, 'alpha'))->toHaveCount(1)
+    expect(searchDocs('guide', null, 'alpha'))->toHaveCount(1)
         ->and(Cache::get('index:search:guide'))->toBeArray();
 
     File::put($this->docs.'/index.md', "# Home\n\nBravo, a longer text.");
@@ -118,15 +117,15 @@ it('caches the index and rebuilds it when a page changes', function () {
     // The next request reads the folder again.
     Once::flush();
 
-    expect(Index::search('guide', null, 'alpha'))->toBe([])
-        ->and(Index::search('guide', null, 'bravo'))->toHaveCount(1);
+    expect(searchDocs('guide', null, 'alpha'))->toBe([])
+        ->and(searchDocs('guide', null, 'bravo'))->toHaveCount(1);
 });
 
 it('normalizes the words of each section when it builds the index, not on every search', function () {
     $this->docs = docsFolder(['index.md' => "# Café\n\nCrème brûlée.\n\n## Über alles\n\nNaïve text."]);
     $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
 
-    Index::search('guide', null, 'cafe');
+    searchDocs('guide', null, 'cafe');
     $cached = Chunked::get(Cache::store(), 'index:search:guide');
 
     expect($cached['sections'][1])->toMatchArray([
@@ -140,21 +139,21 @@ it('normalizes the words of each section when it builds the index, not on every 
     $cached['sections'][1]['textWords'] = ' stored words ';
     Chunked::put(Cache::store(), 'index:search:guide', $cached);
 
-    expect(Index::search('guide', null, 'naive'))->toBe([])
-        ->and(Index::search('guide', null, 'stored'))->toHaveCount(1)
-        ->and(Index::search('guide', null, 'creme brulee')[0]->title)->toBe('Café');
+    expect(searchDocs('guide', null, 'naive'))->toBe([])
+        ->and(searchDocs('guide', null, 'stored'))->toHaveCount(1)
+        ->and(searchDocs('guide', null, 'creme brulee')[0]->title)->toBe('Café');
 });
 
 it('builds an index again when it was cached without its words', function () {
     $this->docs = docsFolder(['index.md' => "# Home\n\nAlpha."]);
     $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
 
-    Index::search('guide', null, 'alpha');
+    searchDocs('guide', null, 'alpha');
     $cached = Chunked::get(Cache::store(), 'index:search:guide');
     $cached['sections'] = array_map(fn (array $section): array => array_diff_key($section, array_flip(['titleWords', 'headingWords', 'textWords'])), $cached['sections']);
     Chunked::put(Cache::store(), 'index:search:guide', $cached);
 
-    expect(Index::search('guide', null, 'alpha'))->toHaveCount(1)
+    expect(searchDocs('guide', null, 'alpha'))->toHaveCount(1)
         ->and(Chunked::get(Cache::store(), 'index:search:guide')['sections'][0]['textWords'])->toBe(' alpha ');
 });
 
@@ -257,11 +256,11 @@ it('uses a search driver of your own', function () {
     config(['index.search.driver' => FakeSearchDriver::class]);
     $this->withProjects(searchWidgets());
 
-    expect(Index::search('widgets', '1.3.x', 'anything')[0]->title)->toBe('widgets 1.3.x anything');
+    expect(searchDocs('widgets', '1.3.x', 'anything')[0]->title)->toBe('widgets 1.3.x anything');
 
     config(['index.search.driver' => stdClass::class]);
 
-    expect(fn () => Index::search('widgets', null, 'x'))->toThrow(InvalidArgumentException::class, 'must be [local] or the class of a');
+    expect(fn () => searchDocs('widgets', null, 'x'))->toThrow(InvalidArgumentException::class, 'must be [local] or the class of a');
 });
 
 final class FakeSearchDriver implements SearchDriver

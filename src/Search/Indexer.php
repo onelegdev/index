@@ -29,7 +29,7 @@ final readonly class Indexer
     public function sections(Project $project, ?Version $version): array
     {
         $fingerprint = $this->index->fingerprint($project, $version);
-        $cached = Chunked::get($this->index->store(), self::key($project, $version));
+        $cached = Chunked::get($this->index->store(), Index::searchKey($project, $version));
 
         if (! is_array($cached) || ($cached['fingerprint'] ?? null) !== $fingerprint || ! is_array($cached['sections'] ?? null)) {
             return $this->build($project, $version, $fingerprint);
@@ -74,22 +74,12 @@ final readonly class Indexer
         }
 
         // Plain arrays, because the cache store may refuse to unserialize objects.
-        Chunked::put($this->index->store(), self::key($project, $version), [
+        Chunked::put($this->index->store(), Index::searchKey($project, $version), [
             'fingerprint' => $fingerprint,
             'sections' => array_map(fn (Section $section): array => (array) $section, $sections),
         ]);
 
         return $sections;
-    }
-
-    public function forget(Project $project, ?Version $version): void
-    {
-        Chunked::forget($this->index->store(), self::key($project, $version));
-    }
-
-    public static function key(Project $project, ?Version $version): string
-    {
-        return 'index:search:'.$project->handle.($version === null ? '' : ':'.$version->label);
     }
 
     /**
