@@ -114,6 +114,8 @@ The rest of `config/index.php` applies to every project:
 | `cache.store` | `INDEX_CACHE_STORE` | the app's default | The cache store for manifests, search indexes, bundles and rendered pages. Entries larger than 256 KB are split into chunks, so stores with a size limit such as memcached work |
 | `webhook.secret` | `INDEX_WEBHOOK_SECRET` | none | Enables the webhook and signs requests for every project without a `source.secret` |
 | `webhook.path` | | `index/webhook` | The webhook's URL |
+| `queue.connection` | `INDEX_QUEUE_CONNECTION` | the app's default | The queue connection for pulls that the webhook queues |
+| `queue.queue` | `INDEX_QUEUE` | the connection's default | The queue for those pulls |
 | `search.driver` | | `local` | `local`, or a class that implements `SearchDriver` |
 
 [Delivering docs](/docs/serving/delivering-docs) covers storage and the webhook, and [search](/docs/serving/search) covers the cache and the driver.

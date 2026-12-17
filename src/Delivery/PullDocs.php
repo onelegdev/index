@@ -35,6 +35,14 @@ final class PullDocs implements ShouldBeUniqueUntilProcessing, ShouldQueue
      */
     public int $maxExceptions = 3;
 
+    /**
+     * Seconds to wait before trying a failed pull again, so a git host
+     * that is briefly down doesn't use up every try at once.
+     *
+     * @var list<int>
+     */
+    public array $backoff = [30, 120];
+
     public int $timeout = 600;
 
     /**
@@ -46,7 +54,20 @@ final class PullDocs implements ShouldBeUniqueUntilProcessing, ShouldQueue
     public function __construct(
         public string $project,
         public ?string $ref = null,
-    ) {}
+    ) {
+        // Left unset, Laravel picks the connection and queue, so on
+        // Laravel 13 a route set with Queue::route() still applies.
+        $connection = config('index.queue.connection');
+        $queue = config('index.queue.queue');
+
+        if (is_string($connection) && $connection !== '') {
+            $this->onConnection($connection);
+        }
+
+        if (is_string($queue) && $queue !== '') {
+            $this->onQueue($queue);
+        }
+    }
 
     public function handle(Index $index, Puller $puller): void
     {

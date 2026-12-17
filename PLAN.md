@@ -467,6 +467,7 @@ return [
     ],
     'storage' => ['disk' => env('INDEX_DISK', 'local'), 'path' => 'index', 'max_bundle_size' => 32 * 1024 * 1024],
     'webhook' => ['secret' => env('INDEX_WEBHOOK_SECRET')],
+    'queue' => ['connection' => env('INDEX_QUEUE_CONNECTION'), 'queue' => env('INDEX_QUEUE')],
     'search' => ['driver' => 'local'],
 ];
 ```
@@ -483,6 +484,8 @@ return [
 
   Docs changes therefore go live without redeploying the docs site. Whatever clears a project's or version's cache, the app hears of it through one `CachesCleared` event: a stored bundle, a `clear` request (also after `index:publish --disk`), a pull that found a new commit or removed a version, `index:snapshot` and `index:clear`. Every way to deliver ends there, so one event covers them all; a pull whose refs haven't moved clears nothing and fires nothing, and `index:cache` fires nothing, because docs in the app change only with its deploy. A sender whose requests are refused before their signature is accepted gets `429` after ten a minute, through the `index-webhook` rate limiter; signed requests never count. Index's own signatures carry a timestamp and are taken once each, so a captured upload can't roll a version back. GitHub signs only a push's body, and replaying one only queues a pull of commits already stored, so a GitHub signature reaches only `push` and `ping`, never a bundle, `clear` or `pull`.
   Deliveries to one project take turns under a cache lock. One that waits more than 30 seconds gets `503` with `Retry-After`; a 5xx releases its signature, so the same request can be sent again, and `index:publish` retries it by itself.
+
+  Queued pulls run on `queue.connection` and `queue.queue` when set, otherwise where the app's defaults send them, or `Queue::route()` on Laravel 13. A pull may clone for up to ten minutes, so its connection's `retry_after` should be longer; a failed pull is tried again after 30 seconds and two minutes.
 
   A `git` or `disk` project can set its own `source.secret`. It then takes only requests signed with that secret, and the global secret signs only for projects without one. On a `trusted` project the secret lets its holder run PHP on the docs site, so trusted projects should each get their own.
 - Pages, Markdown, `llms.txt` and sitemaps run the project's `middleware`, where the app adds `throttle` as for any route. Search and the webhook run none of it, so Index limits them with named rate limiters, `index-search` and `index-webhook`, which an app redefines with `RateLimiter::for()`.

@@ -175,6 +175,47 @@ it('queues a push that arrives while a pull runs, and pulls it after', function 
     expect(Queue::size())->toBe(0);
 });
 
+it('queues pulls on the configured connection and queue', function () {
+    $this->loadLaravelMigrations();
+    config(['queue.default' => 'sync', 'index.queue' => ['connection' => 'database', 'queue' => 'docs']]);
+
+    PullDocs::dispatch('gizmos', 'main');
+
+    expect(Queue::connection('database')->size('docs'))->toBe(1)
+        ->and(Queue::connection('database')->size('default'))->toBe(0);
+});
+
+it('leaves the connection and queue to the app when none is configured', function () {
+    $job = new PullDocs('gizmos', 'main');
+
+    expect($job->connection)->toBeNull()->and($job->queue)->toBeNull();
+});
+
+it('waits before trying a failed pull again', function () {
+    ($this->gizmos)(['2.x' => ['ref' => 'main']]);
+    $this->loadLaravelMigrations();
+    config(['queue.default' => 'database']);
+    $tries = 0;
+    Process::fake(['*' => function () use (&$tries) {
+        $tries++;
+
+        return Process::result(errorOutput: 'Could not resolve host', exitCode: 128);
+    }]);
+
+    PullDocs::dispatch('gizmos', 'main');
+    $this->artisan('queue:work', ['--once' => true]);
+
+    expect(Queue::size())->toBe(1);
+
+    $this->travel(29)->seconds();
+    $this->artisan('queue:work', ['--once' => true]);
+    expect($tries)->toBe(1);
+
+    $this->travel(2)->seconds();
+    $this->artisan('queue:work', ['--once' => true]);
+    expect($tries)->toBe(2);
+});
+
 it('lets pulls of one project take turns', function () {
     ($this->gizmos)(['2.x' => ['ref' => 'main'], '1.x' => ['ref' => '1.x']]);
     $this->loadLaravelMigrations();

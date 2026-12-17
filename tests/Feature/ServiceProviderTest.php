@@ -24,6 +24,7 @@ it('merges the default config', function () {
         'storage' => ['disk' => 'local', 'path' => 'index', 'max_bundle_size' => 32 * 1024 * 1024],
         'cache' => ['store' => null],
         'webhook' => ['secret' => null, 'path' => 'index/webhook'],
+        'queue' => ['connection' => null, 'queue' => null],
         'search' => ['driver' => 'local'],
     ]);
 });
