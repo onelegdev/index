@@ -61,7 +61,7 @@ final readonly class LocalDriver implements SearchDriver
      */
     public static function terms(string $query): array
     {
-        return array_values(array_unique(array_filter(explode(' ', self::normalize($query)), fn (string $term): bool => $term !== '')));
+        return array_values(array_unique(array_filter(explode(' ', Section::words($query)), fn (string $term): bool => $term !== '')));
     }
 
     /**
@@ -74,9 +74,9 @@ final readonly class LocalDriver implements SearchDriver
     private function score(Section $section, array $terms, string $phrase): float
     {
         $intro = $section->heading === null;
-        $title = ' '.self::normalize($section->title).' ';
-        $heading = ' '.self::normalize($section->heading ?? '').' ';
-        $text = ' '.self::normalize($section->text).' ';
+        $title = $section->titleWords;
+        $heading = $section->headingWords;
+        $text = $section->textWords;
         $score = 0.0;
         $own = false;
 
@@ -142,13 +142,5 @@ final readonly class LocalDriver implements SearchDriver
         $pattern = implode('|', array_map(fn (string $term): string => preg_quote(e($term), '/'), $terms));
 
         return new HtmlString((string) preg_replace('/(?<![\p{L}\p{N}])('.$pattern.')/iu', '<mark>$1</mark>', $html));
-    }
-
-    /**
-     * Lowercase ASCII words separated by single spaces.
-     */
-    private static function normalize(string $text): string
-    {
-        return trim((string) preg_replace('/[^a-z0-9]+/', ' ', strtolower(Str::ascii($text))));
     }
 }

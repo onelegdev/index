@@ -42,17 +42,14 @@ final readonly class Indexer
         $sections = [];
 
         foreach ($cached['sections'] as $section) {
-            if (! is_array($section)) {
+            $section = is_array($section) ? self::hydrate($section) : null;
+
+            // An index cached before its words were stored is built again.
+            if ($section === null) {
                 return $this->build($project, $version, $fingerprint);
             }
 
-            $sections[] = new Section(
-                slug: (string) $section['slug'],
-                title: (string) $section['title'],
-                heading: isset($section['heading']) ? (string) $section['heading'] : null,
-                anchor: isset($section['anchor']) ? (string) $section['anchor'] : null,
-                text: (string) $section['text'],
-            );
+            $sections[] = $section;
         }
 
         return $sections;
@@ -76,7 +73,7 @@ final readonly class Indexer
                     $text = trim($intro.' '.$text);
                 }
 
-                $sections[] = new Section($page->slug, $page->title, $heading, $anchor, $text);
+                $sections[] = Section::make($page->slug, $page->title, $heading, $anchor, $text);
             }
         }
 
@@ -97,6 +94,36 @@ final readonly class Indexer
     public static function key(Project $project, ?Version $version): string
     {
         return 'index:search:'.$project->handle.($version === null ? '' : ':'.$version->label);
+    }
+
+    /**
+     * @param  array<mixed>  $section
+     */
+    private static function hydrate(array $section): ?Section
+    {
+        foreach (['slug', 'title', 'text', 'titleWords', 'headingWords', 'textWords'] as $key) {
+            if (! is_string($section[$key] ?? null)) {
+                return null;
+            }
+        }
+
+        $heading = $section['heading'] ?? null;
+        $anchor = $section['anchor'] ?? null;
+
+        if (($heading !== null && ! is_string($heading)) || ($anchor !== null && ! is_string($anchor))) {
+            return null;
+        }
+
+        return new Section(
+            slug: $section['slug'],
+            title: $section['title'],
+            heading: $heading,
+            anchor: $anchor,
+            text: $section['text'],
+            titleWords: $section['titleWords'],
+            headingWords: $section['headingWords'],
+            textWords: $section['textWords'],
+        );
     }
 
     private function store(): Repository
