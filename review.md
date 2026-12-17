@@ -123,8 +123,15 @@ Alla fyra var små ändringar med stor effekt.
 
 ## 5. Kodkvalitet och arkitektur
 
-- 5.1 🟠 **`Index` är en gudsklass** (534 rader). Den hanterar register, versioner, manifest-cache, rendering, exempel, URL:er och gate.
-  *Åtgärd:* dela upp den, till exempel i `ProjectRepository`, `ManifestCache`, `PageRenderer` och `UrlGenerator`.
+- ✅ ~~5.1 🟠 **`Index` är en gudsklass** (534 rader). Den hanterar register, versioner, manifest-cache, rendering, exempel, URL:er och gate.~~ *Åtgärdat för rendering och exempel. Resten av uppdelningen stämde inte.* Klassen hade vuxit till 752 rader under åtgärderna ovan. Men allt som står i fyndet är inte separata ansvar:
+  - Projekt, versioner, manifest, fingerprint, URL:er, gate och `forget()` hör ihop. Planen (§3) bygger på att registret är *en* scoped-instans som läser config, gate och versioner från requesten och minns dem i en request (3.4, 4.1). Med `ProjectRepository` och `ManifestCache` som egna klasser hade det minnet delats på flera scoped-bindningar som måste glömmas i takt, och `forget()` hade fått samordna dem. `UrlGenerator` hade bara blivit ett tunt lager runt `route()` på 30 rader.
+  - Rendering och exempel är däremot egna ansvar som bara läser från registret. Exempeldelen tolkade Livewires payload och ändrade vyfinnaren (4.1), och sidcachen byggde nycklar av fingerprint, kit, exempelläge och sidgeneration. Ingen av dem behövs för att slå upp ett projekt eller en URL.
+
+  Två klasser är utbrutna:
+  - `Examples\ExampleResolver`: hur en versions exempel visas, vilken version som körs live, registreringen av namnrymder för Livewire-hooken och vyfinnarens uppslag.
+  - `Content\PageRenderer`: en sida som HTML eller Markdown, med sidcachen (3.3, 3.6).
+
+  Båda läser från registret och sparar inget själva. De är inte bundna i containern, så de skapas på nytt där de används och får alltid requestens register, också under Octane. Beroendet går bara åt ena hållet: `Index` känner inte till dem, och en arch-regel ser till att registret inte använder dem, Markdown, kit eller Livewire. Fasadens dokumenterade metoder (`Index::url()`, `Index::project()`) är oförändrade. `Index` har nu 475 rader. `version()`, `store()` och `isLocal()` är publika, och `Indexer` hämtar sin cache store därifrån i stället för att välja den själv (jfr 5.3). Sidgenerationens nyckel är en konstant på `Index`, som äger invalideringen via `flushPages()` och `forget()`. Tjänstelokaliseringen av `Indexer` i `forget()` finns kvar (5.2).
 - 5.2 🟠 **Service locator och cirkulärt beroende.** `Index` anropar `container->make(Indexer::class)`, och `Indexer` och `LocalDriver` beror i sin tur på `Index`.
 - 5.3 🟠 **Duplicerad kod.** Logiken som väljer cache store finns på tre ställen (`Index`, `Indexer`, `BundleStore`). Cachenycklarna är magiska strängar utspridda i koden, och `is_string($project) ? $this->project(...) : $project` upprepas i nästan varje metod i `Index`.
 - 5.4 🟢 **Blandad stil.** Ibland används `config()`, `app()` och `redirect()` som helpers, ibland injiceras beroenden. `WebhookController` läser till exempel config via helpern.

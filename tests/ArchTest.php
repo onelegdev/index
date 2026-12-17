@@ -55,3 +55,13 @@ arch('controllers are named as controllers')
 arch('Livewire classes are Livewire components')
     ->expect('Onelegdev\Index\Livewire')
     ->toExtend('Livewire\Component');
+
+arch('the registry does not depend on what reads from it')
+    ->expect('Onelegdev\Index\Index')
+    ->not->toUse([
+        'Onelegdev\Index\Content\PageRenderer',
+        'Onelegdev\Index\Examples\ExampleResolver',
+        'Onelegdev\Index\Markdown',
+        'Onelegdev\Index\Kits',
+        'Livewire',
+    ]);

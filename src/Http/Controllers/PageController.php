@@ -14,6 +14,7 @@ use Illuminate\View\Factory;
 use Livewire\Livewire;
 use Onelegdev\Index\Content\Loader;
 use Onelegdev\Index\Content\Page;
+use Onelegdev\Index\Content\PageRenderer;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Projects\Project;
@@ -26,6 +27,7 @@ final class PageController
 {
     public function __construct(
         private readonly Index $index,
+        private readonly PageRenderer $pages,
         private readonly KitResolver $kits,
     ) {}
 
@@ -60,11 +62,11 @@ final class PageController
 
         // Agents ask for the page's Markdown twin with `Accept: text/markdown`.
         if ($request->prefers(['text/html', 'text/markdown']) === 'text/markdown') {
-            return MarkdownController::response($request, $this->index->markdown($project, $version, $page), $status);
+            return MarkdownController::response($request, $this->pages->markdown($project, $version, $page), $status);
         }
 
         $markdown = $this->index->markdownUrl($project->handle, $page->slug, $version);
-        $rendered = $this->index->render($project, $version, $page);
+        $rendered = $this->pages->render($project, $version, $page);
         $menu = $version === null ? [] : $this->menu($project, $versions, $version, $page);
         $canonical = $this->canonical($project, $versions, $version, $page, $url);
 

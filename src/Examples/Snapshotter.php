@@ -20,6 +20,7 @@ final readonly class Snapshotter
 {
     public function __construct(
         private Index $index,
+        private ExampleResolver $examples,
         private Renderer $renderer,
         private KitResolver $kits,
     ) {}
@@ -29,7 +30,7 @@ final readonly class Snapshotter
      */
     public function capture(Project $project, ?Version $version): array
     {
-        $examples = $this->index->examples($project, $version, ExampleMode::Live);
+        $examples = $this->examples->resolve($project, $version, ExampleMode::Live);
 
         // Examples may use Index's components, which render in the project's kit.
         return $this->kits->using($project->kit, function () use ($examples, $project, $version): array {

@@ -12,6 +12,7 @@ use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Onelegdev\Index\Examples\ExampleMode;
+use Onelegdev\Index\Examples\ExampleResolver;
 use Onelegdev\Index\Examples\Playground as Declaration;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Kits\KitResolver;
@@ -37,17 +38,17 @@ final class Playground extends Component
     /** @var array<array-key, mixed> */
     public array $values = [];
 
-    public function mount(Index $index, string $project, string $file, ?string $version = null): void
+    public function mount(Index $index, ExampleResolver $examples, string $project, string $file, ?string $version = null): void
     {
         $this->project = $project;
         $this->version = $version;
         $this->file = $file;
-        $this->values = $this->declaration($index)->defaults();
+        $this->values = $this->declaration($index, $examples)->defaults();
     }
 
-    public function render(Index $index, KitResolver $kits, Factory $views, Highlighter $highlighter): View
+    public function render(Index $index, ExampleResolver $examples, KitResolver $kits, Factory $views, Highlighter $highlighter): View
     {
-        $playground = $this->declaration($index);
+        $playground = $this->declaration($index, $examples);
         $values = $this->values = $playground->accept($this->values);
 
         $html = $kits->using($index->project($this->project)->kit, fn (): string => $views->make('index::markdown.playground', [
@@ -60,14 +61,14 @@ final class Playground extends Component
         return view('index::livewire.playground', ['html' => new HtmlString($html)]);
     }
 
-    private function declaration(Index $index): Declaration
+    private function declaration(Index $index, ExampleResolver $resolver): Declaration
     {
         $project = $index->project($this->project);
         $version = $this->version === null ? null : $index->versions($project)->find($this->version);
 
         abort_unless($index->allows($project, $version), 403);
 
-        $examples = $index->examples($this->project, $this->version);
+        $examples = $resolver->resolve($this->project, $this->version);
 
         if ($examples->mode !== ExampleMode::Live) {
             throw new InvalidArgumentException("Playgrounds of [{$this->project}] {$this->version} don't run live on this server.");

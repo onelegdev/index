@@ -11,6 +11,7 @@ use Onelegdev\Index\Content\Manifest;
 use Onelegdev\Index\Content\NavigationGroup;
 use Onelegdev\Index\Content\NavigationItem;
 use Onelegdev\Index\Content\NavigationTab;
+use Onelegdev\Index\Content\PageRenderer;
 use Onelegdev\Index\Http\TextResponse;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Projects\Project;
@@ -23,7 +24,10 @@ use Onelegdev\Index\Versions\Version;
  */
 final class LlmsController
 {
-    public function __construct(private readonly Index $index) {}
+    public function __construct(
+        private readonly Index $index,
+        private readonly PageRenderer $pages,
+    ) {}
 
     public function __invoke(Request $request): Response|RedirectResponse
     {
@@ -147,7 +151,7 @@ final class LlmsController
                 continue;
             }
 
-            $markdown = $this->index->markdown($project, $version, $page);
+            $markdown = $this->pages->markdown($project, $version, $page);
             $source = 'Source: '.$this->index->url($project->handle, $page->slug, $version);
 
             // The source follows the page's title.

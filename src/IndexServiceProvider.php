@@ -16,6 +16,7 @@ use Onelegdev\Index\Console\Commands\KitCommand;
 use Onelegdev\Index\Console\Commands\PublishCommand;
 use Onelegdev\Index\Console\Commands\PullCommand;
 use Onelegdev\Index\Console\Commands\SnapshotCommand;
+use Onelegdev\Index\Examples\ExampleResolver;
 use Onelegdev\Index\Http\RateLimits;
 use Onelegdev\Index\Kits\KitResolver;
 use Onelegdev\Index\Livewire\LiveReload;
@@ -83,9 +84,10 @@ class IndexServiceProvider extends ServiceProvider
         // Only update requests need that, and only for the projects whose
         // components they carry, so other requests never load docs.
         // Under Octane the provider keeps the worker's first app, so the
-        // registry comes from the app of the current request.
+        // resolver, and the registry it reads, come from the app of the
+        // current request.
         Livewire::listen('request', function (mixed $components): void {
-            app(Index::class)->registerExamples(Index::componentNames($components));
+            app(ExampleResolver::class)->registerLive(ExampleResolver::componentNames($components));
         });
 
         if (! $this->app->runningInConsole()) {
