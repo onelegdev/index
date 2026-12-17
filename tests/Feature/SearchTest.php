@@ -2,15 +2,18 @@
 
 declare(strict_types=1);
 
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 use Onelegdev\Index\Facades\Index;
+use Onelegdev\Index\Http\RateLimits;
 use Onelegdev\Index\Livewire\Search;
 use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Search\SearchDriver;
@@ -178,6 +181,35 @@ it('asks the viewIndex gate before searching', function () {
     Livewire::test(Search::class, ['project' => 'widgets', 'version' => '3.0.0-beta.2'])
         ->set('query', 'button')
         ->assertForbidden();
+});
+
+it('limits how often a reader searches', function () {
+    $this->withProjects(searchWidgets());
+
+    $search = Livewire::test(Search::class, ['project' => 'widgets', 'version' => '1.3.x']);
+
+    foreach (range(1, 120) as $i) {
+        $search->set('query', 'legacy '.str_repeat('a', $i % 2 + 1));
+    }
+
+    $search->set('query', 'legacy')
+        ->assertDontSee('Legacy themes')
+        ->assertSee('Too many searches. Try again in');
+
+    $this->travel(61)->seconds();
+
+    $search->set('query', 'legacy ')->assertSee('Legacy themes');
+});
+
+it('takes a search rate limit the app defines', function () {
+    RateLimiter::for(RateLimits::SEARCH, fn (): Limit => Limit::perMinute(1));
+    $this->withProjects(searchWidgets());
+
+    Livewire::test(Search::class, ['project' => 'widgets', 'version' => '1.3.x'])
+        ->set('query', 'legacy')
+        ->assertSee('Legacy themes')
+        ->set('query', 'legacy themes')
+        ->assertSee('Too many searches.');
 });
 
 it('uses a search driver of your own', function () {

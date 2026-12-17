@@ -29,7 +29,7 @@ Choose the cache store in `config/index.php`. `null` uses your app's default sto
 
 ## Access
 
-The dialog asks the [`viewIndex` gate](/docs/getting-started/configuration#access) on every query, so a version a reader can't open is never searched for them.
+The dialog asks the [`viewIndex` gate](/docs/getting-started/configuration#access) on every query, so a version a reader can't open is never searched for them. Queries count against the `index-search` [rate limiter](/docs/getting-started/configuration#rate-limits).
 
 ## Your own driver
 

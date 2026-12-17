@@ -13,6 +13,7 @@ use InvalidArgumentException;
 use Onelegdev\Index\Delivery\PullDocs;
 use Onelegdev\Index\Delivery\Puller;
 use Onelegdev\Index\Delivery\Signature;
+use Onelegdev\Index\Http\RateLimits;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Sources\Bundle;
@@ -40,6 +41,7 @@ final class WebhookController
         private readonly BundleStore $store,
         private readonly Dispatcher $bus,
         private readonly CacheFactory $cache,
+        private readonly RateLimits $limits,
     ) {}
 
     public function __invoke(Request $request): JsonResponse
@@ -51,18 +53,26 @@ final class WebhookController
 
         abort_if($global === null && $own === [], 404);
 
+        // Only refused requests count, so a CI that signs what it sends is
+        // never slowed down, while a sender guessing at signatures, or
+        // sending large bodies to be hashed against every secret, is.
+        if (($wait = $this->limits->availableIn(RateLimits::WEBHOOK, $request)) !== null) {
+            return $this->answer(429, 'Too many refused requests. Try again later.')
+                ->header('Retry-After', (string) $wait);
+        }
+
         // Checked before the signature, so an oversized body is refused
         // without hashing it. Unpacking a bundle has the same limit.
         $max = $this->store->maxSize();
 
         if ((int) $request->headers->get('Content-Length', '0') > $max) {
-            return $this->answer(413, BundleTooLargeException::of($max)->getMessage());
+            return $this->refuse($request, 413, BundleTooLargeException::of($max)->getMessage());
         }
 
         $body = $request->getContent();
 
         if (strlen($body) > $max) {
-            return $this->answer(413, BundleTooLargeException::of($max)->getMessage());
+            return $this->refuse($request, 413, BundleTooLargeException::of($max)->getMessage());
         }
         $github = $request->headers->get('X-GitHub-Event');
 
@@ -78,7 +88,7 @@ final class WebhookController
             : $signed($project->secret)));
 
         if (! $globalSigned && $allowed === []) {
-            return $this->answer(401, 'The request is not signed with a webhook secret, or the signature has expired.');
+            return $this->refuse($request, 401, 'The request is not signed with a webhook secret, or the signature has expired.');
         }
 
         // Index's signatures carry a timestamp, so each one is taken once
@@ -287,6 +297,17 @@ final class WebhookController
         }
 
         return $data;
+    }
+
+    /**
+     * Answers a request refused before its signature was accepted, and
+     * counts it against the sender.
+     */
+    private function refuse(Request $request, int $status, string $message): JsonResponse
+    {
+        $this->limits->hit(RateLimits::WEBHOOK, $request);
+
+        return $this->answer($status, $message);
     }
 
     /**

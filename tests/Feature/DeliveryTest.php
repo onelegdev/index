@@ -2,16 +2,20 @@
 
 declare(strict_types=1);
 
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use Onelegdev\Index\Delivery\PullDocs;
 use Onelegdev\Index\Delivery\Signature;
+use Onelegdev\Index\Http\RateLimits;
 use Onelegdev\Index\Sources\Bundle;
 use Onelegdev\Index\Sources\BundleStore;
 use Onelegdev\Index\Sources\BundleTooLargeException;
@@ -164,6 +168,41 @@ it('takes a signed request again after it failed on the server', function () {
     webhook($this, 'pull', $body, $signature)->assertServerError();
     webhook($this, 'pull', $body, $signature)->assertStatus(202);
     webhook($this, 'pull', $body, $signature)->assertConflict();
+});
+
+it('slows down a sender whose requests it refuses, but never one that signs them', function () {
+    docsSite($this);
+
+    $body = (string) json_encode(['project' => 'widgets']);
+
+    // Signed requests don't count, however many there are.
+    foreach (range(1, 12) as $i) {
+        webhook($this, 'clear', (string) json_encode(['project' => 'widgets', 'version' => "1.{$i}.x"]))->assertOk();
+    }
+
+    foreach (range(1, 10) as $i) {
+        webhook($this, 'clear', $body, Signature::sign($body, 'wrong'))->assertUnauthorized();
+    }
+
+    webhook($this, 'clear', $body, Signature::sign($body, 'wrong'))
+        ->assertTooManyRequests()
+        ->assertHeader('Retry-After');
+
+    // Another sender is unaffected.
+    webhook($this, 'clear', $body, Signature::sign($body, 'wrong'), ['REMOTE_ADDR' => '10.0.0.2'])->assertUnauthorized();
+
+    $this->travel(61)->seconds();
+
+    webhook($this, 'clear', $body)->assertOk();
+});
+
+it('counts oversized bodies as refused requests', function () {
+    docsSite($this);
+    config(['index.storage.max_bundle_size' => 10]);
+    RateLimiter::for(RateLimits::WEBHOOK, fn (Request $request): Limit => Limit::perMinute(1)->by((string) $request->ip()));
+
+    webhook($this, 'clear', str_repeat('x', 11))->assertStatus(413);
+    webhook($this, 'clear', '{}')->assertTooManyRequests();
 });
 
 it('refuses bundles larger than the size limit', function () {

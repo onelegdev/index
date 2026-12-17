@@ -37,6 +37,8 @@ The webhook listens at `POST /index/webhook` (`index.webhook.path`) once the sec
 
 `index:publish` signs each request with the current time. The webhook refuses a signature that is more than five minutes off, and takes each one only once, so a captured upload can't be sent again to roll a version back. It answers a repeated signature with `409`, unless the first request failed on the server. The record lives in the cache store, so servers behind a load balancer need a shared one, such as Redis or the database. GitHub signs only the body of its push events, so they aren't deduplicated. Sending one again only queues a pull, which skips refs whose commit is already stored.
 
+A sender whose requests the webhook refuses, unsigned, wrongly signed or too large, is slowed down by the `index-webhook` [rate limiter](/docs/getting-started/configuration#rate-limits): after ten in a minute it gets `429`. Requests signed with a secret never count.
+
 ### A secret per project
 
 `INDEX_WEBHOOK_SECRET` signs for every project, so a secret that leaks from one package's CI could publish to all of them. Give a project its own secret to keep it apart:

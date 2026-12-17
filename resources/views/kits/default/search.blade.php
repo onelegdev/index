@@ -1,4 +1,4 @@
-@props(['project', 'query' => '', 'results' => []])
+@props(['project', 'query' => '', 'results' => [], 'retryAfter' => null])
 
 <div
     x-data="{
@@ -69,6 +69,8 @@
                     </li>
                 @endforeach
             </ul>
+        @elseif ($retryAfter !== null)
+            <p class="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ trans_choice('index::index.search.throttled', $retryAfter, ['seconds' => $retryAfter]) }}</p>
         @elseif (mb_strlen(trim($query)) >= 2)
             <p class="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('index::index.search.empty', ['query' => trim($query)]) }}</p>
         @endif

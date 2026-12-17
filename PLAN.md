@@ -480,9 +480,10 @@ return [
   - queues `index:pull` when GitHub or the package's CI reports a push;
   - clears that version's cached manifest, search index and pages.
 
-  Docs changes therefore go live without redeploying the docs site. Index's own signatures carry a timestamp and are taken once each, so a captured upload can't roll a version back. GitHub signs only a push's body, and replaying one only queues a pull of commits already stored.
+  Docs changes therefore go live without redeploying the docs site. A sender whose requests are refused before their signature is accepted gets `429` after ten a minute, through the `index-webhook` rate limiter; signed requests never count. Index's own signatures carry a timestamp and are taken once each, so a captured upload can't roll a version back. GitHub signs only a push's body, and replaying one only queues a pull of commits already stored.
 
   A `git` or `disk` project can set its own `source.secret`. It then takes only requests signed with that secret, and the global secret signs only for projects without one. On a `trusted` project the secret lets its holder run PHP on the docs site, so trusted projects should each get their own.
+- Pages, Markdown, `llms.txt` and sitemaps run the project's `middleware`, where the app adds `throttle` as for any route. Search and the webhook run none of it, so Index limits them with named rate limiters, `index-search` and `index-webhook`, which an app redefines with `RateLimiter::for()`.
 - Access goes through a `viewIndex` gate that receives the project and version — the pattern Horizon uses for `viewHorizon` — so private or pre-release docs can require sign-in.
 - With `layout` left as `null`, Index uses `layouts::app` (Livewire 4's default), then `components.layouts.app` (earlier starter kits), then its own standalone layout. The sidebar, table of contents and pager render inside the layout's `$slot`.
 

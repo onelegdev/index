@@ -8,6 +8,7 @@ return [
         'placeholder' => 'Search',
         'label' => 'Search :project',
         'empty' => 'No results for “:query”',
+        'throttled' => '{1} Too many searches. Try again in a second.|[2,*] Too many searches. Try again in :seconds seconds.',
     ],
     'actions' => [
         'copy' => 'Copy page',
