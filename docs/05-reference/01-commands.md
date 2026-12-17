@@ -25,7 +25,7 @@ php artisan index:check
 php artisan index:check widgets
 ```
 
-Fails on project config that can't be read, invalid frontmatter and `docs.yaml`, broken internal links and redirects, missing snippets, examples and playgrounds that throw, and kits that don't exist. Warns when a version that isn't installed has examples but no snapshots. Run it in CI so broken docs fail the build. See [live code](/docs/writing-docs/live-code#checking-docs).
+Fails on project config that can't be read, invalid frontmatter and `docs.yaml`, broken internal links and redirects, pages that one of the app's own routes hides, missing snippets, examples and playgrounds that throw, and kits that don't exist. Warns when a version that isn't installed has examples but no snapshots. Run it in CI so broken docs fail the build. See [live code](/docs/writing-docs/live-code#checking-docs).
 
 ## index:snapshot
 

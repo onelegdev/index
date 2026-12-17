@@ -10,6 +10,8 @@ use Onelegdev\Index\Http\Controllers\SitemapController;
 use Onelegdev\Index\Http\Controllers\StylesheetController;
 use Onelegdev\Index\Http\Controllers\WebhookController;
 use Onelegdev\Index\Index;
+use Onelegdev\Index\Projects\InvalidProjectException;
+use Onelegdev\Index\Projects\Project;
 
 Route::get('vendor/index/index.css', StylesheetController::class)->name('index.assets.css');
 
@@ -23,60 +25,72 @@ if ((is_string($secret) && $secret !== '') || array_filter(app(Index::class)->pr
     Route::post(is_string($path) && $path !== '' ? $path : 'index/webhook', WebhookController::class)->name('index.webhook');
 }
 
-foreach (app(Index::class)->projects() as $project) {
-    $group = Route::middleware($project->middleware)
-        ->prefix($project->prefix)
-        ->name("index.{$project->handle}.");
+// Laravel takes the first route that matches, and these are registered
+// before the app's own routes. A project on a domain answers only there, so
+// it goes first. A project without one would otherwise shadow the app with
+// its catch-all, so its routes are fallbacks, which Laravel tries after every
+// other route, also when routes are cached: the app's own routes win, and
+// index:check reports a page they hide. Deeper prefixes go first, so docs/a
+// keeps its pages when another project sits at docs or at the site root.
+$projects = [...app(Index::class)->projects(), ...app(Index::class)->invalidProjects()];
+
+uasort($projects, fn (Project|InvalidProjectException $a, Project|InvalidProjectException $b): int => [$b->domain !== null, $b->prefix === '' ? 0 : substr_count($b->prefix, '/') + 1]
+    <=> [$a->domain !== null, $a->prefix === '' ? 0 : substr_count($a->prefix, '/') + 1]);
+
+foreach ($projects as $project) {
+    $group = Route::prefix($project->prefix)->name("index.{$project->handle}.");
 
     if ($project->domain !== null) {
         $group->domain($project->domain);
     }
 
-    $group->group(function () use ($project): void {
-        Route::get('sitemap.xml', SitemapController::class)
-            ->defaults('project', $project->handle)
-            ->name('sitemap');
+    $routes = [];
 
-        // llms.txt for latest, {version}/llms.txt for any other version.
-        foreach (['llms' => 'llms.txt', 'llms-full' => 'llms-full.txt'] as $name => $file) {
-            Route::get($file, LlmsController::class)
+    // A project whose config can't be read still owns its URLs, which answer
+    // with its error, so the mistake is reported rather than turned into 404s,
+    // and the rest of the app keeps working.
+    if ($project instanceof InvalidProjectException) {
+        $group->group(function () use ($project, &$routes): void {
+            $routes[] = Route::get('{path?}', PageController::class)
+                ->where('path', '.*')
                 ->defaults('project', $project->handle)
-                ->defaults('full', $name === 'llms-full')
-                ->name($name);
-
-            Route::get('{version}/'.$file, LlmsController::class)
-                ->where('version', '[^/]+')
+                ->name('page');
+        });
+    } else {
+        $group->middleware($project->middleware)->group(function () use ($project, &$routes): void {
+            $routes[] = Route::get('sitemap.xml', SitemapController::class)
                 ->defaults('project', $project->handle)
-                ->defaults('full', $name === 'llms-full')
-                ->name($name.'.version');
-        }
+                ->name('sitemap');
 
-        Route::get('{path}.md', MarkdownController::class)
-            ->where('path', '.+')
-            ->defaults('project', $project->handle)
-            ->name('markdown');
+            // llms.txt for latest, {version}/llms.txt for any other version.
+            foreach (['llms' => 'llms.txt', 'llms-full' => 'llms-full.txt'] as $name => $file) {
+                $routes[] = Route::get($file, LlmsController::class)
+                    ->defaults('project', $project->handle)
+                    ->defaults('full', $name === 'llms-full')
+                    ->name($name);
 
-        Route::get('{path?}', PageController::class)
-            ->where('path', '.*')
-            ->defaults('project', $project->handle)
-            ->name('page');
-    });
-}
+                $routes[] = Route::get('{version}/'.$file, LlmsController::class)
+                    ->where('version', '[^/]+')
+                    ->defaults('project', $project->handle)
+                    ->defaults('full', $name === 'llms-full')
+                    ->name($name.'.version');
+            }
 
-// A project whose config can't be read still owns its URLs, which answer
-// with its error, so the mistake is reported rather than turned into 404s,
-// and the rest of the app keeps working.
-foreach (app(Index::class)->invalidProjects() as $invalid) {
-    $group = Route::prefix($invalid->prefix)->name("index.{$invalid->handle}.");
+            $routes[] = Route::get('{path}.md', MarkdownController::class)
+                ->where('path', '.+')
+                ->defaults('project', $project->handle)
+                ->name('markdown');
 
-    if ($invalid->domain !== null) {
-        $group->domain($invalid->domain);
+            $routes[] = Route::get('{path?}', PageController::class)
+                ->where('path', '.*')
+                ->defaults('project', $project->handle)
+                ->name('page');
+        });
     }
 
-    $group->group(function () use ($invalid): void {
-        Route::get('{path?}', PageController::class)
-            ->where('path', '.*')
-            ->defaults('project', $invalid->handle)
-            ->name('page');
-    });
+    if ($project->domain === null) {
+        foreach ($routes as $route) {
+            $route->fallback();
+        }
+    }
 }

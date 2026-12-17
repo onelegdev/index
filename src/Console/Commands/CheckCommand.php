@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Onelegdev\Index\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Str;
 use Illuminate\View\ViewException;
 use Onelegdev\Index\Content\Loader;
@@ -17,6 +19,7 @@ use Onelegdev\Index\Markdown\Renderer;
 use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Versions\Version;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
 #[AsCommand(name: 'index:check')]
@@ -110,6 +113,12 @@ final class CheckCommand extends Command
         }
 
         foreach ($manifest->pages as $page) {
+            $hiddenBy = $this->hiddenBy($index, $project, $version, $page);
+
+            if ($hiddenBy !== null) {
+                $this->errors[] = "[{$where}] [{$page->file}] is hidden by the app's route [{$hiddenBy}], which matches its URL first.";
+            }
+
             try {
                 $html = $index->render($project, $version, $page)->html;
             } catch (Throwable $e) {
@@ -224,6 +233,23 @@ final class CheckCommand extends Command
         $target = $manifest->page($slug) !== null ? $slug : $manifest->redirect($slug);
 
         return $target !== null && (Loader::isUrl($target) || $manifest->page($target) !== null);
+    }
+
+    /**
+     * The URI of a route outside the project that answers the page's URL
+     * first. The app's own routes come before a project without a domain
+     * (see routes/index.php), so a page can be out of reach.
+     */
+    private function hiddenBy(Index $index, Project $project, ?Version $version, Page $page): ?string
+    {
+        try {
+            $route = $this->laravel->make(Router::class)->getRoutes()
+                ->match(Request::create($index->url($project->handle, $page->slug, $version)));
+        } catch (HttpException) {
+            return null;
+        }
+
+        return str_starts_with((string) $route->getName(), "index.{$project->handle}.") ? null : $route->uri();
     }
 
     private function message(Throwable $e): string

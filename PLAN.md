@@ -470,7 +470,7 @@ return [
 ];
 ```
 
-- Route groups take a domain, a prefix or both and are named `index.{project}.*`, so `route:cache` works and products can share one server or sit on subdomains.
+- Route groups take a domain, a prefix or both and are named `index.{project}.*`, so `route:cache` works and products can share one server or sit on subdomains. The app's own routes win over a project without a domain, even one at the site root, and `index:check` fails on a page they hide. A project with a domain answers there before the app's routes, and nested prefixes go to the deepest project.
 - Version labels and git refs are separate. A pulled project maps each label to a ref, so `'2.x' => ['ref' => 'main']` serves `main` as 2.x. A pushed project (`'driver' => 'disk'`) needs no `versions` list: each bundle carries its label from the package's branch alias (§2).
 - A `path` project is unversioned unless it sets `versions`. `'folders'` makes each top-level folder a version; a list such as `['2.x', '1.x']` names them. A folder never becomes a version from its name alone (§5).
 - Pushed bundles and pulled refs both land on the `storage` disk: `local` on a server with a persistent disk, a bucket anywhere else (§2).

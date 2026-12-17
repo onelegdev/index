@@ -40,6 +40,8 @@ Every project gets one route group, named `index.{project}.*`, so `php artisan r
 'prefix' => '',
 ```
 
+Your app's own routes come first. A project without a `domain` never takes a URL that one of your routes answers, even with `'prefix' => ''` at the site root, so `/pricing` stays yours. `index:check` fails on a page that one of your routes hides. A project with a `domain` answers on that domain before your routes do. When prefixes nest, such as `docs` and `docs/widgets`, each URL goes to the project with the longer prefix.
+
 Link to a page from anywhere in your app with the facade:
 
 ```php

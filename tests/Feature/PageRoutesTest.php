@@ -191,3 +191,75 @@ it('shows the tab that holds the page and lists only its sidebar', function () {
 
     File::deleteDirectory($this->docs);
 });
+
+it('lets the app\'s own routes win over a project at the site root', function () {
+    $this->withProjects([
+        'handbook' => [
+            'prefix' => '',
+            'source' => ['driver' => 'path', 'path' => TestCase::fixture('handbook')],
+        ],
+    ]);
+
+    Route::get('pricing', fn () => 'Pricing page');
+    Route::get('onboarding/tools', fn () => 'App tools');
+
+    $this->get('/pricing')->assertOk()->assertSee('Pricing page');
+    $this->get('/onboarding/tools')->assertOk()->assertSee('App tools');
+    $this->get('/onboarding/first-day')->assertOk()->assertSee('Your first day');
+    $this->get('/')->assertOk()->assertSee('The handbook is unversioned.');
+});
+
+it('keeps a project on its own domain ahead of the app\'s routes', function () {
+    $this->withProjects([
+        'handbook' => [
+            'domain' => 'docs.example.test',
+            'prefix' => '',
+            'source' => ['driver' => 'path', 'path' => TestCase::fixture('handbook')],
+        ],
+    ]);
+
+    Route::get('/', fn () => 'Welcome');
+
+    $this->get('http://docs.example.test/')->assertOk()->assertSee('The handbook is unversioned.');
+    $this->get('http://localhost/')->assertOk()->assertSee('Welcome');
+});
+
+it('routes a nested prefix to its own project whatever the config order', function () {
+    $this->withProjects([
+        'root' => [
+            'prefix' => '',
+            'source' => ['driver' => 'path', 'path' => TestCase::fixture('widgets/2.x')],
+        ],
+        'docs' => [
+            'prefix' => 'docs',
+            'source' => ['driver' => 'path', 'path' => TestCase::fixture('widgets/2.x')],
+        ],
+        'handbook' => [
+            'prefix' => 'docs/handbook',
+            'source' => ['driver' => 'path', 'path' => TestCase::fixture('handbook')],
+        ],
+    ]);
+
+    $this->get('/docs/handbook/onboarding/tools')->assertOk()->assertSee('Tools');
+    $this->get('/docs/handbook/onboarding/tools.md')->assertOk()->assertSee('# Tools', false);
+});
+
+it('fails index:check on a page the app\'s own routes hide', function () {
+    $this->withProjects([
+        'root' => [
+            'prefix' => '',
+            'source' => ['driver' => 'path', 'path' => TestCase::fixture('handbook')],
+        ],
+    ]);
+
+    $this->artisan('index:check')->assertSuccessful();
+
+    Route::get('onboarding/{page}', fn () => 'App onboarding');
+    Route::get('pricing', fn () => 'Pricing page');
+    $this->app['router']->getRoutes()->refreshNameLookups();
+
+    $this->artisan('index:check')
+        ->expectsOutputToContain("is hidden by the app's route [onboarding/{page}]")
+        ->doesntExpectOutputToContain('pricing')
+        ->assertFailed();
+});
