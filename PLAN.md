@@ -188,6 +188,8 @@ INDEX_DISK=s3
 INDEX_WEBHOOK_SECRET=...
 ```
 
+A project can also set its own secret (`source.secret`, §9), so a secret that leaks from one package's CI reaches only that project.
+
 Moving the docs site between hosts changes only `INDEX_DISK`. The package's CI keeps calling the same webhook.
 
 ## §3 Render pipeline
@@ -478,6 +480,8 @@ return [
   - clears that version's cached manifest, search index and pages.
 
   Docs changes therefore go live without redeploying the docs site.
+
+  A `git` or `disk` project can set its own `source.secret`. It then takes only requests signed with that secret, and the global secret signs only for projects without one. On a `trusted` project the secret lets its holder run PHP on the docs site, so trusted projects should each get their own.
 - Access goes through a `viewIndex` gate that receives the project and version — the pattern Horizon uses for `viewHorizon` — so private or pre-release docs can require sign-in.
 - With `layout` left as `null`, Index uses `layouts::app` (Livewire 4's default), then `components.layouts.app` (earlier starter kits), then its own standalone layout. The sidebar, table of contents and pager render inside the layout's `$slot`.
 

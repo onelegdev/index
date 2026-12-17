@@ -15,6 +15,7 @@ use Onelegdev\Index\Index;
 use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Sources\Bundle;
 use Onelegdev\Index\Sources\BundleStore;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * Receives docs from elsewhere, so changes go live without a deploy:
@@ -23,7 +24,10 @@ use Onelegdev\Index\Sources\BundleStore;
  * - `X-Index-Event: clear` clears a version's caches after `index:publish --disk`;
  * - `X-Index-Event: pull` and GitHub's push event queue `index:pull`.
  *
- * Every request must be signed with the webhook secret.
+ * Every request must be signed: with a project's own secret
+ * (`source.secret`) for that project, or with the global secret
+ * (`index.webhook.secret`) for every project that has none. A leaked
+ * secret then reaches only the projects it signs for.
  */
 final class WebhookController
 {
@@ -35,38 +39,54 @@ final class WebhookController
 
     public function __invoke(Request $request): JsonResponse
     {
-        $secret = config('index.webhook.secret');
-        abort_unless(is_string($secret) && $secret !== '', 404);
+        $global = config('index.webhook.secret');
+        $global = is_string($global) && $global !== '' ? $global : null;
+        $projects = $this->index->projects();
+        $own = array_filter(array_map(fn (Project $project): ?string => $project->secret, $projects), is_string(...));
+
+        abort_if($global === null && $own === [], 404);
 
         $body = $request->getContent();
         $github = $request->headers->get('X-GitHub-Event');
 
-        $signed = $github !== null
+        $signed = fn (string $secret): bool => $github !== null
             ? Signature::verifyGitHub((string) $request->headers->get(Signature::GITHUB_HEADER), $body, $secret)
             : Signature::verify((string) $request->headers->get(Signature::HEADER), $body, $secret);
 
-        if (! $signed) {
-            return $this->answer(401, 'The request is not signed with the webhook secret, or the signature has expired.');
+        $globalSigned = $global !== null && $signed($global);
+
+        // The handles of the projects this request may act on.
+        $allowed = array_keys(array_filter($projects, fn (Project $project): bool => $project->secret === null
+            ? $globalSigned
+            : $signed($project->secret)));
+
+        if (! $globalSigned && $allowed === []) {
+            return $this->answer(401, 'The request is not signed with a webhook secret, or the signature has expired.');
         }
 
         try {
             return match ($github ?? $request->headers->get('X-Index-Event')) {
-                'bundle' => $this->bundle($body),
-                'clear' => $this->clear($this->json($body)),
-                'pull' => $this->pull($this->json($body)),
-                'push' => $this->push($this->json($body, $request)),
+                'bundle' => $this->bundle($body, $allowed),
+                'clear' => $this->clear($this->json($body), $allowed),
+                'pull' => $this->pull($this->json($body), $allowed),
+                'push' => $this->push($this->json($body, $request), $allowed),
                 'ping' => $this->answer(200, 'Index is listening.'),
                 default => $this->answer($github !== null ? 202 : 422, 'Index ignores this event.'),
             };
+        } catch (AccessDeniedHttpException $e) {
+            return $this->answer(403, $e->getMessage());
         } catch (InvalidArgumentException $e) {
             return $this->answer(422, $e->getMessage());
         }
     }
 
-    private function bundle(string $body): JsonResponse
+    /**
+     * @param  list<string>  $allowed
+     */
+    private function bundle(string $body, array $allowed): JsonResponse
     {
         $bundle = Bundle::decode($body);
-        $project = $this->project($bundle->project);
+        $project = $this->project($bundle->project, $allowed);
 
         if ($project->driver !== 'disk') {
             throw new InvalidArgumentException("Index project [{$project->handle}] doesn't take bundles: set its source driver to disk.");
@@ -84,10 +104,11 @@ final class WebhookController
 
     /**
      * @param  array<array-key, mixed>  $data
+     * @param  list<string>  $allowed
      */
-    private function clear(array $data): JsonResponse
+    private function clear(array $data, array $allowed): JsonResponse
     {
-        $project = $this->project($data['project'] ?? null);
+        $project = $this->project($data['project'] ?? null, $allowed);
         $version = is_string($data['version'] ?? null) ? $data['version'] : null;
 
         $this->index->forget($project, $version);
@@ -97,10 +118,11 @@ final class WebhookController
 
     /**
      * @param  array<array-key, mixed>  $data
+     * @param  list<string>  $allowed
      */
-    private function pull(array $data): JsonResponse
+    private function pull(array $data, array $allowed): JsonResponse
     {
-        $project = $this->project($data['project'] ?? null);
+        $project = $this->project($data['project'] ?? null, $allowed);
         $ref = is_string($data['ref'] ?? null) ? $data['ref'] : null;
 
         Puller::refs($project);
@@ -111,11 +133,13 @@ final class WebhookController
 
     /**
      * GitHub's push event: queues a pull of every git project with a
-     * version on the pushed branch or tag of that repository.
+     * version on the pushed branch or tag of that repository, among the
+     * projects the request is signed for.
      *
      * @param  array<array-key, mixed>  $data
+     * @param  list<string>  $allowed
      */
-    private function push(array $data): JsonResponse
+    private function push(array $data, array $allowed): JsonResponse
     {
         $repository = is_array($data['repository'] ?? null) ? $data['repository'] : [];
         $urls = array_filter([$repository['clone_url'] ?? null, $repository['ssh_url'] ?? null, $repository['html_url'] ?? null], is_string(...));
@@ -123,7 +147,7 @@ final class WebhookController
         $queued = [];
 
         foreach ($this->index->projects() as $project) {
-            if ($project->driver !== 'git' || $ref === null || ! self::sameRepository((string) $project->repository, $urls)) {
+            if ($project->driver !== 'git' || $ref === null || ! in_array($project->handle, $allowed, true) || ! self::sameRepository((string) $project->repository, $urls)) {
                 continue;
             }
 
@@ -164,10 +188,17 @@ final class WebhookController
         return false;
     }
 
-    private function project(mixed $handle): Project
+    /**
+     * @param  list<string>  $allowed
+     */
+    private function project(mixed $handle, array $allowed): Project
     {
         if (! is_string($handle) || ! isset($this->index->projects()[$handle])) {
             throw new InvalidArgumentException('Index has no project ['.(is_string($handle) ? $handle : '').'].');
+        }
+
+        if (! in_array($handle, $allowed, true)) {
+            throw new AccessDeniedHttpException("The request is not signed with the webhook secret of Index project [{$handle}].");
         }
 
         return $this->index->project($handle);

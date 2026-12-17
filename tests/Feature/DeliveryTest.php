@@ -132,6 +132,56 @@ it('has no webhook without a secret', function () {
     webhook($this, 'bundle', 'x')->assertNotFound();
 });
 
+it('lets a project with its own secret be reached only with that secret', function () {
+    docsSite($this, widgets: ['source' => ['driver' => 'disk', 'secret' => 'widgets-secret']]);
+
+    $widgets = bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode();
+    $gadgets = bundleOf(TestCase::fixture('handbook'), 'gadgets', '1.x')->encode();
+
+    // The global secret still signs for projects without one of their own.
+    webhook($this, 'bundle', $widgets)->assertForbidden()
+        ->assertJson(['message' => 'The request is not signed with the webhook secret of Index project [widgets].']);
+    webhook($this, 'bundle', $gadgets)->assertOk();
+
+    // A project's secret signs for that project and no other.
+    webhook($this, 'bundle', $widgets, Signature::sign($widgets, 'widgets-secret'))->assertOk();
+    webhook($this, 'bundle', $gadgets, Signature::sign($gadgets, 'widgets-secret'))->assertForbidden();
+    webhook($this, 'clear', $clear = (string) json_encode(['project' => 'gadgets']), Signature::sign($clear, 'widgets-secret'))->assertForbidden();
+
+    Storage::disk('local')->assertExists('index/widgets/versions.json');
+});
+
+it('has a webhook when only a project has a secret', function () {
+    Storage::fake('local');
+    config(['index.webhook.secret' => null]);
+    $this->withProjects(['widgets' => ['source' => ['driver' => 'disk', 'secret' => 'widgets-secret']]]);
+
+    $body = bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode();
+
+    webhook($this, 'bundle', $body)->assertUnauthorized();
+    webhook($this, 'bundle', $body, Signature::sign($body, 'widgets-secret'))->assertOk();
+});
+
+it('queues pulls on a GitHub push only for projects the secret signs for', function () {
+    Bus::fake();
+    docsSite($this);
+    config(['index.projects.gizmos' => [
+        'source' => ['driver' => 'git', 'url' => 'https://github.com/acme/gizmos.git', 'secret' => 'gizmos-secret'],
+        'versions' => ['2.x' => ['ref' => 'main']],
+    ]]);
+
+    $push = fn (string $secret): TestResponse => $this->call('POST', '/index/webhook', server: [
+        'HTTP_X_GITHUB_EVENT' => 'push',
+        'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body = (string) json_encode(['ref' => 'refs/heads/main', 'repository' => ['clone_url' => 'https://github.com/acme/gizmos.git']]), $secret),
+        'CONTENT_TYPE' => 'application/json',
+    ], content: $body);
+
+    $push('secret')->assertStatus(202)->assertJson(['projects' => []]);
+    $push('gizmos-secret')->assertStatus(202)->assertJson(['projects' => ['gizmos']]);
+
+    Bus::assertDispatchedTimes(PullDocs::class, 1);
+});
+
 it('queues pulls when asked and when GitHub reports a push', function () {
     Bus::fake();
     docsSite($this);

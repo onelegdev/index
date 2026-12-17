@@ -13,8 +13,11 @@ use Onelegdev\Index\Index;
 
 Route::get('vendor/index/index.css', StylesheetController::class)->name('index.assets.css');
 
-// Signed requests only, so it needs no session or CSRF token.
-if (is_string($secret = config('index.webhook.secret')) && $secret !== '') {
+// Signed requests only, so it needs no session or CSRF token. It exists once
+// there is a global secret or a delivered project with a secret of its own.
+$secret = config('index.webhook.secret');
+
+if ((is_string($secret) && $secret !== '') || array_filter(app(Index::class)->projects(), fn ($project): bool => $project->secret !== null) !== []) {
     $path = config('index.webhook.path');
 
     Route::post(is_string($path) && $path !== '' ? $path : 'index/webhook', WebhookController::class)->name('index.webhook');

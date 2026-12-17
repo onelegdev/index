@@ -35,6 +35,23 @@ A `disk` project serves the versions it receives, so its config needs no `versio
 
 The webhook listens at `POST /index/webhook` (`index.webhook.path`) once the secret is set. Every request must be signed with the secret, so it needs no session or CSRF token.
 
+### A secret per project
+
+`INDEX_WEBHOOK_SECRET` signs for every project, so a secret that leaks from one package's CI could publish to all of them. Give a project its own secret to keep it apart:
+
+```php title="config/index.php"
+'widgets' => [
+    'source' => ['driver' => 'disk', 'secret' => env('INDEX_WIDGETS_SECRET')],
+    'trusted' => true,
+],
+```
+
+That project then takes only requests signed with its own secret, and its secret reaches no other project. The global secret still signs for projects without one, and can be left out once every project has its own. The package's CI keeps its project's secret in `INDEX_WEBHOOK_SECRET`, as before.
+
+::: warning
+On a `trusted` project the secret is as good as access to your server: anyone holding it can deliver Blade and PHP that the docs site runs. Give every trusted project its own secret, and only to CI you control.
+:::
+
 ### Storage disk
 
 `INDEX_DISK` names any filesystem disk in `config/filesystems.php`:

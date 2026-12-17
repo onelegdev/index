@@ -25,6 +25,8 @@ return [
     |         'driver' => 'path',    // path; disk for bundles from index:publish;
     |                                // git, with 'url' and 'path' => 'docs', for index:pull
     |         'path' => resource_path('docs/widgets'),
+    |         'secret' => null,      // git and disk: the project's own webhook secret,
+    |                                // in place of the global one below
     |     ],
     |     'versions' => null,        // null (unversioned), 'folders', a list of folders,
     |                                // or label => ['ref' => ..., 'status' => ...]; a disk
@@ -75,7 +77,9 @@ return [
     | The webhook accepts bundles from `index:publish`, and push events from
     | GitHub or a package's CI that queue `index:pull`. It is enabled when a
     | secret is set, and every request must be signed with it. The package's
-    | CI keeps the same secret to sign what it sends.
+    | CI keeps the same secret to sign what it sends. A project's own
+    | `source.secret` replaces this one for that project, so one leaked
+    | secret can't publish to every project.
     |
     */
 
