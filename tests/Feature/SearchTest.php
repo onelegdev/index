@@ -204,6 +204,39 @@ it('searches from the dialog in the reader\'s version', function () {
         ->assertSee('No results for “nothing matches this”');
 });
 
+it('marks the dialog up as a combobox whose input names the selected option', function () {
+    $this->withProjects(searchWidgets());
+
+    $search = Livewire::test(Search::class, ['project' => 'widgets', 'version' => '1.3.x']);
+
+    expect($search->html())->toContain('role="combobox"', 'aria-controls="index-search-results"', 'aria-expanded="false"', 'id="index-search-results"', 'role="listbox"')
+        ->not->toContain('aria-activedescendant=', 'role="option"');
+
+    $html = $search->set('query', 'widgets')->html();
+    $options = substr_count($html, 'role="option"');
+
+    expect($options)->toBeGreaterThan(1)
+        ->and($html)->toContain('aria-expanded="true"', 'aria-activedescendant="index-search-result-0"', 'id="index-search-result-0"')
+        ->and(substr_count($html, '<li role="none"'))->toBe($options)
+        ->and(substr_count($html, 'aria-selected="true"'))->toBe(1)
+        ->and(substr_count($html, 'aria-selected="false"'))->toBe($options - 1)
+        ->and(strpos($html, 'aria-selected="true"'))->toBeGreaterThan(strpos($html, 'id="index-search-result-0"'))
+        ->and($html)->toMatch('/<div role="status"[^>]*>\s*<span class="sr-only">'.$options.' results<\/span>/');
+});
+
+it('announces when a search finds nothing or is throttled', function () {
+    RateLimiter::for(RateLimits::SEARCH, fn (): Limit => Limit::perMinute(1));
+    $this->withProjects(searchWidgets());
+
+    $search = Livewire::test(Search::class, ['project' => 'widgets', 'version' => '1.3.x']);
+
+    expect($search->set('query', 'nothing matches this')->html())
+        ->toMatch('/<div role="status"[^>]*>\s*<p[^>]*>No results for “nothing matches this”<\/p>/')
+        ->toContain('aria-expanded="false"')
+        ->and($search->set('query', 'legacy')->html())
+        ->toMatch('/<div role="status"[^>]*>\s*<p[^>]*>Too many searches\./');
+});
+
 it('renders the search dialog and its triggers on every page', function () {
     $this->withProjects(searchWidgets());
 
@@ -211,7 +244,7 @@ it('renders the search dialog and its triggers on every page', function () {
 
     expect(substr_count($html, 'data-index-search-trigger'))->toBe(2)
         ->and(substr_count($html, 'data-index-search>'))->toBe(1)
-        ->and($html)->toContain('x-on:keydown.window.meta.k.prevent');
+        ->and($html)->toContain('x-on:keydown.window="shortcut($event)"');
 });
 
 it('asks the viewIndex gate before searching', function () {

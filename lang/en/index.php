@@ -7,6 +7,7 @@ return [
     'search' => [
         'placeholder' => 'Search',
         'label' => 'Search :project',
+        'results' => '{1} :count result|[2,*] :count results',
         'empty' => 'No results for “:query”',
         'throttled' => '{1} Too many searches. Try again in a second.|[2,*] Too many searches. Try again in :seconds seconds.',
     ],

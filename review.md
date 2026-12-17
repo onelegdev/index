@@ -210,9 +210,19 @@ Alla fyra var små ändringar med stor effekt.
 
 ## 8. Tillgänglighet och UX
 
-- 8.1 🟠 **Felaktig ARIA i sökdialogen.** Resultatlistan använder `role="listbox"`, men barnen är länkar utan `role="option"`, `aria-selected` och `aria-activedescendant`. Skärmläsare kan därför inte följa urvalet med tangentbordet.
-  *Åtgärd:* använd combobox-mönstret.
-- 8.2 🟢 **Global ⌘K/Ctrl+K med `.prevent`** kan krocka med webbläsarens och appens egna genvägar.
+- ✅ ~~8.1 🟠 **Felaktig ARIA i sökdialogen.** Resultatlistan använder `role="listbox"`, men barnen är länkar utan `role="option"`, `aria-selected` och `aria-activedescendant`. Skärmläsare kan därför inte följa urvalet med tangentbordet.~~ *Åtgärdat.* Fyndet stämde, och det var lite bredare än så. Urvalet fanns bara som en visuell `data-active`, och fältet hade ingen koppling till listan. Ett listbox utan options är dessutom ogiltig ARIA. Varken antalet träffar, "inga resultat" eller meddelandet om rate limiting (1.7) lästes upp, eftersom de bara visades som vanlig text.
+  Dialogen följer nu WAI-ARIA:s combobox-mönster. Det hör hemma i kitets vy, eftersom kitet äger markupen bakom den semantiska komponenten (planen §7). Flux-kitet använder default-dialogen, och kit från `index:kit` inkluderar default-markupen, så alla kit får ändringen.
+  - Fältet har `role="combobox"`, `aria-controls`, `aria-expanded` och `aria-activedescendant`. Fokus stannar i fältet medan piltangenterna flyttar urvalet.
+  - Varje träff är en länk med `role="option"`, ett id och `aria-selected`. Länken behålls, så `wire:navigate`, mellanklick och att öppna i ny flik fungerar som förut. `<li>` har `role="none"`. Listan finns alltid i dialogen och döljs när den är tom, så `aria-controls` pekar alltid på ett element.
+  - En `role="status"`-region finns alltid i dialogen. Den läser upp antalet träffar, "inga resultat" och meddelandet om rate limiting.
+
+  Urvalet ligger i DOM:en (`aria-selected`), inte i Alpine-tillstånd. Servern renderar första träffen som vald, och Livewires morph för med sig urvalet tillsammans med nya träffar. Tidigare kunde Alpines `active` och den serverrenderade `data-active` glida isär om läsaren tryckte på en piltangent under debounce, och då öppnade Enter en annan träff än den som visades. Sidan om sökning beskriver tangentbordet. Regressionstester täcker rollerna, kopplingen mellan fält och vald träff, och att statusregionen läser upp antal, inga träffar och rate limiting. Beteendet är dessutom kontrollerat i webbläsare: piltangenterna flyttar urvalet med fokus kvar i fältet, en ny fråga väljer första träffen igen och Enter öppnar den valda.
+- ✅ ~~8.2 🟢 **Global ⌘K/Ctrl+K med `.prevent`** kan krocka med webbläsarens och appens egna genvägar.~~ *Åtgärdat.* Själva genvägen behålls. ⌘K/Ctrl K är standard för dokumentationssök (DocSearch, VitePress, GitHub), och läsare förväntar sig den. Men lyssnaren tog mer än genvägen, och det spelar roll eftersom docs kan renderas i appens layout bredvid appens komponenter och live-exempel (planen §2 A, §6):
+  - Alpines `.meta.k` och `.ctrl.k` avvisar inte extra modifierare, så ⌘⇧K, ⌘⌥K och Ctrl+Shift+K (Firefox webbkonsol) togs också.
+  - Ctrl K togs även på macOS, där det raderar till radslut i textfält. Sidan om sökning lovade redan "Ctrl K outside macOS".
+  - En editor på sidan (textarea eller contenteditable, där ⌘K ofta infogar en länk) och en komponent som redan hanterat tangenten kördes över.
+
+  Dialogen lyssnar nu på `keydown` och öppnas bara för ⌘K på macOS och Ctrl K på andra system, utan andra modifierare. Den hoppar över händelser som redan har `defaultPrevented`, som pågår i en IME-komposition eller som kommer från en textarea eller contenteditable. Ändringen ligger i default-kitets vy, så Flux-kitet och kit från `index:kit` får den också. Kontrollerat i webbläsare: ⌘K öppnar dialogen, och övriga kombinationer och fallen ovan lämnas orörda. Sidan om sökning beskriver beteendet.
 
 ## 9. Tester och CI
 

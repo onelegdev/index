@@ -62,7 +62,7 @@ it('serves latest at unversioned URLs', function () {
         ->assertSee('<title>Widgets</title>', false)
         ->assertSee('<h1>Widgets 2.x</h1>', false)
         ->assertSee('data-index-version="2.x"', false)
-        ->assertDontSee('role="status"', false)
+        ->assertDontSee('data-status=', false)
         ->assertHeaderMissing('X-Robots-Tag');
 });
 
