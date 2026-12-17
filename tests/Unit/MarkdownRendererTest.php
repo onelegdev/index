@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\HtmlString;
 use Onelegdev\Index\Content\InvalidContent;
 use Onelegdev\Index\Examples\ExampleMode;
 use Onelegdev\Index\Examples\ExampleRepository;
@@ -203,6 +205,21 @@ it('keeps Blade syntax inert around live component tags', function () {
         ->toContain('<code>{{ $user-&gt;name }}</code>, @if, @verbatim, @endverbatim and <a href="mailto:hello@example.com">')
         ->toContain('@foreach')
         ->not->toContain('>ran<');
+});
+
+it('keeps the live Blade of a render that a view renders Markdown inside', function () {
+    // A view composer, like an app's kit override, may render Markdown while the page becomes HTML.
+    View::composer('index::markdown.container', function ($view): void {
+        $view->with('title', new HtmlString(app(Renderer::class)->render('<x-index::since version="2.0" />')->html));
+    });
+
+    $html = markdown("<x-index::since version=\"1.3\" />\n\n::: tip\nNested.\n:::\n\n<x-index::since version=\"1.4\" />")->html;
+
+    expect($html)
+        ->toContain('Since 1.3')
+        ->toContain('Since 2.0')
+        ->toContain('Since 1.4')
+        ->not->toContain('<!--index-blade:');
 });
 
 it('can not be tricked into compiling text as Blade by a forged placeholder', function () {

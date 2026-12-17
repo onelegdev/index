@@ -17,6 +17,11 @@ use Onelegdev\Index\Examples\ExampleRepository;
  * A fragment is Blade that stays live. It is replaced in the HTML by a
  * placeholder carrying a nonce that changes on every render, so text in
  * the docs can never pose as one.
+ *
+ * The renderer is a singleton, and a view rendered while the Markdown
+ * becomes HTML (an app's kit override or view composer) may render
+ * Markdown itself. Each render therefore begins with its own state and
+ * ends by putting back the state it found.
  */
 final class RenderContext
 {
@@ -29,12 +34,31 @@ final class RenderContext
 
     private ?ExampleRepository $examples = null;
 
-    public function reset(bool $trusted, ?ExampleRepository $examples): void
+    /**
+     * Starts a render, and returns the state of the render it interrupts.
+     *
+     * @return array{string, list<string>, bool, ExampleRepository|null}
+     */
+    public function begin(bool $trusted, ?ExampleRepository $examples): array
     {
+        $previous = [$this->nonce, $this->fragments, $this->trusted, $this->examples];
+
         $this->nonce = bin2hex(random_bytes(8));
         $this->fragments = [];
         $this->trusted = $trusted;
         $this->examples = $examples;
+
+        return $previous;
+    }
+
+    /**
+     * Ends a render by putting back the state that begin() returned.
+     *
+     * @param  array{string, list<string>, bool, ExampleRepository|null}  $previous
+     */
+    public function end(array $previous): void
+    {
+        [$this->nonce, $this->fragments, $this->trusted, $this->examples] = $previous;
     }
 
     /**

@@ -71,8 +71,36 @@ final class Renderer
      */
     public function render(string $markdown, bool $trusted = true, ?string $version = null, ?ExampleRepository $examples = null): RenderedMarkdown
     {
-        $this->context->reset($trusted, $examples);
+        $previous = $this->context->begin($trusted, $examples);
 
+        try {
+            [$html, $headings, $hasTitle, $fragments, $nonce] = $this->toHtml($markdown, $trusted, $version);
+        } finally {
+            $this->context->end($previous);
+        }
+
+        if ($fragments !== []) {
+            [$template, $segments] = BladeEscaper::escape($html, $nonce, $fragments);
+
+            $html = BladeCompiler::render($template, [BladeEscaper::SEGMENTS => $segments]);
+        }
+
+        return new RenderedMarkdown(
+            html: $html,
+            headings: $headings,
+            hasTitle: $hasTitle,
+            live: $fragments !== [],
+        );
+    }
+
+    /**
+     * The HTML of a page with live Blade left as placeholders, its headings,
+     * whether it has a title, and the Blade fragments with their nonce.
+     *
+     * @return array{string, list<Heading>, bool, list<string>, string}
+     */
+    private function toHtml(string $markdown, bool $trusted, ?string $version): array
+    {
         $environment = $this->environment($trusted);
         $document = (new MarkdownParser($environment))->parse($markdown);
 
@@ -98,20 +126,8 @@ final class Renderer
         }
 
         $html = (new HtmlRenderer($environment))->renderDocument($document)->getContent();
-        $fragments = $this->context->fragments();
 
-        if ($fragments !== []) {
-            [$template, $segments] = BladeEscaper::escape($html, $this->context->nonce(), $fragments);
-
-            $html = BladeCompiler::render($template, [BladeEscaper::SEGMENTS => $segments]);
-        }
-
-        return new RenderedMarkdown(
-            html: $html,
-            headings: $headings,
-            hasTitle: $hasTitle,
-            live: $fragments !== [],
-        );
+        return [$html, $headings, $hasTitle, $this->context->fragments(), $this->context->nonce()];
     }
 
     /**
