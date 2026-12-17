@@ -83,6 +83,11 @@ jobs:
       - name: Type Coverage
         if: runner.os != 'Windows'
         run: composer test:types
+        env:
+          # Type coverage 4.x forks workers that race on one cache file and can
+          # leave it unparsable. A per-worker memory above the runner's total
+          # keeps the analysis in a single worker.
+          FORK_MEM_PER_PROC: 1099511627776
 
       - name: Test Suite
         if: runner.os != 'Windows'
