@@ -83,6 +83,9 @@
     "test:unit": [
       "vendor/bin/pest --parallel"
     ],
+    "test:coverage": [
+      "vendor/bin/pest --parallel --coverage --min=94"
+    ],
     "test": [
       "@analyse",
       "@lint:check",

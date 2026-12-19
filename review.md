@@ -233,5 +233,12 @@ Alla fyra var små ändringar med stor effekt.
   - Pulls: en push som kommer under en pågående pull köas och hämtas efteråt, och pulls av ett projekt turas om. Båda testas mot en riktig databaskö och ett riktigt git-repo (2.1).
 
   Testet för väntetiden innan en misslyckad pull försöks igen var instabilt. Kön sparar hela sekunder, och `travel(29)` räknade från den riktiga klockan, så jobbet kunde redan vara klart att köras när klockan passerade en sekundgräns. Testet fryser nu tiden.
-- 9.2 🟢 **Ingen kodtäckning i CI.** Lägg till ett jobb med `--coverage --min=…`, och prova `pest --mutate` på `Signature`, `Bundle::assertPath` och `PlaygroundProp::accept`.
+- ✅ ~~9.2 🟢 **Ingen kodtäckning i CI.** Lägg till ett jobb med `--coverage --min=…`, och prova `pest --mutate` på `Signature`, `Bundle::assertPath` och `PlaygroundProp::accept`.~~ *Åtgärdat.* Radtäckningen är 94,9 %. Ett eget jobb, `Coverage`, kör `composer test:coverage` med PCOV på PHP 8.5 och Laravel 13 och misslyckas under 94 %. Jobbet körs en gång och ligger utanför matrisen, eftersom täckningen inte beror på PHP- eller Laravel-versionen. Skriptet finns inte i `composer test`, som ska gå att köra utan en täckningsdrivrutin. README och `AGENTS.md` nämner det.
+
+  Mutationstestet hade luckor på alla tre ställena. Varje lucka har nu ett test, och varje mutant nedan prövades för hand mot testerna:
+  - `Signature`: signaturer exakt på toleransgränsen och daterade framåt i tiden (utan `abs()` hade en framtida tidsstämpel godtagits för alltid), blanksteg runt rubriken, tecken före och efter, att `sign()` utan tidsstämpel använder klockan, och fel hemlighet eller saknat `sha256=` för GitHub.
+  - `Bundle::assertPath`: små bokstäver i enhetsnamn, avslutande snedstreck, tom sökväg och nollbyte, plus att nästlade sökvägar, `.snapshots/` och `a..b.md` godtas.
+  - `PlaygroundProp::accept`: alla värden ett formulär skickar för en boolesk prop, också `'0'`, `0`, `'false'` och `''` när standardvärdet är `true`, och att oläsbara värden ger standardvärdet. Längden räknas i tecken (`åäö` ryms i `max: 3`) och gränsen är inkluderande.
+
+  Två mutanter överlever och är likvärdiga med koden: `$path === ''` fångas också av kontrollen av tomma segment, och `is_string` för select behövs inte, eftersom alternativen är strängar och jämförs strikt. `pest --mutate` ligger inte i CI. Lokalt kom körningen inte förbi steget där mutanterna skapas, och varje mutant kör de tester som täcker raden, vilket för `Signature` är många feature-tester.
 - 9.3 🟢 **Produktionens cachevägar testas sparsamt.** Testa `fingerprint`, sidcachen och manifest-cachen utanför `local`.

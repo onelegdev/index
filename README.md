@@ -101,6 +101,12 @@ Index's documentation is written with Index, in [`docs/`](docs). Run `composer s
 composer test
 ```
 
+Line coverage needs PCOV or Xdebug, and fails below 94%:
+
+```bash
+composer test:coverage
+```
+
 ## Changelog
 
 Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.
