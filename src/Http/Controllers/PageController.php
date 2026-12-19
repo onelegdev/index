@@ -26,26 +26,22 @@ use Onelegdev\Index\Versions\VersionStatus;
 
 final class PageController
 {
-    public function __construct(
-        private readonly Index $index,
-        private readonly PageRenderer $pages,
-        private readonly KitResolver $kits,
-    ) {}
+    public function __construct(private readonly KitResolver $kits) {}
 
     public function __invoke(Request $request, Factory $views): Response|RedirectResponse
     {
-        $project = $this->index->project((string) $request->route('project'));
-        $versions = $this->index->versions($project);
-        $location = $this->index->locate($project, (string) $request->route('path'));
+        $project = $this->index()->project((string) $request->route('project'));
+        $versions = $this->index()->versions($project);
+        $location = $this->index()->locate($project, (string) $request->route('path'));
         $version = $location->version;
 
         if ($location->aliased) {
-            return redirect($this->index->url($project->handle, $location->slug, $version));
+            return redirect($this->index()->url($project->handle, $location->slug, $version));
         }
 
-        abort_unless($this->index->allows($project, $version), 403);
+        abort_unless($this->index()->allows($project, $version), 403);
 
-        $manifest = $this->index->manifest($project, $version);
+        $manifest = $this->index()->manifest($project, $version);
         $url = $this->urls($project, $versions, $version);
         $page = $manifest->page($location->slug);
 
@@ -63,11 +59,11 @@ final class PageController
 
         // Agents ask for the page's Markdown twin with `Accept: text/markdown`.
         if ($request->prefers(['text/html', 'text/markdown']) === 'text/markdown') {
-            return MarkdownController::response($request, $this->pages->markdown($project, $version, $page), $status);
+            return MarkdownController::response($request, $this->pages()->markdown($project, $version, $page), $status);
         }
 
-        $markdown = $this->index->markdownUrl($project->handle, $page->slug, $version);
-        $rendered = $this->pages->render($project, $version, $page);
+        $markdown = $this->index()->markdownUrl($project->handle, $page->slug, $version);
+        $rendered = $this->pages()->render($project, $version, $page);
         $menu = $version === null ? [] : $this->menu($project, $versions, $version, $page);
         $canonical = $this->canonical($project, $versions, $version, $page, $url);
 
@@ -93,7 +89,7 @@ final class PageController
             'markdown' => $markdown,
             'previous' => $this->link($manifest->previous($page), $url),
             'next' => $this->link($manifest->next($page), $url),
-            'liveReload' => $this->index->liveReloads($project),
+            'liveReload' => $this->index()->liveReloads($project),
         ])->render());
 
         $title = $page->slug === '' ? $project->title : $page->title.' · '.$project->title;
@@ -139,13 +135,13 @@ final class PageController
     {
         $latest = $versions->latest();
 
-        if ($version === null || $latest === null || $versions->isLatest($version) || ! $this->index->allows($project, $latest)) {
+        if ($version === null || $latest === null || $versions->isLatest($version) || ! $this->index()->allows($project, $latest)) {
             return $url($page->slug);
         }
 
-        $slug = $this->index->manifest($project, $latest)->counterpart($page);
+        $slug = $this->index()->manifest($project, $latest)->counterpart($page);
 
-        return $slug === null ? $url($page->slug) : $this->index->url($project->handle, $slug);
+        return $slug === null ? $url($page->slug) : $this->index()->url($project->handle, $slug);
     }
 
     /**
@@ -203,7 +199,7 @@ final class PageController
     {
         $prefix = $version === null || $versions->isLatest($version) ? '' : $version->label.'/';
 
-        return fn (string $slug): string => $this->index->url($project->handle, $prefix.$slug);
+        return fn (string $slug): string => $this->index()->url($project->handle, $prefix.$slug);
     }
 
     /**
@@ -218,13 +214,13 @@ final class PageController
         $menu = [];
 
         foreach ($versions as $version) {
-            if (! $this->index->allows($project, $version)) {
+            if (! $this->index()->allows($project, $version)) {
                 continue;
             }
 
             $slug = $version->label === $current->label
                 ? $page->slug
-                : $this->index->manifest($project, $version)->counterpart($page) ?? '';
+                : $this->index()->manifest($project, $version)->counterpart($page) ?? '';
 
             $menu[] = [
                 'label' => $version->label,
@@ -249,5 +245,19 @@ final class PageController
         }
 
         return null;
+    }
+
+    /**
+     * Resolved on use: a route keeps its controller, and Octane keeps routes
+     * for many requests, while the registry is scoped to one request.
+     */
+    private function index(): Index
+    {
+        return app(Index::class);
+    }
+
+    private function pages(): PageRenderer
+    {
+        return app(PageRenderer::class);
     }
 }

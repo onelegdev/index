@@ -119,6 +119,8 @@ Alla fyra var små ändringar med stor effekt.
   - En versions namnrymd ersätts nu i stället för att läggas till, och finnarens minne töms när namnrymden byter katalog. En request där katalogen är densamma rör inte finnaren.
   - `Renderer` och `KitResolver` förblir singletons. Båda bygger något dyrt en gång (CommonMark-miljöer och Phiki, uppslagna kit-vyer) och håller bara den delade vyfabriken, som Octane ger en ny container. Det som en rendering ändrar återställs i `finally` (2.6), och kit-vyernas uppslag ändras bara vid en deploy, som startar om workern.
 
+  Controllerna höll ändå kvar registret via konstruktorn; det rättades i 9.3.
+
   Regressionstester återanvänder appen mellan requests, som Octane och kö-workern gör. De visar att varje request får ett eget register, också via fasaden, att tre levererade revisioner i rad renderar sin egen utdata och lämnar en enda sökväg i namnrymden, och att upprepade sidvisningar inte lägger till sökvägar. Planen (§3) beskriver det.
 
 ## 5. Kodkvalitet och arkitektur
@@ -226,7 +228,25 @@ Alla fyra var små ändringar med stor effekt.
 
 ## 9. Tester och CI
 
-- 9.1 🟠 **Säkerhetsfynden saknar regressionstester.** Det gäller XSS via `pinned`, omdirigering för obetrodda projekt, storleksgräns för bundles och unikhet för pulls.
-  *Åtgärdat:* tester finns nu för `pinned`, omdirigeringar, storleksgränsen och pushar som kommer under en pågående pull (2.1).
-- 9.2 🟢 **Ingen kodtäckning i CI.** Lägg till ett jobb med `--coverage --min=…`, och prova `pest --mutate` på `Signature`, `Bundle::assertPath` och `PlaygroundProp::accept`.
-- 9.3 🟢 **Produktionens cachevägar testas sparsamt.** Testa `fingerprint`, sidcachen och manifest-cachen utanför `local`.
+- ✅ ~~9.1 🟠 **Säkerhetsfynden saknar regressionstester.** Det gäller XSS via `pinned`, omdirigering för obetrodda projekt, storleksgräns för bundles och unikhet för pulls.~~ *Åtgärdat.* Varje fynd har tester som misslyckas om åtgärden tas bort:
+  - `pinned`: `Loader` avvisar `javascript:`, `data:` och `vbscript:`, också med versaler, inledande blanksteg och tabb eller radbrytning i schemat. Den godtar `http`, `https` och relativa länkar. Kontrollen görs när länken läses in, så den gäller båda kiten och alla källor.
+  - Omdirigeringar: bara betrodda projekt får skicka läsaren till en annan värd, också via `//` och `/\`. `index:check` misslyckas på sådana omdirigeringar i obetrodda projekt.
+  - Storleksgränsen: webhooken nekar för stora kroppar innan signaturen kontrolleras, uppackningen stannar så snart gränsen passeras och en för stor bundle på disken läses aldrig.
+  - Pulls: en push som kommer under en pågående pull köas och hämtas efteråt, och pulls av ett projekt turas om. Båda testas mot en riktig databaskö och ett riktigt git-repo (2.1).
+
+  Testet för väntetiden innan en misslyckad pull försöks igen var instabilt. Kön sparar hela sekunder, och `travel(29)` räknade från den riktiga klockan, så jobbet kunde redan vara klart att köras när klockan passerade en sekundgräns. Testet fryser nu tiden.
+- ✅ ~~9.2 🟢 **Ingen kodtäckning i CI.** Lägg till ett jobb med `--coverage --min=…`, och prova `pest --mutate` på `Signature`, `Bundle::assertPath` och `PlaygroundProp::accept`.~~ *Åtgärdat.* Radtäckningen är 94,9 %. Ett eget jobb, `Coverage`, kör `composer test:coverage` med PCOV på PHP 8.5 och Laravel 13 och misslyckas under 94 %. Jobbet körs en gång och ligger utanför matrisen, eftersom täckningen inte beror på PHP- eller Laravel-versionen. Skriptet finns inte i `composer test`, som ska gå att köra utan en täckningsdrivrutin. README och `AGENTS.md` nämner det.
+
+  Mutationstestet hade luckor på alla tre ställena. Varje lucka har nu ett test, och varje mutant nedan prövades för hand mot testerna:
+  - `Signature`: signaturer exakt på toleransgränsen och daterade framåt i tiden (utan `abs()` hade en framtida tidsstämpel godtagits för alltid), blanksteg runt rubriken, tecken före och efter, att `sign()` utan tidsstämpel använder klockan, och fel hemlighet eller saknat `sha256=` för GitHub.
+  - `Bundle::assertPath`: små bokstäver i enhetsnamn, avslutande snedstreck, tom sökväg och nollbyte, plus att nästlade sökvägar, `.snapshots/` och `a..b.md` godtas.
+  - `PlaygroundProp::accept`: alla värden ett formulär skickar för en boolesk prop, också `'0'`, `0`, `'false'` och `''` när standardvärdet är `true`, och att oläsbara värden ger standardvärdet. Längden räknas i tecken (`åäö` ryms i `max: 3`) och gränsen är inkluderande.
+
+  Två mutanter överlever och är likvärdiga med koden: `$path === ''` fångas också av kontrollen av tomma segment, och `is_string` för select behövs inte, eftersom alternativen är strängar och jämförs strikt. `pest --mutate` ligger inte i CI. Lokalt kom körningen inte förbi steget där mutanterna skapas, och varje mutant kör de tester som täcker raden, vilket för `Signature` är många feature-tester.
+- ✅ ~~9.3 🟢 **Produktionens cachevägar testas sparsamt.** Testa `fingerprint`, sidcachen och manifest-cachen utanför `local`.~~ *Åtgärdat.* Det mesta fanns redan när punkten bockades av: `FingerprintTest` och `PageCacheTest` kom med 3.2 och 3.3, formkontrollen med 6.1 och levererade versioner testas i `DeliveryTest`. Kvar var sidcachens nyckel. Den innehåller mer än versionens fingerprint, och resten syns aldrig i `local`, där inget cachas. Nya tester visar att:
+  - `index:clear` släpper renderade sidor, som `index:cache` redan gjorde;
+  - en sida renderas om när projektets kit eller `trusted` ändras, fast docs-mappen är orörd;
+  - en versions sidor renderas om när en nyare version tar över, så att `{{version}}`-länkarna stannar i versionen, också när `index:cache` har sparat versionens fingerprint;
+  - fingerprints, manifest och sidor för en `path`-källa hamnar i `index.cache.store`, och en sida serveras från cachen fast standardstoren töms.
+
+  Testet för en ny version hittade ett fel som 4.1 missade. Controllerna fick registret, `PageRenderer` och `BundleStore` i konstruktorn. En route behåller sin controller, och Octane behåller routes mellan requests, så controllerna höll kvar det första requestets register, som bara ska leva en request. En Octane-worker visade då inte en levererad eller tillagd version, och fortsatte att använda en manifest i minnet, förrän workern startades om. Controllerna löser nu de tre vid användning. `KitResolver`, `Dispatcher` och `RateLimits` är singletons och får stå kvar i konstruktorn. Ett test i `LongLivedProcessTest` återanvänder appen och visar att sidan, Markdown-tvillingen, `llms.txt` och sitemapen ser en version som kom efter att deras route först kördes; det misslyckas utan ändringen. Testernas request-hjälpare i `PageCacheTest` glömmer nu också scoped-instanser, som en ny request gör.

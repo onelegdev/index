@@ -35,6 +35,42 @@ it('accepts only values that fit the declaration', function () {
         ->toBe(['variant' => 'primary', 'disabled' => false, 'slot' => '']);
 });
 
+it('reads booleans as a form sends them', function (mixed $value, bool $expected) {
+    $on = declaration("component: widgets::button\nprops:\n  disabled: { type: boolean, default: true }");
+    $off = declaration("component: widgets::button\nprops:\n  disabled: { type: boolean }");
+
+    expect($on->accept(['disabled' => $value])['disabled'])->toBe($expected)
+        ->and($off->accept(['disabled' => $value])['disabled'])->toBe($expected);
+})->with([
+    'true' => [true, true],
+    'false' => [false, false],
+    'one' => ['1', true],
+    'integer one' => [1, true],
+    'word true' => ['true', true],
+    'zero' => ['0', false],
+    'integer zero' => [0, false],
+    'word false' => ['false', false],
+    'empty' => ['', false],
+]);
+
+it('keeps the default for a boolean it cannot read', function (mixed $value) {
+    $on = declaration("component: widgets::button\nprops:\n  disabled: { type: boolean, default: true }");
+    $off = declaration("component: widgets::button\nprops:\n  disabled: { type: boolean }");
+
+    expect($on->accept(['disabled' => $value])['disabled'])->toBeTrue()
+        ->and($off->accept(['disabled' => $value])['disabled'])->toBeFalse();
+})->with(['yes' => 'yes', 'two' => 2, 'null' => null, 'list' => [['1']]]);
+
+it('counts text length in characters, up to and including the maximum', function () {
+    $playground = declaration("component: widgets::button\nprops:\n  slot: { type: text, default: Hej, max: 3 }\n  variant: { type: select, options: ['1', '2'], default: '2' }");
+
+    expect($playground->accept(['slot' => 'åäö'])['slot'])->toBe('åäö')
+        ->and($playground->accept(['slot' => 'åäöx'])['slot'])->toBe('Hej')
+        ->and($playground->accept(['slot' => 123])['slot'])->toBe('Hej')
+        ->and($playground->accept(['variant' => 1])['variant'])->toBe('2')
+        ->and($playground->accept(['variant' => '1'])['variant'])->toBe('1');
+});
+
 it('binds values instead of writing them into Blade', function () {
     $playground = declaration("component: widgets::button\nprops:\n  variant: { type: select, options: [primary] }\n  slot: { type: text }");
 

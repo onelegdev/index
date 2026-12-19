@@ -34,7 +34,24 @@ it('gives a bundle a revision that changes with its contents', function () {
 it('refuses bundles with paths outside the docs folder', function (string $path) {
     new Bundle('widgets', '2.x', [$path => 'x'], 'abc');
 })->throws(InvalidArgumentException::class, 'must be a relative path inside the docs folder')
-    ->with(['../escape.md', '/etc/passwd', 'a/../../b.md', 'C:/windows.md', 'a\\b.md', 'a//b.md']);
+    ->with([
+        'parent folder' => '../escape.md',
+        'absolute path' => '/etc/passwd',
+        'parent folder inside' => 'a/../../b.md',
+        'drive letter' => 'C:/windows.md',
+        'lowercase drive letter' => 'c:/windows.md',
+        'backslash' => 'a\\b.md',
+        'empty segment' => 'a//b.md',
+        'trailing slash' => 'a/',
+        'empty path' => '',
+        'null byte' => "a\0b.md",
+    ]);
+
+it('accepts nested relative paths and dots inside names', function () {
+    $bundle = new Bundle('widgets', '2.x', ['02-components/button.md' => 'x', '.snapshots/a.html' => 'y', 'a..b.md' => 'z'], 'abc');
+
+    expect(array_keys($bundle->files))->toBe(['02-components/button.md', '.snapshots/a.html', 'a..b.md']);
+});
 
 it('refuses bundles labelled with something other than a version number', function () {
     new Bundle('widgets', 'main', ['index.md' => 'x'], 'abc');
@@ -171,11 +188,39 @@ it('signs webhook requests with a timestamp', function () {
         ->and(Signature::verify('garbage', 'body', 'secret', 1_000))->toBeFalse();
 });
 
+it('accepts a signature up to the tolerance on either side of now', function () {
+    $header = Signature::sign('body', 'secret', 1_000);
+
+    expect(Signature::verify($header, 'body', 'secret', 1_000 + Signature::TOLERANCE))->toBeTrue()
+        ->and(Signature::verify($header, 'body', 'secret', 1_000 - Signature::TOLERANCE))->toBeTrue()
+        ->and(Signature::verify($header, 'body', 'secret', 1_000 - Signature::TOLERANCE - 1))->toBeFalse()
+        ->and(Signature::verify(" {$header}\n", 'body', 'secret', 1_000))->toBeTrue()
+        ->and(Signature::verify($header.'0', 'body', 'secret', 1_000))->toBeFalse()
+        ->and(Signature::verify('x'.$header, 'body', 'secret', 1_000))->toBeFalse();
+});
+
+it('signs with the current time when no timestamp is given', function () {
+    $this->freezeTime();
+
+    $header = Signature::sign('body', 'secret');
+
+    expect($header)->toStartWith('t='.now()->getTimestamp().',v1=')
+        ->and(Signature::verify($header, 'body', 'secret'))->toBeTrue();
+
+    $this->travel(Signature::TOLERANCE + 1)->seconds();
+
+    expect(Signature::verify($header, 'body', 'secret'))->toBeFalse();
+});
+
 it('verifies GitHub webhook signatures', function () {
     $header = 'sha256='.hash_hmac('sha256', '{"ref":"refs/heads/main"}', 'secret');
 
     expect(Signature::verifyGitHub($header, '{"ref":"refs/heads/main"}', 'secret'))->toBeTrue()
-        ->and(Signature::verifyGitHub($header, '{}', 'secret'))->toBeFalse();
+        ->and(Signature::verifyGitHub(" {$header}\n", '{"ref":"refs/heads/main"}', 'secret'))->toBeTrue()
+        ->and(Signature::verifyGitHub($header, '{}', 'secret'))->toBeFalse()
+        ->and(Signature::verifyGitHub($header, '{"ref":"refs/heads/main"}', 'wrong'))->toBeFalse()
+        ->and(Signature::verifyGitHub(substr($header, 7), '{"ref":"refs/heads/main"}', 'secret'))->toBeFalse()
+        ->and(Signature::verifyGitHub($header.'0', '{"ref":"refs/heads/main"}', 'secret'))->toBeFalse();
 });
 
 it('labels a checkout as Composer names it', function (?array $composer, ?string $branch, ?string $tag, string $label) {
