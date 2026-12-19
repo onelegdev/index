@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\File;
 use Onelegdev\Index\Facades\Index;
 use Onelegdev\Index\Index as IndexRegistry;
 use Onelegdev\Index\Tests\TestCase;
@@ -36,4 +37,31 @@ it('registers a version\'s examples once, however many requests render them', fu
     }
 
     expect(app('view')->getFinder()->getHints()['index-widgets-2-x'])->toHaveCount(1);
+});
+
+it('serves a version that arrives after a route first ran, though the route keeps its controller', function () {
+    $docs = docsFolder(['1.x/index.md' => '# One']);
+    $this->withProjects(['guide' => [
+        'source' => ['driver' => 'path', 'path' => $docs],
+        'versions' => 'folders',
+    ]]);
+    $urls = ['/docs/guide', '/docs/guide/index.md', '/docs/guide/llms.txt', '/docs/guide/sitemap.xml'];
+
+    try {
+        foreach ($urls as $url) {
+            $this->get($url)->assertOk()->assertDontSee('2.x');
+        }
+
+        File::ensureDirectoryExists($docs.'/2.x');
+        File::put($docs.'/2.x/index.md', '# Two');
+        File::put($docs.'/2.x/new.md', '# New');
+        $this->app->forgetScopedInstances();
+
+        $this->get('/docs/guide')->assertSee('Two');
+        $this->get('/docs/guide/index.md')->assertSee('# Two');
+        $this->get('/docs/guide/llms.txt')->assertSee('/docs/guide/1.x/llms.txt');
+        $this->get('/docs/guide/sitemap.xml')->assertSee('/docs/guide/new');
+    } finally {
+        File::deleteDirectory($docs);
+    }
 });

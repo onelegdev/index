@@ -119,6 +119,8 @@ Alla fyra var små ändringar med stor effekt.
   - En versions namnrymd ersätts nu i stället för att läggas till, och finnarens minne töms när namnrymden byter katalog. En request där katalogen är densamma rör inte finnaren.
   - `Renderer` och `KitResolver` förblir singletons. Båda bygger något dyrt en gång (CommonMark-miljöer och Phiki, uppslagna kit-vyer) och håller bara den delade vyfabriken, som Octane ger en ny container. Det som en rendering ändrar återställs i `finally` (2.6), och kit-vyernas uppslag ändras bara vid en deploy, som startar om workern.
 
+  Controllerna höll ändå kvar registret via konstruktorn; det rättades i 9.3.
+
   Regressionstester återanvänder appen mellan requests, som Octane och kö-workern gör. De visar att varje request får ett eget register, också via fasaden, att tre levererade revisioner i rad renderar sin egen utdata och lämnar en enda sökväg i namnrymden, och att upprepade sidvisningar inte lägger till sökvägar. Planen (§3) beskriver det.
 
 ## 5. Kodkvalitet och arkitektur
@@ -241,4 +243,10 @@ Alla fyra var små ändringar med stor effekt.
   - `PlaygroundProp::accept`: alla värden ett formulär skickar för en boolesk prop, också `'0'`, `0`, `'false'` och `''` när standardvärdet är `true`, och att oläsbara värden ger standardvärdet. Längden räknas i tecken (`åäö` ryms i `max: 3`) och gränsen är inkluderande.
 
   Två mutanter överlever och är likvärdiga med koden: `$path === ''` fångas också av kontrollen av tomma segment, och `is_string` för select behövs inte, eftersom alternativen är strängar och jämförs strikt. `pest --mutate` ligger inte i CI. Lokalt kom körningen inte förbi steget där mutanterna skapas, och varje mutant kör de tester som täcker raden, vilket för `Signature` är många feature-tester.
-- 9.3 🟢 **Produktionens cachevägar testas sparsamt.** Testa `fingerprint`, sidcachen och manifest-cachen utanför `local`.
+- ✅ ~~9.3 🟢 **Produktionens cachevägar testas sparsamt.** Testa `fingerprint`, sidcachen och manifest-cachen utanför `local`.~~ *Åtgärdat.* Det mesta fanns redan när punkten bockades av: `FingerprintTest` och `PageCacheTest` kom med 3.2 och 3.3, formkontrollen med 6.1 och levererade versioner testas i `DeliveryTest`. Kvar var sidcachens nyckel. Den innehåller mer än versionens fingerprint, och resten syns aldrig i `local`, där inget cachas. Nya tester visar att:
+  - `index:clear` släpper renderade sidor, som `index:cache` redan gjorde;
+  - en sida renderas om när projektets kit eller `trusted` ändras, fast docs-mappen är orörd;
+  - en versions sidor renderas om när en nyare version tar över, så att `{{version}}`-länkarna stannar i versionen, också när `index:cache` har sparat versionens fingerprint;
+  - fingerprints, manifest och sidor för en `path`-källa hamnar i `index.cache.store`, och en sida serveras från cachen fast standardstoren töms.
+
+  Testet för en ny version hittade ett fel som 4.1 missade. Controllerna fick registret, `PageRenderer` och `BundleStore` i konstruktorn. En route behåller sin controller, och Octane behåller routes mellan requests, så controllerna höll kvar det första requestets register, som bara ska leva en request. En Octane-worker visade då inte en levererad eller tillagd version, och fortsatte att använda en manifest i minnet, förrän workern startades om. Controllerna löser nu de tre vid användning. `KitResolver`, `Dispatcher` och `RateLimits` är singletons och får stå kvar i konstruktorn. Ett test i `LongLivedProcessTest` återanvänder appen och visar att sidan, Markdown-tvillingen, `llms.txt` och sitemapen ser en version som kom efter att deras route först kördes; det misslyckas utan ändringen. Testernas request-hjälpare i `PageCacheTest` glömmer nu också scoped-instanser, som en ny request gör.

@@ -36,8 +36,6 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 final class WebhookController
 {
     public function __construct(
-        private readonly Index $index,
-        private readonly BundleStore $store,
         private readonly Dispatcher $bus,
         private readonly RateLimits $limits,
     ) {}
@@ -46,7 +44,7 @@ final class WebhookController
     {
         $global = config('index.webhook.secret');
         $global = is_string($global) && $global !== '' ? $global : null;
-        $projects = $this->index->projects();
+        $projects = $this->index()->projects();
         $own = array_filter(array_map(fn (Project $project): ?string => $project->secret, $projects), is_string(...));
 
         abort_if($global === null && $own === [], 404);
@@ -61,7 +59,7 @@ final class WebhookController
 
         // Checked before the signature, so an oversized body is refused
         // without hashing it. Unpacking a bundle has the same limit.
-        $max = $this->store->maxSize();
+        $max = $this->bundles()->maxSize();
 
         if ((int) $request->headers->get('Content-Length', '0') > $max) {
             return $this->refuse($request, 413, BundleTooLargeException::of($max)->getMessage());
@@ -107,7 +105,7 @@ final class WebhookController
         } finally {
             // A request that failed on the server may be sent again as it was.
             if (is_string($replayKey) && ($response === null || $response->getStatusCode() >= 500)) {
-                $this->index->store()->forget($replayKey);
+                $this->index()->store()->forget($replayKey);
             }
         }
     }
@@ -159,7 +157,7 @@ final class WebhookController
         $key = 'index:webhook:'.hash('sha256', trim($header));
 
         // A timestamp is accepted up to the tolerance on either side of now.
-        return $this->index->store()->add($key, true, 2 * Signature::TOLERANCE + 1) ? $key : false;
+        return $this->index()->store()->add($key, true, 2 * Signature::TOLERANCE + 1) ? $key : false;
     }
 
     /**
@@ -167,15 +165,15 @@ final class WebhookController
      */
     private function bundle(string $body, array $allowed): JsonResponse
     {
-        $bundle = Bundle::decode($body, $this->store->maxSize());
+        $bundle = Bundle::decode($body, $this->bundles()->maxSize());
         $project = $this->project($bundle->project, $allowed);
 
         if ($project->driver !== 'disk') {
             throw new InvalidArgumentException("Index project [{$project->handle}] doesn't take bundles: set its source driver to disk.");
         }
 
-        $this->store->put($bundle);
-        $this->index->forget($project, $bundle->version);
+        $this->bundles()->put($bundle);
+        $this->index()->forget($project, $bundle->version);
 
         return $this->answer(200, "Stored {$project->title} {$bundle->version}.", [
             'project' => $project->handle,
@@ -193,7 +191,7 @@ final class WebhookController
         $project = $this->project($data['project'] ?? null, $allowed);
         $version = is_string($data['version'] ?? null) ? $data['version'] : null;
 
-        $this->index->forget($project, $version);
+        $this->index()->forget($project, $version);
 
         return $this->answer(200, 'Cleared the caches of '.$project->title.($version === null ? '' : ' '.$version).'.');
     }
@@ -228,7 +226,7 @@ final class WebhookController
         $ref = is_string($data['ref'] ?? null) ? (string) preg_replace('#^refs/(heads|tags)/#', '', $data['ref']) : null;
         $queued = [];
 
-        foreach ($this->index->projects() as $project) {
+        foreach ($this->index()->projects() as $project) {
             if ($project->driver !== 'git' || $ref === null || ! in_array($project->handle, $allowed, true) || ! self::sameRepository((string) $project->repository, $urls)) {
                 continue;
             }
@@ -280,7 +278,7 @@ final class WebhookController
      */
     private function project(mixed $handle, array $allowed): Project
     {
-        if (! is_string($handle) || ! isset($this->index->projects()[$handle])) {
+        if (! is_string($handle) || ! isset($this->index()->projects()[$handle])) {
             throw new InvalidArgumentException('Index has no project ['.(is_string($handle) ? $handle : '').'].');
         }
 
@@ -288,7 +286,7 @@ final class WebhookController
             throw new AccessDeniedHttpException("The request is not signed with the webhook secret of Index project [{$handle}].");
         }
 
-        return $this->index->project($handle);
+        return $this->index()->project($handle);
     }
 
     /**
@@ -327,5 +325,19 @@ final class WebhookController
     private function answer(int $status, string $message, array $data = []): JsonResponse
     {
         return new JsonResponse(['message' => $message, ...$data], $status);
+    }
+
+    /**
+     * Resolved on use: a route keeps its controller, and Octane keeps routes
+     * for many requests, while the registry is scoped to one request.
+     */
+    private function index(): Index
+    {
+        return app(Index::class);
+    }
+
+    private function bundles(): BundleStore
+    {
+        return app(BundleStore::class);
     }
 }

@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Once;
 use Illuminate\Testing\TestResponse;
+use Onelegdev\Index\Cache\Chunked;
+use Onelegdev\Index\Index;
 
 /*
  * Rendered pages of a docs folder are cached under the folder's fingerprint,
@@ -33,8 +36,10 @@ beforeEach(function () {
         $this->renders++;
     });
 
+    // A new request: the registry is scoped, and once() is forgotten too.
     $this->request = function (string $url): TestResponse {
         Once::flush();
+        $this->app->forgetScopedInstances();
 
         return $this->get($url)->assertOk();
     };
@@ -54,15 +59,70 @@ it('renders a page once until its docs change', function () {
     expect($this->renders)->toBe(2);
 });
 
-it('renders pages again after index:cache, since views and kits may have changed', function () {
+it('renders pages again after index:cache or index:clear, since views and kits may have changed', function (string $command) {
     ($this->request)('/docs/guide');
 
-    $this->artisan('index:cache')->assertSuccessful();
+    $this->artisan($command)->assertSuccessful();
 
     ($this->request)('/docs/guide');
     ($this->request)('/docs/guide');
 
     expect($this->renders)->toBe(2);
+})->with(['index:cache', 'index:clear']);
+
+it('renders a page again for another kit or trust, which the docs\' fingerprint doesn\'t show', function () {
+    $this->artisan('index:cache')->assertSuccessful();
+
+    ($this->request)('/docs/guide')->assertDontSee('data-flux-callout', false);
+
+    config(['index.projects.guide.trusted' => false]);
+    ($this->request)('/docs/guide');
+
+    expect($this->renders)->toBe(2);
+
+    config(['index.projects.guide.kit' => 'flux']);
+    ($this->request)('/docs/guide')->assertSee('data-flux-callout', false);
+});
+
+it('renders a version\'s pages again when a newer version takes over, so their links stay in it', function () {
+    $docs = docsFolder(['1.x/index.md' => "# One\n\n[Install](/docs/guide/{{version}}/install)"]);
+    $this->withProjects(['guide' => [
+        'source' => ['driver' => 'path', 'path' => $docs],
+        'versions' => 'folders',
+    ]]);
+
+    try {
+        $this->artisan('index:cache')->assertSuccessful();
+
+        ($this->request)('/docs/guide')->assertSee('href="/docs/guide/install"', false);
+
+        // The 1.x folder, and so its recorded fingerprint, doesn't change.
+        File::ensureDirectoryExists($docs.'/2.x');
+        File::put($docs.'/2.x/index.md', '# Two');
+
+        ($this->request)('/docs/guide')->assertSee('Two');
+        ($this->request)('/docs/guide/1.x')->assertSee('href="/docs/guide/1.x/install"', false);
+    } finally {
+        File::deleteDirectory($docs);
+    }
+});
+
+it('keeps fingerprints, manifests and pages in the configured cache store', function () {
+    config(['cache.stores.docs' => ['driver' => 'array'], 'index.cache.store' => 'docs']);
+
+    $this->artisan('index:cache')->assertSuccessful();
+    ($this->request)('/docs/guide');
+
+    // Nothing in the default store is needed to serve the cached page.
+    Cache::store()->flush();
+    ($this->request)('/docs/guide')->assertSee('Alpha.');
+
+    expect($this->renders)->toBe(1)
+        ->and(Cache::store('docs')->get('index:fingerprint:guide'))->toBeArray()
+        ->and(Chunked::get(Cache::store('docs'), 'index:manifest:guide'))->toBeArray()
+        ->and(Cache::store('docs')->get(Index::PAGE_GENERATION_KEY))->toBeString()
+        ->and(Cache::get('index:fingerprint:guide'))->toBeNull()
+        ->and(Chunked::get(Cache::store(), 'index:manifest:guide'))->toBeNull();
 });
 
 it('never caches a page where Blade ran', function () {
