@@ -195,6 +195,8 @@ it('waits before trying a failed pull again', function () {
     ($this->gizmos)(['2.x' => ['ref' => 'main']]);
     $this->loadLaravelMigrations();
     config(['queue.default' => 'database']);
+    // The queue stores whole seconds, so a real clock crossing a second would make the job due early.
+    $this->freezeTime();
     $tries = 0;
     Process::fake(['*' => function () use (&$tries) {
         $tries++;

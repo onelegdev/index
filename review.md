@@ -226,7 +226,12 @@ Alla fyra var små ändringar med stor effekt.
 
 ## 9. Tester och CI
 
-- 9.1 🟠 **Säkerhetsfynden saknar regressionstester.** Det gäller XSS via `pinned`, omdirigering för obetrodda projekt, storleksgräns för bundles och unikhet för pulls.
-  *Åtgärdat:* tester finns nu för `pinned`, omdirigeringar, storleksgränsen och pushar som kommer under en pågående pull (2.1).
+- ✅ ~~9.1 🟠 **Säkerhetsfynden saknar regressionstester.** Det gäller XSS via `pinned`, omdirigering för obetrodda projekt, storleksgräns för bundles och unikhet för pulls.~~ *Åtgärdat.* Varje fynd har tester som misslyckas om åtgärden tas bort:
+  - `pinned`: `Loader` avvisar `javascript:`, `data:` och `vbscript:`, också med versaler, inledande blanksteg och tabb eller radbrytning i schemat. Den godtar `http`, `https` och relativa länkar. Kontrollen görs när länken läses in, så den gäller båda kiten och alla källor.
+  - Omdirigeringar: bara betrodda projekt får skicka läsaren till en annan värd, också via `//` och `/\`. `index:check` misslyckas på sådana omdirigeringar i obetrodda projekt.
+  - Storleksgränsen: webhooken nekar för stora kroppar innan signaturen kontrolleras, uppackningen stannar så snart gränsen passeras och en för stor bundle på disken läses aldrig.
+  - Pulls: en push som kommer under en pågående pull köas och hämtas efteråt, och pulls av ett projekt turas om. Båda testas mot en riktig databaskö och ett riktigt git-repo (2.1).
+
+  Testet för väntetiden innan en misslyckad pull försöks igen var instabilt. Kön sparar hela sekunder, och `travel(29)` räknade från den riktiga klockan, så jobbet kunde redan vara klart att köras när klockan passerade en sekundgräns. Testet fryser nu tiden.
 - 9.2 🟢 **Ingen kodtäckning i CI.** Lägg till ett jobb med `--coverage --min=…`, och prova `pest --mutate` på `Signature`, `Bundle::assertPath` och `PlaygroundProp::accept`.
 - 9.3 🟢 **Produktionens cachevägar testas sparsamt.** Testa `fingerprint`, sidcachen och manifest-cachen utanför `local`.
