@@ -8,7 +8,35 @@ use Onelegdev\Index\Search\SearchDriver;
 use Onelegdev\Index\Search\SearchResult;
 use Onelegdev\Index\Tests\TestCase;
 
-uses(TestCase::class)->in(__DIR__);
+uses(TestCase::class)
+    ->afterEach(function () {
+        foreach (docsFolders() as $root) {
+            File::deleteDirectory($root);
+        }
+
+        docsFolders(clear: true);
+    })
+    ->in(__DIR__);
+
+/**
+ * The docs folders written by the running test, removed after it.
+ *
+ * @return list<string>
+ */
+function docsFolders(?string $add = null, bool $clear = false): array
+{
+    static $roots = [];
+
+    if ($clear) {
+        $roots = [];
+    }
+
+    if ($add !== null) {
+        $roots[] = $add;
+    }
+
+    return $roots;
+}
 
 /**
  * Writes a temporary docs folder and returns its path.
@@ -18,6 +46,7 @@ uses(TestCase::class)->in(__DIR__);
 function docsFolder(array $files): string
 {
     $root = sys_get_temp_dir().'/index-docs-'.bin2hex(random_bytes(6));
+    docsFolders(add: $root);
 
     foreach ($files as $path => $contents) {
         File::ensureDirectoryExists(dirname($root.'/'.$path));
