@@ -19,6 +19,10 @@ use JsonException;
  * its chunks are written under a hash of the whole, before the entry that
  * names them, so a reader never joins chunks of two different values.
  * Values are plain arrays and strings, so nothing is unserialized.
+ *
+ * Chunks end between characters, so each is valid UTF-8 on its own. The
+ * database store keeps an entry in a text column and DynamoDB as a string,
+ * and both refuse one that splits a character.
  */
 final class Chunked
 {
@@ -46,7 +50,7 @@ final class Chunked
         }
 
         $hash = hash('xxh128', $payload);
-        $chunks = str_split($payload, self::CHUNK_BYTES);
+        $chunks = self::split($payload);
         $previous = self::head($store, $key);
 
         foreach (array_chunk($chunks, 4, true) as $batch) {
@@ -108,6 +112,37 @@ final class Chunked
         $value = json_decode($payload, true);
 
         return is_array($value) || is_string($value) ? $value : null;
+    }
+
+    /**
+     * Splits UTF-8 text into pieces of at most CHUNK_BYTES that each end
+     * between two characters, so every piece is valid UTF-8 too. Empty text
+     * is one empty piece.
+     *
+     * @return non-empty-list<string>
+     */
+    public static function split(string $text): array
+    {
+        $pieces = [];
+        $offset = 0;
+        $length = strlen($text);
+
+        while ($length - $offset > self::CHUNK_BYTES) {
+            $end = $offset + self::CHUNK_BYTES;
+
+            // A character takes at most four bytes, so it starts at most
+            // three bytes back from a continuation byte (10xxxxxx).
+            for ($back = 0; $back < 3 && (ord($text[$end]) & 0xC0) === 0x80; $back++) {
+                $end--;
+            }
+
+            $pieces[] = substr($text, $offset, $end - $offset);
+            $offset = $end;
+        }
+
+        $pieces[] = substr($text, $offset);
+
+        return $pieces;
     }
 
     public static function forget(Repository $store, string $key): void

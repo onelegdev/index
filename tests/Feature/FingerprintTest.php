@@ -116,6 +116,20 @@ it('reads the folder again when the cached manifest has another shape', function
     expect(Chunked::get(Cache::store(), 'index:manifest:guide:2.x')['manifest']['pages'][0])->toHaveKey('slug');
 });
 
+it('keeps a manifest with a redirect from a number in the cache', function () {
+    // PHP keeps the path `2024` as an integer key of the manifest's redirects.
+    ($this->edit)('2.x/guide.md', "---\nredirect_from: ['2024']\n---\n# Guide");
+    $this->artisan('index:cache')->assertSuccessful();
+
+    ($this->edit)('2.x/guide.md', "---\nredirect_from: ['2024']\n---\n# Guide, edited");
+    $this->app->forgetScopedInstances();
+    Once::flush();
+
+    // Read from the cache, so the edit waits for the next index:cache.
+    expect(Index::manifest('guide', '2.x')->page('guide')->title)->toBe('Guide');
+    $this->get('/docs/guide/2024')->assertRedirect('http://localhost/docs/guide/guide')->assertStatus(301);
+});
+
 it('always reads the folder in local development', function () {
     $this->artisan('index:cache')->assertSuccessful();
     $this->app['env'] = 'local';

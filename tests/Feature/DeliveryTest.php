@@ -77,6 +77,31 @@ function memcachedLikeStore(): ArrayStore
 }
 
 /**
+ * Makes Index cache in an array store that, as the database store does on
+ * MySQL and on Postgres, and DynamoDB, refuses an entry that isn't valid
+ * UTF-8 with an error: they keep entries as text.
+ */
+function textOnlyStore(): ArrayStore
+{
+    $store = new class extends ArrayStore
+    {
+        public function put($key, $value, $seconds)
+        {
+            if (! mb_check_encoding(serialize($value), 'UTF-8')) {
+                throw new RuntimeException("SQLSTATE[22021]: invalid byte sequence for encoding \"UTF8\" in [{$key}]");
+            }
+
+            return parent::put($key, $value, $seconds);
+        }
+    };
+
+    Cache::extend('text-only', fn () => Cache::repository($store));
+    config(['cache.stores.text-only' => ['driver' => 'text-only'], 'index.cache.store' => 'text-only']);
+
+    return $store;
+}
+
+/**
  * A large docs folder: one page of about 1.5 MB, besides a small home page.
  *
  * @return array{string, string}
@@ -202,6 +227,34 @@ it('caches a large bundle in entries a store limited to 1 MB accepts', function 
     app()->forgetScopedInstances();
 
     expect(app(BundleStore::class)->files('widgets', '2.x')?->get('reference.md'))->toBe($large);
+
+    File::deleteDirectory($folder);
+});
+
+it('caches text and images in entries a store that keeps text accepts', function () {
+    docsSite($this);
+    textOnlyStore();
+
+    // Larger than a chunk, so the file, the page, its Markdown and the search
+    // index are split, and some boundaries fall inside a character.
+    $large = "# Reference\n\n".str_repeat("Åsa såg ån — tryck ⌘K.\n\n", 30_000).'Sista raden.';
+    $image = random_bytes(300_000);
+    $folder = docsFolder(['index.md' => '# Widgets', 'reference.md' => $large, 'images/diagram.png' => $image, 'images/empty.png' => '']);
+
+    webhook($this, 'bundle', bundleOf($folder, 'widgets', '2.x')->encode())->assertOk();
+
+    $this->get('/docs/widgets/reference')->assertOk()->assertSee('Sista raden.');
+    $this->get('/docs/widgets/reference.md')->assertOk()->assertSee('Sista raden.');
+    expect(searchDocs('widgets', null, 'sista raden'))->not->toBeEmpty();
+
+    // A later request reads every file whole from the cache, not the disk.
+    Storage::disk('local')->deleteDirectory('index');
+    app()->forgetScopedInstances();
+    $files = app(BundleStore::class)->files('widgets', '2.x');
+
+    expect($files?->get('reference.md'))->toBe($large)
+        ->and($files?->get('images/diagram.png'))->toBe($image)
+        ->and($files?->get('images/empty.png'))->toBe('');
 
     File::deleteDirectory($folder);
 });

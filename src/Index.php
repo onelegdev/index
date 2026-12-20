@@ -39,6 +39,14 @@ class Index
      */
     public const string PAGE_GENERATION_KEY = 'index:pages:generation';
 
+    /**
+     * The projects built from `index.projects`, with the config they were
+     * built from: see configured().
+     *
+     * @var array{config: mixed, projects: array<string, Project|InvalidProjectException>}|null
+     */
+    private ?array $configured = null;
+
     /** @var array<string, Manifest> */
     private array $manifests = [];
 
@@ -73,7 +81,7 @@ class Index
      * The configured projects whose config can't be read, keyed by handle.
      * One broken project must not take the app's other routes, or the other
      * projects, down with it, so its error is raised only where that project
-     * is used: its URLs, project(), index:check and index:cache.
+     * is used: its URLs, project(), url(), index:check and index:cache.
      *
      * @return array<string, InvalidProjectException>
      */
@@ -105,6 +113,13 @@ class Index
     private function configured(): array
     {
         $configured = $this->config->get('index.projects', []);
+
+        // Every page URL asks for its project, so the projects are built once
+        // per request, and again only when the config has changed since.
+        if ($this->configured !== null && $this->configured['config'] === $configured) {
+            return $this->configured['projects'];
+        }
+
         $projects = [];
 
         foreach (is_array($configured) ? $configured : [] as $handle => $config) {
@@ -121,6 +136,8 @@ class Index
         if ($projects === [] && ($workbench = $this->workbenchProject()) !== null) {
             $projects[$workbench->handle] = $workbench;
         }
+
+        $this->configured = ['config' => $configured, 'projects' => $projects];
 
         return $projects;
     }
@@ -145,13 +162,14 @@ class Index
     {
         if ($project->isDelivered()) {
             $options = is_array($project->versions) ? $project->versions : [];
-            $declaration = [];
+            $where = "config index.projects.{$project->handle}";
 
-            foreach ($project->source->folders() as $label) {
-                $declaration[$label] = is_array($options[$label] ?? null) ? $options[$label] : [];
-            }
-
-            return VersionSet::declare($declaration, [], $project->default, Date::now(), "config index.projects.{$project->handle}");
+            // Built from the labels themselves, because PHP would keep a label
+            // such as `2` as an integer key of a declaration.
+            return VersionSet::resolve(array_map(
+                fn (string $label): Version => Version::fromLabel($label, is_array($options[$label] ?? null) ? $options[$label] : [], $where),
+                $project->source->folders(),
+            ), $project->default, Date::now(), $where);
         }
 
         [$declaration, $where] = $project->versions !== null
@@ -342,22 +360,25 @@ class Index
     /**
      * The URL of a page, addressed by its path below the project's prefix.
      * Latest pages use unversioned URLs; other versions add their label.
+     * A project whose config can't be read throws its error, with or without
+     * a version, rather than linking to a page that answers with it.
      */
     public function url(string $project, string $path = '', Version|string|null $version = null): string
     {
+        $project = $this->project($project);
         $path = trim($path, '/');
 
         if ($version !== null) {
             $versions = $this->versions($project);
             $version = $versions->find($version instanceof Version ? $version->label : $version)
-                ?? throw new InvalidArgumentException("Index project [{$project}] has no version [".($version instanceof Version ? $version->label : $version).'].');
+                ?? throw new InvalidArgumentException("Index project [{$project->handle}] has no version [".($version instanceof Version ? $version->label : $version).'].');
 
             if (! $versions->isLatest($version)) {
                 $path = trim($version->label.'/'.$path, '/');
             }
         }
 
-        return route("index.{$project}.page", $path === '' ? [] : ['path' => $path]);
+        return route("index.{$project->handle}.page", $path === '' ? [] : ['path' => $path]);
     }
 
     /**

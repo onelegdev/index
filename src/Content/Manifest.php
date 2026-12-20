@@ -116,12 +116,13 @@ final readonly class Manifest
             $items = array_map(self::entryFromArray(...), self::list($data, 'items'));
             $redirects = [];
 
+            // PHP keeps a path such as `2024` as an integer key.
             foreach (self::array($data, 'redirects') as $from => $to) {
-                if (! is_string($from) || ! is_string($to)) {
+                if (! is_string($to)) {
                     throw new UnexpectedValueException;
                 }
 
-                $redirects[$from] = $to;
+                $redirects[(string) $from] = $to;
             }
         } catch (UnexpectedValueException|InvalidContent) {
             return null;

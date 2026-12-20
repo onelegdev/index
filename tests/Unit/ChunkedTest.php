@@ -49,6 +49,42 @@ it('splits a large value into entries no larger than a chunk', function () {
         ->and(count($store->keys()))->toBeGreaterThan(5);
 });
 
+it('splits text only between characters', function () {
+    $pattern = 'å—⌘😀';
+
+    // Across these offsets, a chunk boundary lands on every byte of a
+    // character of two, three and four bytes.
+    foreach (range(0, strlen($pattern) - 1) as $offset) {
+        $text = str_repeat('x', $offset).str_repeat($pattern, 50_000);
+        $pieces = Chunked::split($text);
+
+        expect(implode('', $pieces))->toBe($text)
+            ->and($pieces)->toHaveCount(3);
+
+        foreach ($pieces as $piece) {
+            expect(mb_check_encoding($piece, 'UTF-8'))->toBeTrue()
+                ->and(strlen($piece))->toBeLessThanOrEqual(Chunked::CHUNK_BYTES);
+        }
+    }
+
+    expect(Chunked::split(''))->toBe(['']);
+});
+
+it('writes every chunk as valid UTF-8, which a database store needs', function () {
+    $store = chunkedStore();
+    // The JSON starts with a quote, so a chunk of whole bytes ends inside an å.
+    $value = str_repeat('å', Chunked::CHUNK_BYTES);
+
+    Chunked::put(new Repository($store), 'key', $value);
+
+    expect(Chunked::get(new Repository($store), 'key'))->toBe($value)
+        ->and($store->keys())->toHaveCount(4);
+
+    foreach ($store->keys() as $key) {
+        expect(mb_check_encoding(serialize($store->get($key)), 'UTF-8'))->toBeTrue();
+    }
+});
+
 it('has no value when the store lost one of its chunks', function () {
     $store = chunkedStore();
     Chunked::put(new Repository($store), 'key', str_repeat('x', 3 * Chunked::CHUNK_BYTES));

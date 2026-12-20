@@ -199,7 +199,9 @@ final class Renderer
     public function export(string $markdown, ?string $version = null, ?ExampleRepository $examples = null, ?string $title = null): string
     {
         $document = (new MarkdownParser($this->environment(true)))->parse($markdown);
-        $lines = preg_split('/\R/', $markdown) ?: [];
+        // Lines as CommonMark counts them. \R would also match the byte 0x85
+        // inside characters such as Å, because the pattern isn't in UTF-8 mode.
+        $lines = preg_split('/\r\n|\n|\r/', $markdown) ?: [];
         $replacements = [];
         $code = [];
 

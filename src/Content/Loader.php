@@ -149,7 +149,8 @@ final class Loader
     {
         $fence = null;
 
-        foreach (preg_split('/\R/', $markdown) ?: [] as $line) {
+        // Not \R, which outside UTF-8 mode also matches the byte 0x85 inside Å.
+        foreach (preg_split('/\r\n|\n|\r/', $markdown) ?: [] as $line) {
             if (preg_match('/^\s{0,3}(`{3,}|~{3,})/', $line, $match) === 1) {
                 $fence = match (true) {
                     $fence === null => $match[1][0],
@@ -210,6 +211,8 @@ final class Loader
         $navigation = [];
 
         foreach ($folders as $label => $owned) {
+            // PHP keeps a label such as `2024` as an integer key.
+            $label = (string) $label;
             $items = $this->items(['files' => $label === $first ? $tree['files'] : [], 'folders' => $owned], '', $groups);
 
             if ($items !== []) {

@@ -250,3 +250,91 @@ Alla fyra var små ändringar med stor effekt.
   - fingerprints, manifest och sidor för en `path`-källa hamnar i `index.cache.store`, och en sida serveras från cachen fast standardstoren töms.
 
   Testet för en ny version hittade ett fel som 4.1 missade. Controllerna fick registret, `PageRenderer` och `BundleStore` i konstruktorn. En route behåller sin controller, och Octane behåller routes mellan requests, så controllerna höll kvar det första requestets register, som bara ska leva en request. En Octane-worker visade då inte en levererad eller tillagd version, och fortsatte att använda en manifest i minnet, förrän workern startades om. Controllerna löser nu de tre vid användning. `KitResolver`, `Dispatcher` och `RateLimits` är singletons och får stå kvar i konstruktorn. Ett test i `LongLivedProcessTest` återanvänder appen och visar att sidan, Markdown-tvillingen, `llms.txt` och sitemapen ser en version som kom efter att deras route först kördes; det misslyckas utan ändringen. Testernas request-hjälpare i `PageCacheTest` glömmer nu också scoped-instanser, som en ny request gör.
+
+## 10. Uppföljning: nya fel från åtgärderna
+
+Granskning av åtgärderna i #18–#26 på `main` (`5151873`), 19 december 2026, mot planens tanke. `composer test` går igenom (544 tester, PHPStan och Pint utan fel). Tre åtgärder har ändå infört nya fel som sviten inte fångar, och på två ställen stämmer inte koden med vad config eller docs lovar. 10.1–10.3 är bekräftade med körningar mot kontrollfall.
+
+- ✅ ~~10.1 🔴 **Bitarna i cachen kan dela ett UTF-8-tecken, och då vägrar databas-cachen skriva dem (från 3.8).**~~ *Åtgärdat.* `Chunked::put()` kodar JSON med `JSON_UNESCAPED_UNICODE` ([Chunked.php:35](src/Cache/Chunked.php#L35)) och delar sedan texten per byte ([Chunked.php:49](src/Cache/Chunked.php#L49)). `BundleStore` delar en bundles filer på samma sätt ([BundleStore.php:388](src/Sources/BundleStore.php#L388)). När en gräns hamnar mitt i `å`, `—` eller `⌘` blir biten ogiltig UTF-8. Laravels databas-cache skriver värdet till en textkolumn och base64-kodar det bara på Postgres och SQLite, och bara när det innehåller nollbytes. Postgres vägrar därför raden: `SQLSTATE[22021] invalid byte sequence for encoding "UTF8"` (provat mot Postgres 18). MySQL i strict mode bör vägra på samma sätt (ej provat).
+  Det gäller värden över 256 kB: sidor med mycket Phiki-markup, sökindex och stora filer i en bundle. Databas-cachen är Laravels standard. Felet är beständigt: sidan, sökningen eller versionen svarar 500 vid varje request tills innehållet ändras. Före 3.8 låg varje värde i en enda post med giltig UTF-8, så felet fanns inte.
+  *Åtgärd:* koda JSON utan `JSON_UNESCAPED_UNICODE`, så att texten bara innehåller ASCII och kan delas var som helst. Dela filer i `BundleStore` vid teckengränser. Binära filer fungerade inte heller förut på MySQL och kan base64-kodas i samma ändring. Ett regressionstest kan kontrollera varje bit med `mb_check_encoding()`, utan databas.
+
+  Fyndet stämde, och det var bredare än så:
+  - DynamoDB, som planen nämner bredvid memcached (§3), skickar posten som en sträng, och den måste också vara giltig UTF-8.
+  - `BundleStore` cachar varje fil i en bundle, också bilder som Index aldrig serverar. På MySQL och DynamoDB räckte därför en enda bild i docs-mappen för att versionen skulle svara 500, oavsett storlek. På Postgres gällde det bitar utan nollbyte, som Laravel inte base64-kodar.
+  - Rader delades med `preg_split('/\R/')` i `Loader`, `Renderer::export()`, `Region` och `Puller`. Utan `/u` matchar `\R` också byten `0x85`, som avslutar `Å` (`C3 85`) och många andra tecken. En sida `# Åtgärder` utan `title` fick därför titeln `"\xC3"` i sidebaren, och Markdown-tvillingen, `llms-full.txt` och snippets fick ett trasigt tecken och en extra radbrytning. Exporten bytte dessutom ut fel rader efter en sådan rad, eftersom radnumren inte längre stämde med CommonMarks. Trasig text i manifestet eller på en sida vägras av databas-cachen oavsett storlek. Felet fanns före 3.8, och feature-testet nedan hittade det.
+
+  Åtgärden följer förslaget för `BundleStore`, men inte för JSON:
+  - `Chunked::split()` delar text i bitar på högst 256 kB som slutar mellan två tecken. Den backar högst tre byte från en fortsättningsbyte. `Chunked::put()` delar sin JSON med den, och den JSON:en är alltid giltig UTF-8. Att koda JSON med `\uXXXX` hade också fungerat, men det hade dubblat sidor och sökindex för docs på till exempel kinesiska eller japanska, och 3.8 handlade om att hålla posterna små. Hashen av helheten är densamma som förut, så bitar som redan ligger i cachen går fortfarande att läsa.
+  - `BundleStore` delar text med samma funktion. Filer som inte är UTF-8 delas i bitar om 192 kB, och varje bit base64-kodas till 256 kB och sparas som `['base64' => …]`. Varje bit går alltså att avkoda för sig och säger själv hur den är kodad, och listan över filer har samma form som förut. Bitar som cachats före ändringen läses som förut.
+  - De fyra `preg_split` delar nu rader som CommonMark gör: `/\r\n|\n|\r/`. Det fungerar per byte för all text, också text som inte är UTF-8. Med `/u` hade `preg_split` gett `false` för sådan text, och sidan hade blivit tom.
+
+  Regressionstester visar att `Chunked::split()` aldrig delar ett tecken på två, tre eller fyra byte, var gränsen än hamnar, och att varje post `Chunked` skriver är giltig UTF-8. Ett feature-test levererar en sida på 930 kB med `Å`, `—` och `⌘` och en bild på 300 kB till en store som, likt databas-storen och DynamoDB, kastar fel för en post som inte är giltig UTF-8. Sidan, Markdown-tvillingen och sökningen fungerar, och filerna läses tillbaka byte för byte ur cachen. Testet misslyckas om någon av de tre ändringarna tas bort. Titeln, exporten och snippets har egna tester. Sidan om leverans, konfigurationssidan och planen (§3) beskriver det.
+
+  Kvar finns text som inte är UTF-8 alls. Den sparas fortfarande i en enda post, som före 3.8, och databas-cachen vägrar den. Det kräver en Markdown-fil i en annan kodning.
+- ✅ ~~10.2 🟠 **Cachade sidor visas på det språk som renderade dem först (från 3.3).**~~ *Åtgärdat.* Sidcachens nyckel ([PageRenderer.php:131](src/Content/PageRenderer.php#L131)) innehåller inte appens locale. Kit-vyer som renderas medan Markdown blir HTML översätter texter: callout-rubriker, `details` och rubrikerna i props-tabellen. En svensk läsare fick därför engelska "Tip" ur cachen, medan en sida där den svenska renderingen kom först visade "Tips".
+  Levererade sidor hade redan felet, men 3.3 utökade cachen till path-projekt, alltså uppsättning A i planen (§2): docs inuti appens egen sajt, där appen ofta är flerspråkig och kan publicera översättningar med `index-lang`.
+  *Åtgärd:* lägg till `app()->getLocale()` i nyckeln för sidor, med ett regressionstest. Markdown-exporten översätter inget och behöver inte ändras.
+
+  Fyndet stämde, med ett tillägg: etiketten "Static preview" på exempel i versioner som inte körs live översätts också medan sidan renderas, och Flux-kitets callouts, `details` och props-tabell gör samma sak. Resten av sidan, alltså innehållsförteckningen, banners, pagern och sökknappen, renderas vid varje request och följde redan läsarens språk. Planen skjuter upp översatt innehåll (D5), men de texter Index själv visar ska följa appens locale, och den cachade delen var den enda som inte gjorde det.
+
+  Åtgärden följer förslaget, med en skillnad: nyckeln innehåller översättarens locale, inte `app()->getLocale()`. Vyerna översätter med översättaren, och en app eller ett paket kan sätta språket med `Lang::setLocale()` utan att gå via `App::setLocale()`. Då läser `app()->getLocale()` fortfarande `app.locale` ur config, och felet hade funnits kvar. Bara sidornas HTML får språket i nyckeln. Markdown-exporten och sökindexet renderar inga vyer, så de cachas fortfarande en gång för alla språk. Sidor glöms genom fingerprint och generation, aldrig genom att räkna upp nycklar, så sidor på andra språk glöms på samma sätt.
+  Att hålla översatta texter utanför den cachade HTML:en hade också fungerat, men det hade krävt platshållare och ett extra steg vid varje request. Med språket i nyckeln renderas en sida en gång per språk som faktiskt läses.
+  Översättningar är, som vyer, något sidan beror på utan att docs-filerna ändras. `index:cache` startar redan en ny sidgeneration vid varje deploy. Kommandosidan och planen (§3) nämner nu översättningar bredvid vyer och kit, och att en sida cachas en gång per språk. Ett regressionstest renderar en sida på engelska, på svenska via `Lang::setLocale()` och på engelska igen. Det ska bli två renderingar och rätt rubrik varje gång. Testet misslyckas utan ändringen, och också om nyckeln läser `app()->getLocale()`.
+- ✅ ~~10.3 🟢 **En redirect från en ren siffra gör att manifestet aldrig läses ur cachen (från 6.1).**~~ *Åtgärdat.* `redirect_from: ['2024']`, eller nyckeln `2024` under `redirects` i `docs.yaml`, blir PHP-nyckeln `int 2024`. `Manifest::fromArray()` kräver strängnycklar ([Manifest.php:120](src/Content/Manifest.php#L120)) och ger `null`, så `Index::manifest()` läser versionens mapp igen och skriver över posten vid varje request, också efter `index:cache`. Med en vanlig redirect hålls manifestet i cachen som det ska. Inget syns, vilket går emot planen (§3, §5) och mot 3.2.
+  *Åtgärd:* godta heltalsnycklar och gör om dem till strängar, med ett regressionstest.
+
+  Fyndet stämde, och samma orsak fanns på tre ställen till. PHP gör om en nyckel som `'2024'` till heltalet `2024`, och YAML läser en sådan nyckel som ett heltal redan från början. Där Index läser en etikett ur en arraynyckel kom den alltså tillbaka som `int`:
+  - En flik i `docs.yaml` med ett tal som etikett, till exempel `2026: [current]`, gav `TypeError` i `NavigationTab`. Varje sida i versionen svarade 500.
+  - En version med en ren siffra som etikett, till exempel `2`, gav `TypeError` i `Version::fromLabel()` med `versions: folders` och med en lista. Som map blev projektet ogiltigt. `Version::fromLabel('2')` godtar ändå etiketten, och planen (§8) och sidan om versioner lovar att etiketter är vad författaren skriver. Bara etiketter som inte är versionsnummer, som `main`, avvisas (M2).
+  - Levererade versioner med sådana etiketter gjorde projektet ogiltigt. `index:pull` vägrade en map som `'2' => ['ref' => 'main']`, och med en lista fick `pullVersion()` ett heltal.
+
+  Sviten fångade inget av detta, eftersom alla fixturer använder etiketter som `2.x`.
+
+  Åtgärden följer förslaget, utvidgad till alla fyra ställena. Nycklarna förblir heltal i PHP:s arrayer, och det går inte att ändra. Därför gör koden om dem till strängar där de läses:
+  - `Manifest::fromArray()` godtar heltalsnycklar i `redirects`. Bara värdena måste vara strängar.
+  - `Loader` gör om flikens etikett till en sträng innan fliken byggs. Då hamnar sidorna i roten också i den första fliken, vilket jämförelsen med den första etiketten annars hade missat.
+  - `VersionSet` läser en heltalsnyckel som etikett när värdet är `null` eller options, och `declare()` gör om etiketten till en sträng. I en lista är en heltalsnyckel bara en position. En lista med options i stället för mappnamn vägras därför som förut. `Puller::refs()` följer samma regel, och `pull()` gör om etiketten till en sträng.
+  - `Index` bygger levererade versioner direkt från etiketterna, utan att gå via en map. Annars hade etiketterna `0` och `1`, sorterade, blivit positionerna i en lista.
+
+  Regressionstester:
+  - Ett manifest med en redirect från `2024` ligger kvar i cachen efter `index:cache`, och redirecten svarar `301`.
+  - Redirects från `2023`, `2024` och `0` klarar en rundtur genom cachen, också som JSON.
+  - Flikarna `2026` och `2025` byggs och klarar cachen.
+  - `VersionSet` godtar `1` och `2` som mappar, som lista och som map.
+  - Ett git-projekt med versionerna `1` och `0` hämtas och serveras, och kan hämtas per etikett med `--ref=0`.
+
+  Alla nya tester utom det för en lista med options misslyckas utan ändringen. Docs och planen lovar redan detta och behöver inte ändras.
+
+  Kvar: ett tal utan citattecken som värde, till exempel `redirect_from: 2024`, vägras fortfarande med ett tydligt fel. YAML läser det som ett tal, och `1.10` hade blivit sökvägen `1.1` om talet gjorts om till en sträng. Därför ska det skrivas inom citattecken.
+- ✅ ~~10.4 🟢 **Exemplet i config-filen ger ett ogiltigt projekt.**~~ *Åtgärdat.* Exemplet visar `'secret' => null` i en `path`-källa ([config/index.php:28](config/index.php#L28)), men valideringen från 7.4 tillåter bara `driver` och `path` där: `Unknown key [secret] in the path source of Index project [widgets]`. Den som kopierar exemplet får ett projekt vars URL:er svarar 500.
+  *Åtgärd:* ta bort raden ur path-exemplet, eller visa `secret` i ett eget exempel med `disk`.
+
+  Fyndet stämde. Valideringen är avsiktlig: konfigurationssidan säger att `secret` på en `path`-källa gör projektet oläsbart, och ett test från 7.4 kräver det. Det var exemplet som var fel. README, docs och Boost-skillen visar bara giltiga källor.
+
+  Åtgärden gör båda sakerna. Källan i `path`-exemplet har bara `driver` och `path`, och exemplet visar nu också `default`, som konfigurationssidan redan visar. Ett kort exempel med `disk` visar `secret` med `env('INDEX_GADGETS_SECRET')`, som sidan om leverans gör. En egen hemlighet per projekt gör att en hemlighet som läcker från ett pakets CI bara når det projektet (§2, §9). Därför ska den synas i filen, men där den gäller. Texten ovanför exemplet säger att `disk` serverar de versioner den tar emot, med alternativen under `versions`, och att `git` mappar varje etikett till en `ref`. Kommentaren vid `versions` i `path`-exemplet nämner därför inte längre `ref`.
+
+  Ett regressionstest läser exemplen ur den publicerade config-filen, kör dem genom valideringen och kräver två giltiga projekt. Om raden läggs tillbaka misslyckas testet med felet ovan. Det fångar också nästa exempel som inte längre stämmer med valideringen. Docs och planen visar redan giltiga exempel och behöver inte ändras.
+- ✅ ~~10.5 🟢 **`Index::url()` kastar inte för ett ogiltigt projekt när ingen version anges.**~~ *Åtgärdat.* Konfigurationssidan ([02-configuration.md:34](docs/01-getting-started/02-configuration.md#L34)) och 2.4 lovar att `Index::url()` kastar projektets fel. Men `url()` ([Index.php:346](src/Index.php#L346)) frågar bara registret när en version anges. Annars returneras en URL som svarar 500.
+  *Åtgärd:* låt `url()` alltid börja med `$this->project($project)`, eller ändra texten.
+
+  Fyndet stämde. Ett projekt som inte finns alls gav dessutom olika fel: utan version kastade `route()` Symfonys `Route [index.missing.page] not defined.`, med version kom Index eget `Index project [missing] is not configured.` Vad `url()` gjorde berodde alltså på ett valfritt argument.
+
+  Förslagets två vägar vägdes mot tanken bakom 2.4: ett trasigt projekt ska inte fälla resten av appen. Om `url()` kastar, fäller en länk i appens layout till ett trasigt projekt varje sida med den layouten. Ändå är det texten som stämmer:
+  - Med en version, och för ett okänt projekt, kastade `url()` redan. Att ändra texten hade betytt att dokumentera ett beteende som beror på om versionen anges.
+  - En URL som svarar 500 gömmer felet där länken byggs. I uppsättning A (§2) länkar marknadssidorna in i docs med `Index::url('handbook', …)` utan version, och felet hade då synts först för läsaren som klickar.
+  - `index:check` och `index:cache` misslyckas på projektet, så `optimize` stoppar deployen innan felet når produktion (2.4, 7.4). Lokalt syns felet direkt, där länken byggs.
+  - Den som länkar till ett projekt använder det, precis som den som anropar `project()`. Det är appens egna routes och de andra projekten som ska fortsätta fungera, och det gör de.
+
+  Åtgärden följer förslaget: `url()` börjar alltid med `$this->project($project)`, och `markdownUrl()` går via `url()`. Ett okänt projekt ger nu `not configured` med och utan version.
+
+  Men `url()` bygger varje länk i sidebaren, pagern, versionsmenyn, sitemapen och `llms.txt`, och `configured()` byggde om alla projekt från config vid varje anrop, med ett nytt undantag och en ny stack trace för varje ogiltigt projekt. Med tre projekt tog `project()` ungefär 12 µs och `url()` ungefär 6 µs, och kostnaden växte med antalet projekt. Förslaget ensamt hade alltså tredubblat kostnaden per länk. Därför minns registret nu projekten under en request, vilket planen (§3) redan säger att det gör med config. De byggs om bara när `index.projects` inte längre är samma array. Jämförelsen med `===` är omedelbar när inget ändrats, eftersom config-repot ger tillbaka samma array, och en app eller ett test som ändrar config mitt i en request får ändå rätt projekt. Registret är scoped, så minnet försvinner med requesten, också under Octane och mellan jobb (4.1). Efter ändringen tar `project()` ungefär 0,6 µs, och `url()` fortfarande ungefär 6 µs.
+
+  Regressionstester:
+  - `url()` utan sökväg, med sökväg och med version, och `markdownUrl()`, kastar det ogiltiga projektets fel. Alla fall utom det med version misslyckas utan ändringen.
+  - `url()` ger `Index project [missing] is not configured.` för ett okänt projekt.
+  - Projekten byggs en gång per request, och igen när deras config ändras.
+
+  Docs och planen lovar redan detta och behöver inte ändras.
+
+Utan anmärkning: routes som fallback och deras ordning, webhookens signaturer, replay-skydd, lås och `503`, `PullDocs` (unikhet, att pulls turas om, backoff), `materialize()`, `RenderContext`, att namnrymder ersätts under Octane, det scoped registret med `once()`, rate limiters, valideringen av config, `about`, sökdialogens ARIA och genväg, och den förbyggda CSS:en.

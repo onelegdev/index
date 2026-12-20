@@ -109,6 +109,22 @@ it('declares versions as folders, a list or a map', function (mixed $declaration
     'map' => [['1.x' => [], '2.x' => null]],
 ]);
 
+it('declares versions whose labels are plain numbers', function (mixed $declaration) {
+    // PHP keeps `2` as an integer key, in a map and in folders turned into one.
+    $versions = declareVersions($declaration, folders: ['1', '2']);
+
+    expect(array_map(fn (Version $version): string => $version->label, $versions->all()))->toBe(['2', '1'])
+        ->and($versions->latest()?->label)->toBe('2');
+})->with([
+    'folders' => ['folders'],
+    'list' => [['1', '2']],
+    'map' => [['2' => [], '1' => null]],
+]);
+
+it('rejects a list of options that names no version', function () {
+    declareVersions([['status' => 'maintained']]);
+})->throws(InvalidArgumentException::class, "The [versions] key in [config] must be null, 'folders', a list of folders or a map of versions to options.");
+
 it('is unversioned without a declaration', function () {
     expect(declareVersions(null)->isVersioned())->toBeFalse()
         ->and(declareVersions(null)->latest())->toBeNull();

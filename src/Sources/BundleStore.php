@@ -33,9 +33,17 @@ use Onelegdev\Index\Cache\Store;
  * the size of an entry (memcached to 1 MB, DynamoDB to 400 KB) and refuse
  * a larger one without an error, which would leave every request reading
  * the disk. A request also reads only the files it needs.
+ *
+ * Every chunk is valid UTF-8, because the database store keeps entries in
+ * a text column and DynamoDB as strings, and both refuse other bytes. Text
+ * is split between characters; any other file, such as an image, is cached
+ * as base64.
  */
 final class BundleStore
 {
+    /** Bytes of a file that isn't UTF-8 in one chunk: their base64 fills Chunked::CHUNK_BYTES. */
+    private const int BINARY_BYTES = Chunked::CHUNK_BYTES / 4 * 3;
+
     /** How long one delivery may hold its project's lock. */
     public const int LOCK_SECONDS = 60;
 
@@ -360,11 +368,13 @@ final class BundleStore
             $contents = '';
 
             foreach ($keys as $key) {
-                if (! is_string($values[$key] ?? null)) {
+                $piece = self::decode($values[$key] ?? null);
+
+                if ($piece === null) {
                     return $this->bundle($project, $version)?->files[$path] ?? null;
                 }
 
-                $contents .= $values[$key];
+                $contents .= $piece;
             }
 
             return $contents;
@@ -385,12 +395,12 @@ final class BundleStore
 
         foreach ($bundle->files as $path => $contents) {
             $path = (string) $path;
-            $pieces = $contents === '' ? [''] : str_split($contents, Chunked::CHUNK_BYTES);
+            $pieces = self::encode($contents);
             $chunks[$path] = count($pieces);
 
             foreach ($pieces as $chunk => $piece) {
                 $batch[self::chunkKey($bundle->project, $bundle->version, $bundle->revision, $path, $chunk)] = $piece;
-                $size += strlen($piece);
+                $size += strlen(is_string($piece) ? $piece : $piece['base64']);
 
                 if ($size >= 4 * Chunked::CHUNK_BYTES) {
                     $this->store()->putMany($batch);
@@ -408,6 +418,37 @@ final class BundleStore
         Chunked::put($this->store(), self::bundleKey($bundle->project, $bundle->version), ['revision' => $bundle->revision, 'chunks' => $chunks]);
 
         $this->chunks[$bundle->project.'|'.$bundle->version.'|'.$bundle->revision] = $chunks;
+    }
+
+    /**
+     * A file's chunks as the cache store keeps them: pieces of text that
+     * each end between characters, or, for a file that isn't UTF-8, the
+     * base64 of each piece, so every chunk is valid UTF-8 and decodes alone.
+     *
+     * @return non-empty-list<string|array{base64: string}>
+     */
+    private static function encode(string $contents): array
+    {
+        // An empty file is one empty chunk, as with Chunked::split().
+        if ($contents === '' || mb_check_encoding($contents, 'UTF-8')) {
+            return Chunked::split($contents);
+        }
+
+        return array_map(fn (string $piece): array => ['base64' => base64_encode($piece)], str_split($contents, self::BINARY_BYTES));
+    }
+
+    /**
+     * One cached chunk of a file, or null when the store has lost it.
+     */
+    private static function decode(mixed $chunk): ?string
+    {
+        if (is_string($chunk)) {
+            return $chunk;
+        }
+
+        $bytes = is_array($chunk) && is_string($chunk['base64'] ?? null) ? base64_decode($chunk['base64'], true) : false;
+
+        return $bytes === false ? null : $bytes;
     }
 
     /**

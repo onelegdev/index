@@ -297,3 +297,9 @@ it('reads a cached page of another shape as missing', function (array $change) {
     'a heading without its text' => [['headings' => [[2, 'usage']]]],
     'no title flag' => [['has_title' => null]],
 ]);
+
+it('exports text with Å whole and changes the lines CommonMark found', function () {
+    $markdown = "Åsa såg ån.\n\n```blade +live\n<b>Hej</b>\n```";
+
+    expect(app(Renderer::class)->export($markdown))->toBe("Åsa såg ån.\n\n```blade\n<b>Hej</b>\n```\n");
+});

@@ -22,15 +22,26 @@ return [
     |     'package' => null,         // e.g. 'acme/widgets'; its installed version runs examples live
     |     'trusted' => true,         // path sources are trusted; git and disk must opt in
     |     'source' => [
-    |         'driver' => 'path',    // path; disk for bundles from index:publish;
-    |                                // git, with 'url' and 'path' => 'docs', for index:pull
+    |         'driver' => 'path',    // a folder of this app
     |         'path' => resource_path('docs/widgets'),
-    |         'secret' => null,      // git and disk: the project's own webhook secret,
-    |                                // in place of the global one below
     |     ],
     |     'versions' => null,        // null (unversioned), 'folders', a list of folders,
-    |                                // or label => ['ref' => ..., 'status' => ...]; a disk
-    |                                // project serves what it receives, with these options
+    |                                // or label => ['status' => ..., 'aliases' => ...]
+    |     'default' => null,         // the version at unversioned URLs; null: the highest stable
+    | ],
+    |
+    | Docs that a package's CI publishes with `index:publish` use the disk
+    | driver, which serves the versions it receives with the options under
+    | 'versions'. Docs that `index:pull` fetches use git, with each version's
+    | label mapped to a 'ref'. Both are kept on the storage disk below, and
+    | can take webhook requests signed with a secret of their own in place
+    | of the global one:
+    |
+    | 'gadgets' => [
+    |     'source' => [
+    |         'driver' => 'disk',    // or git, with 'url' and 'path' => 'docs'
+    |         'secret' => env('INDEX_GADGETS_SECRET'),
+    |     ],
     | ],
     |
     */

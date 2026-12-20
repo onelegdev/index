@@ -42,6 +42,9 @@ final readonly class Puller
         $results = [];
 
         foreach ($refs as $label => $versionRef) {
+            // PHP keeps a label such as `2` as an integer key.
+            $label = (string) $label;
+
             if ($ref !== null && $versionRef !== $ref && $label !== $ref) {
                 continue;
             }
@@ -85,13 +88,16 @@ final readonly class Puller
         }
 
         $refs = [];
+        $list = array_is_list($project->versions);
 
         foreach ($project->versions as $key => $value) {
             [$label, $ref] = match (true) {
                 is_int($key) && is_string($value) => [$value, $value],
-                is_string($key) && is_array($value) && is_string($value['ref'] ?? null) => [$key, $value['ref']],
-                is_string($key) => [$key, $key],
-                default => throw new InvalidArgumentException("The [versions] of Index project [{$project->handle}] must map each label to a git ref."),
+                // PHP keeps a label such as `2` as an integer key, but in a
+                // list an integer key is a position and names no version.
+                is_int($key) && $list => throw new InvalidArgumentException("The [versions] of Index project [{$project->handle}] must map each label to a git ref."),
+                is_array($value) && is_string($value['ref'] ?? null) => [(string) $key, $value['ref']],
+                default => [(string) $key, (string) $key],
             };
 
             if ($ref === '' || str_starts_with($ref, '-') || preg_match('/[\s\x00-\x1f~^:?*\[\\\\]/', $ref) === 1) {
@@ -146,7 +152,7 @@ final readonly class Puller
         $output = $this->git(['ls-remote', $url, 'refs/heads/'.$ref, 'refs/tags/'.$ref, 'refs/tags/'.$ref.'^{}'], 'list the refs of', $url);
         $commits = [];
 
-        foreach (preg_split('/\R/', trim($output)) ?: [] as $line) {
+        foreach (preg_split('/\r\n|\n|\r/', trim($output)) ?: [] as $line) {
             if (preg_match('/^([0-9a-f]{40,64})\s+(\S+)$/', $line, $match) === 1) {
                 $commits[$match[2]] = $match[1];
             }
