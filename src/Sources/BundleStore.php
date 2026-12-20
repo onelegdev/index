@@ -147,10 +147,21 @@ final class BundleStore
      * Stores a bundle as the current revision of its version. Writing the
      * same revision again only refreshes the caches.
      *
+     * A project keeps one version per bundle, so a bundle whose docs.yaml
+     * declares version folders is refused, whether it was uploaded or
+     * pulled. Otherwise its folders would be served as sections of one
+     * version.
+     *
      * @param  string|null  $disk  Another disk than the configured one, as `index:publish --disk` writes
+     *
+     * @throws InvalidArgumentException when the bundle declares version folders
      */
     public function put(Bundle $bundle, ?string $disk = null): void
     {
+        if ($bundle->declaresVersions()) {
+            throw new InvalidArgumentException("The bundle of Index project [{$bundle->project}] {$bundle->version} declares its versions as folders in [docs.yaml], and a delivered version can't hold other versions. Deliver each version from its own branch.");
+        }
+
         $filesystem = $this->disk($disk);
 
         $this->locked($bundle->project, function () use ($bundle, $filesystem): void {

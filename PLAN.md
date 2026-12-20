@@ -619,7 +619,7 @@ Should a package be able to keep every version as a folder on one branch instead
 - publish and check need tests in both modes.
 
 *Recommend:* support it after branch publishing in M6. Declare the mode, and never mix modes within a project.
-*Status:* not built yet. `index:publish` refuses a project that keeps its versions as folders.
+*Status:* not built yet. `index:publish` refuses a project that keeps its versions as folders. A docs site refuses a bundle or a pulled ref whose `docs.yaml` declares `versions`, and a `disk` or `git` project whose config declares version folders is invalid.
 
 ### Risks to test first
 

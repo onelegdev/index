@@ -33,6 +33,8 @@ INDEX_WEBHOOK_SECRET=a-long-random-string
 
 A `disk` project serves the versions it receives, so its config needs no `versions` list. Add one only for options such as `'1.x' => ['status' => 'unmaintained']`.
 
+Each bundle or pulled ref is one version. A delivered project can't declare [version folders](/docs/writing-docs/versions), and the docs site refuses a bundle or a ref whose `docs.yaml` declares `versions`, instead of serving its folders as sections of one version.
+
 The webhook listens at `POST /index/webhook` (`index.webhook.path`) once the secret is set. Every request must be signed with the secret, so it needs no session or CSRF token.
 
 `index:publish` signs each request with the current time. The webhook refuses a signature that is more than five minutes off, and takes each one only once, so a captured upload can't be sent again to roll a version back. It answers a repeated signature with `409`, unless the first request failed on the server. The record lives in the cache store, so servers behind a load balancer need a shared one, such as Redis or the database. GitHub signs only the body of its push events, so they aren't deduplicated. Sending one again only queues a pull, which skips refs whose commit is already stored. For the same reason a GitHub signature reaches only GitHub's `push` and `ping` events: bundles, `clear` and `pull` need `index:publish`'s signature.

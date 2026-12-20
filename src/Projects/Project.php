@@ -106,6 +106,12 @@ final readonly class Project
             throw new InvalidArgumentException("The [versions] of Index project [{$handle}] must be null, 'folders', a list of folders or a map of versions to options.");
         }
 
+        // Delivered projects get one version per bundle or ref, so they have
+        // no version folders to declare.
+        if ($driver !== 'path' && ($versions === 'folders' || (is_array($versions) && $versions !== [] && array_is_list($versions)))) {
+            throw new InvalidArgumentException("Index project [{$handle}] receives one version at a time, so its [versions] must map labels to options. Version folders in a delivered project aren't supported yet.");
+        }
+
         if (isset($config['prefix']) && ! is_string($config['prefix'])) {
             throw new InvalidArgumentException("The [prefix] option of Index project [{$handle}] must be a string.");
         }
