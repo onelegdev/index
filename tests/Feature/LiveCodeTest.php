@@ -15,11 +15,6 @@ use Onelegdev\Index\Examples\ExampleMode;
 use Onelegdev\Index\Examples\ExampleResolver;
 use Onelegdev\Index\Tests\TestCase;
 
-/*
- * M3 is done when a Livewire counter works in the workbench and appears as
- * a static preview for a version that isn't installed (PLAN.md §14).
- */
-
 function widgets(array $config = []): array
 {
     return ['widgets' => [

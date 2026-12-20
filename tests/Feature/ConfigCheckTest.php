@@ -6,8 +6,8 @@ use Onelegdev\Index\Index;
 use Onelegdev\Index\Tests\TestCase;
 
 /*
- * Review 7.4: a misspelled or mistyped setting fails index:check before a
- * deploy, instead of silently doing nothing (PLAN.md §5).
+ * A misspelled or mistyped setting fails index:check before a deploy,
+ * instead of silently doing nothing.
  */
 
 function checkedHandbook(array $config = [], array $source = []): array
@@ -71,8 +71,8 @@ it('fails index:check on a global setting that is misspelled, mistyped or names 
 ]);
 
 it('accepts the example projects in the published config', function () {
-    // Review 10.4: whoever copies an example from config/index.php gets a
-    // project that passes the checks above.
+    // Whoever copies an example from config/index.php gets a project that
+    // passes the checks above.
     $config = file_get_contents(dirname(__DIR__, 2).'/config/index.php');
     preg_match_all("/^ *\| ('\w+' => \[$.*?^ *\| \],)$/ms", $config, $examples);
     $file = tempnam(sys_get_temp_dir(), 'index-config');

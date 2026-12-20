@@ -13,11 +13,6 @@ use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Tests\TestCase;
 use Onelegdev\Index\Versions\Version;
 
-/*
- * M2 is done when a fixture with 0.x, 1.3.x, 2.x and 3.0.0-beta.2 routes,
- * orders and switches correctly (PLAN.md §14).
- */
-
 beforeEach(function () {
     $this->withProjects([
         'widgets' => [
@@ -235,7 +230,7 @@ it('reloads the page of the version being read', function () {
 
 /*
  * A page asks for its project's versions many times, so they're read once
- * per request, also under Octane and between queued jobs (review 3.4).
+ * per request, also under Octane and between queued jobs.
  */
 
 it('reads a project\'s versions once per request', function () {

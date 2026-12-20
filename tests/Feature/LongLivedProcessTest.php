@@ -9,8 +9,8 @@ use Onelegdev\Index\Tests\TestCase;
 
 /*
  * Octane and the queue worker keep one app for many requests and jobs, and
- * forget its scoped instances between them (review 4.1). A test reuses its
- * app the same way, so forgetScopedInstances() starts the next request.
+ * forget its scoped instances between them. A test reuses its app the same
+ * way, so forgetScopedInstances() starts the next request.
  */
 
 it('gives every request its own registry, also through the facade', function () {

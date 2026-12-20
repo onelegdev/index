@@ -12,7 +12,7 @@ use Onelegdev\Index\Projects\Project;
 
 /**
  * The Index section of `php artisan about`: the settings that differ between
- * hosts (plan §2) and how each project is configured.
+ * hosts and how each project is configured.
  *
  * It reads config only, never the docs, the storage disk or the cache store,
  * so it answers when those are what's broken. `index:check` reads the docs.
@@ -61,7 +61,7 @@ final class AboutSection
 
     private function invalid(InvalidProjectException $project): string
     {
-        // A project's config error shows where the project is used (plan §5).
+        // A project's config error shows where the project is used.
         return '<fg=red;options=bold>INVALID</> <fg=gray;options=bold>/</> '.$this->url($project->domain, $project->prefix).' <fg=gray;options=bold>/</> '.$project->getMessage();
     }
 

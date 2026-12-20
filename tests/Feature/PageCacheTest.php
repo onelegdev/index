@@ -14,7 +14,7 @@ use Onelegdev\Index\Index;
 /*
  * Rendered pages of a docs folder are cached under the folder's fingerprint,
  * as delivered pages are under their revision, so Markdown and highlighting
- * run once per change rather than once per request (review 3.3).
+ * run once per change rather than once per request.
  */
 
 beforeEach(function () {
@@ -81,7 +81,7 @@ it('renders a page again for another kit or trust, which the docs\' fingerprint 
     ($this->request)('/docs/guide')->assertSee('data-flux-callout', false);
 });
 
-it('caches a page once per locale, since kit views translate callout titles while it renders (review 10.2)', function () {
+it('caches a page once per locale, since kit views translate callout titles while it renders', function () {
     Lang::addLines(['index.callouts.tip' => 'Tips'], 'sv', 'index');
 
     ($this->request)('/docs/guide')->assertSee('Tip')->assertDontSee('Tips');

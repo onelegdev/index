@@ -7,8 +7,8 @@ use Onelegdev\Index\Sources\PathSource;
 use Symfony\Component\Process\Process;
 
 /*
- * M1 is done when this repository's docs/ renders at /docs under
- * `composer serve` (PLAN.md §14).
+ * This repository's docs/ render at /docs under `composer serve`. The workbench
+ * runs in its own process, which is slow, but nothing else covers that path.
  */
 
 function docsPath(): string

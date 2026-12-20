@@ -1,10 +1,12 @@
-# Oneleg Index
+# Oneleg Index: design
 
-`onelegdev/index` · package plan · 13 September 2026
+`onelegdev/index` · design notes · first written 13 September 2026, split out of `PLAN.md` on 20 December 2026
 
 A Livewire-native documentation engine for Laravel. It renders Markdown docs inside a real Laravel app: in that app's layout, with runnable component examples, several versions per project and several projects per site.
 
-This page collects what comparable tools do well and proposes how the package is structured. M0 (groundwork), M1 (one version renders), M2 (versions and projects), M3 (live code), M4 (kits), M5 (search and agent outputs), M6 (remote sources) and M7 (first release, all but the tag) are done. Index's own `docs/` renders at `/docs` under `composer serve`, with a generated sidebar, containers, Phiki highlighting, a table of contents, the default kit, app and standalone layouts and live reload (Laravel 12 and 13, PHP 8.3+, Testbench workbench). Declared version folders are ordered with `composer/semver`, get roles, banners, aliases and a same-page version menu, and are gated by `viewIndex`. Live Blade and Livewire examples, `+live` fences, snippet imports and component tags run in trusted docs, other versions show snapshots from `index:snapshot`, and `index:check` fails on broken docs. Every component renders through the project's kit (default, Flux or one scaffolded by `index:kit`), and props playgrounds let readers change a component's declared props. A ⌘K dialog searches the reader's version, and every page has a Markdown twin, `llms.txt`, page actions, a canonical URL and a place in its project's sitemap. A docs site serves `disk` projects that a package's CI publishes with `index:publish` to a signed webhook or straight into a bucket, and `git` projects that `index:pull` fetches, with bundles, manifests and pages cached so the storage disk is read once per revision.
+This file explains why the package is shaped the way it is: what comparable tools do well, the two hosting setups, the render pipeline and the reasoning behind versions, live code, kits, delivery and search. How to use each feature is in [`docs/`](../docs/index.md), which is what readers see; where this file describes behaviour, the docs page is the reference and this file keeps the reasoning. Milestones and decisions are in [decisions.md](decisions.md), and what is still to do is in [todo.md](todo.md).
+
+The section numbers are those of the old `PLAN.md`, so references such as "§5" in commits, PRs and the reviews still point here.
 
 ## Contents
 
@@ -22,9 +24,6 @@ This page collects what comparable tools do well and proposes how the package is
 - [§11 Search and agent outputs](#11-search-and-agent-outputs)
 - [§12 Commands](#12-commands)
 - [§13 Dependencies](#13-dependencies)
-- [§14 Milestones](#14-milestones)
-- [§15 Decisions for you](#15-decisions-for-you)
-- [§16 Open work](#16-open-work)
 - [Sources](#sources)
 
 ## At a glance
@@ -66,7 +65,7 @@ No existing package combines Livewire rendering, the host app's layout, runnable
 
 ## §2 Two ways to host docs
 
-Both setups you described run on the same package. The difference is one hop between where docs are written and where they are served.
+Index supports two setups, and both run on the same package. The difference is one hop between where docs are written and where they are served.
 
 ```
 A · Same app                                  B · Package repo → docs site
@@ -137,7 +136,7 @@ Docs live where each version's code lives.
 
 The difference ends at delivery. Push and pull both write each version to the storage disk as a folder, so the docs site reads A and B the same way.
 
-**Folders in a package repo.** A package that maintains only `main` can keep every version as a folder there instead, declared with `versions: folders` in `docs.yaml` (§5). `index:publish` then delivers all folders in one bundle, and that bundle replaces the project's versions on the docs site, so deleting a folder removes its version. Only the folder that matches the installed version runs examples live. The others show source, because their code is never installed, unless they were frozen with `index:snapshot` (below). This mode uses A's loader and ships after branch publishing (D6).
+**Folders in a package repo.** A package that maintains only `main` can keep every version as a folder there instead, declared with `versions: folders` in `docs.yaml` (§5). `index:publish` then delivers all folders in one bundle, and that bundle replaces the project's versions on the docs site, so deleting a folder removes its version. Only the folder that matches the installed version runs examples live. The others show source, because their code is never installed, unless they were frozen with `index:snapshot` (below). This mode uses A's loader and is not built yet ([D6](decisions.md#d6--version-folders-in-a-package-repo)).
 
 ### Snapshots for older versions
 
@@ -224,40 +223,44 @@ Only component tags, examples and `+live` fences survive as live Blade. Everythi
 
 ## §4 Package structure
 
-Proposed layout, following the skeleton's conventions: explicit wiring in `IndexServiceProvider`, `index-*` publish tags, and no `spatie/laravel-package-tools`.
+The layout follows the skeleton's conventions: explicit wiring in `IndexServiceProvider`, `index-*` publish tags, and no `spatie/laravel-package-tools`.
 
 ```
 onelegdev/index
-├── config/index.php                   projects, kits, search, cache
-├── routes/index.php                   one route group per project
+├── config/index.php                   projects, kits, search, cache, storage, webhook, queue
+├── routes/index.php                   one route group per project, the webhook and the stylesheet
 ├── resources/
 │   ├── views/
 │   │   ├── components/                <x-index::*> with stable semantic names
 │   │   ├── kits/default/              Tailwind + Alpine markup
 │   │   ├── kits/flux/                 Flux markup, falls back to default
 │   │   ├── layouts/standalone.blade.php
-│   │   └── livewire/                  search, example, playground, live reload
+│   │   └── livewire/                  search, playground, live reload
+│   ├── flux-pro/                      the Flux Pro accordion, registered only when Flux Pro is installed
 │   ├── css/index.css                  source of the prebuilt stylesheet
 │   └── boost/skills/index-development/
 ├── public/index.css                   prebuilt CSS, published with index-assets
 ├── lang/en/index.php                  "On this page", banners, search copy
 ├── src/
-│   ├── Index.php                      project registry behind the facade
+│   ├── Index.php                      project registry behind the facade (bound scoped)
 │   ├── IndexServiceProvider.php
-│   ├── Projects/                      Project
-│   ├── Versions/                      Version, VersionSet, VersionStatus enum
-│   ├── Sources/                       Source contract, PathSource, GitSource, DiskSource
+│   ├── Facades/                       Index
+│   ├── Projects/                      Project, InvalidProjectException
+│   ├── Versions/                      Version, VersionSet, VersionStatus enum, Installed
+│   ├── Sources/                       Source contract, PathSource, DiskSource, BundleStore, Bundle
+│   ├── Delivery/                      Puller (git refs), PullDocs job, Signature, VersionLabel
+│   ├── Cache/                         Store, Chunked: entries split under 256 KB
 │   ├── Content/                       Loader, Page, FrontMatter, Navigation, Manifest, PageRenderer
-│   ├── Markdown/                      Renderer, BladeEscaper, Extensions/
+│   ├── Markdown/                      Renderer, BladeEscaper, RenderContext, Highlighter, Extensions/
 │   ├── Events/                        CachesCleared
-│   ├── Examples/                      Example, ExampleRepository, ExampleResolver, Snapshotter
+│   ├── Examples/                      Example, ExampleRepository, ExampleResolver, Snapshotter, Playground
 │   ├── Kits/                          KitResolver: overrides → project kit → default
 │   ├── Search/                        SearchDriver contract, LocalDriver, Indexer
-│   ├── Http/Controllers/              Page, Markdown, Llms, Sitemap
-│   ├── Livewire/                      Search, Example, Playground, LiveReload
-│   ├── Console/Commands/              install, cache, clear, pull, publish, snapshot, check, kit
-│   └── Testing/                       example assertions for package test suites
+│   ├── Http/                          Controllers (Page, Markdown, Llms, Sitemap, Webhook, Stylesheet), RateLimits
+│   ├── Livewire/                      Search, Playground, LiveReload
+│   └── Console/                       Commands (cache, clear, pull, publish, snapshot, check, kit), AboutSection
 ├── docs/                              Index's own docs, rendered by Index
+├── design/                            these notes; never shipped (export-ignore)
 ├── tests/
 │   ├── Fixtures/projects/             sample projects with 0.x … 3.0.0-beta.2
 │   ├── Feature/                       routes, rendering, versions, kits, commands
@@ -265,7 +268,9 @@ onelegdev/index
 └── workbench/                         serves docs/ and the fixture projects
 ```
 
-### Remove from the skeleton
+`index:install` and `src/Testing/` (example assertions for package test suites) are planned but not built; see [todo.md](todo.md). There is no `GitSource`: `index:pull` stores git refs on the storage disk through `Delivery/Puller`, and both remote drivers read through `DiskSource`.
+
+### Removed from the skeleton (M0)
 
 - The placeholder migration and the `index-migrations` tag — Index stores nothing in a database.
 - `resources/views/placeholder.blade.php`, `IndexCommand` and the `placeholder` config key.
@@ -323,7 +328,7 @@ redirect_from:
 |---|---|---|
 | `::: tip` … `:::` | Callout: note, tip, warning, danger, details | VitePress |
 | ` ```php title="config/widgets.php" {3-5} ` | Code frame with a title and highlighted lines | VitePress |
-| `::: code-group` | Tabs over consecutive code blocks; the reader's choice syncs across the page | VitePress, Starlight |
+| `::: code-group` | *Not built.* Tabs over consecutive code blocks; the reader's choice syncs across the page | VitePress, Starlight |
 | `<<< examples/button-variants.blade.php#primary` | Source only, from a region of a real file | VitePress |
 | ` ```blade +live ` | Rendered output and its source together | Prezet |
 | `<x-index::example file="counter" />` | Live example from a real file (§6) | Filament, Storybook |
@@ -387,7 +392,7 @@ The counter below is a real Livewire component.
 
 ## §7 Components and kits
 
-Index's views never call a UI library directly. They use about 20 semantic components with stable names and a documented prop API; a kit supplies the markup.
+Index's views never call a UI library directly. They use semantic components with stable names and a documented prop API; a kit supplies the markup.
 
 `<x-index::callout variant="warning">` resolves, per project, to the first view that exists: the app's override in `resources/views/vendor/index/overrides/`, then the project's kit, then the default kit. A kit is a folder of Blade views. `php artisan index:kit mary` scaffolds one with every component stubbed, and a contract test renders every component in every registered kit.
 
@@ -396,18 +401,20 @@ Index's views never call a UI library directly. They use about 20 semantic compo
 | `sidebar`, `nav.group`, `nav.item` | Tailwind navigation | `flux:sidebar`, `flux:navlist` |
 | `callout` | Tailwind with icon | `flux:callout` |
 | `badge` | Tailwind | `flux:badge` |
-| `breadcrumbs` | Ordered list | `flux:breadcrumbs` |
+| `breadcrumbs` *not built* | Ordered list | `flux:breadcrumbs` |
 | `version-switcher` | Alpine menu | `flux:dropdown` + `flux:menu` |
-| `card`, `link-card` | Tailwind | `flux:card` |
-| `table`, `props-table` | Tailwind | `flux:table` |
+| `card`, `link-card` *not built* | Tailwind | `flux:card` |
+| `props-table` (`table` *not built*) | Tailwind | `flux:table` |
 | `search` | Dialog with results list | `flux:modal`; `flux:command` when installed |
-| `tabs`, `code-group` | Alpine tabs | `flux:tab.group` when installed |
+| `tabs`, `code-group` *not built* | Alpine tabs | `flux:tab.group` when installed |
 | `details` | `<details>` | `flux:accordion` when installed |
-| `toc`, `pager`, `banner`, `steps`, `file-tree`, `example` | Tailwind | Default views in Flux's accent colour |
+| `toc`, `pager`, `banner`, `example` (`steps`, `file-tree` *not built*) | Tailwind | Default views in Flux's accent colour |
+
+Components marked *not built* are planned; see [todo.md](todo.md). The Flux kit's search still uses the default dialog.
 
 Tabs, accordion and command palette aren't in Flux's free component set, so the Flux kit checks whether they're installed and falls back to the default kit.
 
-The standalone layout ships a prebuilt stylesheet (`index-assets`), so the workbench needs no Node build. Inside an app layout, the app's own Tailwind build scans Index's views through an `@source` line that `index:install` prints.
+The standalone layout ships a prebuilt stylesheet (`index-assets`), so the workbench needs no Node build. Inside an app layout, the app's own Tailwind build scans Index's views through an `@source` line that `index:install` is meant to print; until it exists, the installation page gives the line.
 
 ## §8 Versions
 
@@ -516,7 +523,7 @@ This repository uses the same path: Index's own `docs/` folder is what `composer
 
 | Command | What it does |
 |---|---|
-| `index:install` | Publishes config, detects the app layout and prints the Tailwind `@source` line |
+| `index:install` | *Not built.* Publishes config, detects the app layout and prints the Tailwind `@source` line |
 | `index:cache`, `index:clear` | Builds or clears manifests and search indexes; both drop rendered pages, and `index:clear` also drops delivered bundles. Runs as part of `optimize` and `optimize:clear` |
 | `index:publish {project} {--label=} {--url=} {--disk=}` | Runs in the package's CI. Builds a bundle — Markdown, assets, snapshots, manifest — labelled from the branch alias in `composer.json`, the branch or tag name, or `--label`. With `--url` it uploads the bundle to the docs site's webhook. With `--disk` it writes the bundle into a bucket, then calls the webhook. With `versions: folders` in `docs.yaml` it bundles every version folder instead |
 | `index:pull {project?} {--ref=}` | Runs on the docs site, from the scheduler, a deploy script or a queued webhook job. Fetches configured git refs, docs folder only, onto the storage disk |
@@ -539,121 +546,6 @@ Five runtime additions, approved and added in M0.
 | `symfony/yaml` | `^7.2 \|\| ^8.0` | Frontmatter and `docs.yaml` | 8.1 present only through Testbench today |
 
 Suggested, not required: `livewire/flux` for the Flux kit, `laravel/mcp` for the MCP server, `laravel/scout` for hosted search.
-
-## §14 Milestones
-
-**M0 — Groundwork**
-Remove skeleton placeholders, add the approved dependencies, settle the config shape, add multi-version fixture projects and architecture rules.
-*Done when* `composer test` passes across the PHP, Laravel and Windows matrix.
-
-**M1 — One version renders**
-Path source, loader, typed frontmatter, folder navigation, CommonMark with Phiki, containers, table of contents, default kit, app and standalone layouts, workbench auto-project, live reload.
-*Done when* this repository's `docs/` renders at `/docs` under `composer serve`.
-*Shipped:* Markdown output is not compiled as Blade until M3 adds the escaper. Containers and code frames render the kit's Blade views while the Markdown is rendered, and everything else stays inert HTML. Kit views are fixed to `default` until the M4 resolver.
-
-**M2 — Versions and projects**
-Version value object, declared version folders, roles, banners, aliases, version menu, `{{version}}` links, redirects, per-project route groups, `viewIndex` gate.
-*Done when* a fixture with `0.x`, `1.3.x`, `2.x` and `3.0.0-beta.2` routes, orders and switches correctly.
-*Shipped:* Each project keeps one catch-all route, so `route:cache` works; the first path segment picks a version label or an alias (`latest`, `next`, or `aliases` per version), and anything else is a page of latest. Labels that aren't version numbers, such as `main`, are rejected. Versions above latest are next or pre-release; older ones are maintained unless declared unmaintained or past `security_until`. A path project can also declare `versions` in the `docs.yaml` at its docs root, which the workbench preview relies on. Unmaintained versions send `X-Robots-Tag: noindex`, because an app layout may have no `head` stack. Canonical URLs wait for M5, and the `since` badge for M3.
-
-**M3 — Live code**
-Blade escaping, `+live` blocks, `<x-index::example>`, snippet imports, Livewire example namespaces, snapshots, `index:snapshot`, root-package version detection, `index:check`.
-*Done when* a Livewire counter works in the workbench and appears as a static preview for a version that isn't installed.
-*Shipped:* The escaper never rewrites text. Live pieces become placeholders that carry a per-render nonce; every run of HTML between them is handed to the Blade view as data and echoed raw, so `@`, `{{`, `@verbatim` and `<?php` stay text wherever they appear. Pages without live pieces skip Blade. CommonMark doesn't treat `x-index::callout` or `livewire:counter` as HTML tag names, so Index parses component tags itself, as blocks and inline, and still applies GitHub Flavored Markdown's disallowed-tag filter around them. `<x-index::example>` must sit on a line of its own and is handled while parsing, so untrusted projects show it as source. Each live version's `examples/` folder is registered as a view and Livewire namespace (`index-widgets-2-x`) when a page renders it, and again on a Livewire update request that carries one of its components, so Livewire finds them again; other requests to the app never load docs. Without `package`, latest runs live. With it, the version that covers the installed version or one of its aliases runs live, the most specific label first. For the root package, the branch alias is also read from its `composer.json`. `+live` snapshots are keyed by a hash of their code, so an edited block shows its source until the version is frozen again. Snapshots drop every `wire:` attribute.
-
-**M4 — Kits**
-Kit resolver, component contract tests, Flux kit with fallbacks, `index:kit`, props playground.
-*Done when* the same fixture renders with the default and Flux kits.
-*Shipped:* Each `<x-index::*>` view includes the view the resolver picks: `index::overrides.{component}` (the app's `views/vendor/index/overrides/`), then `index::kits.{kit}.{component}`, then the default kit. A kit is a folder under `kits/` in the package or the app's `views/vendor/index/kits/`, so it needs only the views it changes, and `index:kit` writes stubs there that include the default markup (`--copy` copies it). Pages, Markdown, snapshots and playground updates render inside `KitResolver::using($project->kit)`; an unknown kit, or `flux` without `livewire/flux`, fails the page and `index:check`. The Flux kit covers the sidebar, nav items and groups, callouts, banners, badges, version menu, props table and playground; `details` uses Flux Pro's accordion from a separate view, because Blade resolves `<flux:accordion>` when it compiles even inside `@if`. Code, examples, prose, table of contents and pager use the default kit's views, and the Flux kit needs the app's layout for Flux's styles. Playgrounds are declared in `examples/{name}.yaml` (`select`, `boolean`, `text`; a prop named `slot` fills the slot) and placed with `<x-index::playground file="…" />`. Values are bound into the component, never written into Blade, and fall back to their default when they don't fit. Versions that don't run live show the props table and default usage. Flux's form controls read `$errors`, so the Flux playground shares an empty bag when no middleware did. The contract test renders all 15 components in both kits; `livewire/flux` is a dev dependency and suggested. Breadcrumbs, cards, tabs and code groups are still to come with the pages that need them.
-
-**M5 — Search and agent outputs**
-Local search and ⌘K dialog, `llms.txt`, `.md` pages, page actions, sitemaps, `index:cache` inside `optimize`.
-*Done when* search finds a heading in an older version and `llms.txt` lists every page of the latest one.
-*Shipped:* Pages are split at level-two and level-three headings while parsing, never rendering, so no example runs. Code, examples and raw HTML aren't indexed. Each version's index sits in the configured cache store as plain arrays (Laravel 13 can refuse to unserialize objects), together with a fingerprint of the version's files: an edited page is indexed again on the next search, so local development needs no step and `index:cache` only warms the cache. Manifests and rendered pages aren't cached yet; that waits for M6. The `local` driver needs every query word to start a word of the section, its heading or its page title, and ranks titles and headings first; `index.search.driver` also takes a class implementing `SearchDriver`. The dialog is one Livewire component per page, opened by ⌘K or by the `search-trigger` buttons through an `index-search` event, and asks `viewIndex` on every query. `.md` URLs (`index.md` for a home page) and `Accept: text/markdown` serve the page with examples, snippets and playgrounds as source, `+live` dropped and `{{version}}` filled; `llms.txt` lists pages in sidebar order and links other versions' files. Canonical URLs follow `redirect_from` into latest and are also sent as a `Link` header with the Markdown alternate. Sitemaps list canonical URLs only. Page actions copy the Markdown and open it in Claude or ChatGPT; the Flux kit covers them and the search button, and the dialog uses the default kit. Fixing `optimize` exposed an M4 bug: `view:cache` compiles every namespaced view, so the Flux Pro accordion view moved to `resources/flux-pro`, registered only when Flux Pro is installed. The `laravel/mcp` server from §11 is left for later.
-
-**M6 — Remote sources**
-This milestone adds:
-- the storage disk and caches in Laravel's cache store;
-- bundles from `index:publish`, uploaded or written to a bucket;
-- the signed webhook;
-- the git source with `index:pull`;
-- installed-version detection.
-
-*Done when* one docs site serves two projects published from separate repositories, with only `INDEX_DISK` changing between a single Forge server and Laravel Cloud. On both hosts, a docs change must go live without redeploying the site.
-*Shipped:* Each delivered version is one gzipped JSON bundle (`index/{project}/{label}/{revision}.bundle`, base64 file contents, so no zip extension) next to a `versions.json` that names the current revision; a new revision is written before `versions.json` points at it, deliveries to one project take turns under a cache lock, and the old bundle is deleted. Both drivers read through `DiskSource`, whose folders are the delivered labels; a `disk` project serves what it receives, with options from its config, and a `git` project maps labels to refs. The bundle store keeps `versions.json` and each bundle in the cache store, keyed by revision (since the review, file by file, in chunks), and remembers them for one request (it's bound `scoped`, for Octane). Manifests are cached as plain arrays for every source outside `local`, keyed by the source's fingerprint; rendered pages only for delivered sources, under a generation that `index:clear` replaces, and never when Blade ran. `index:publish` bundles the project's docs with fresh snapshots from a `Snapshotter` that `index:snapshot` now shares, labels them through `VersionLabel` (on GitHub Actions from `GITHUB_REF_TYPE`/`GITHUB_REF_NAME`, otherwise from git) and either uploads them or writes them with `--disk` and then sends a `clear` event, trying network errors, 429 and 5xx twice more with a fresh signature each time. The webhook (`POST index/webhook`, only with a secret) takes `bundle`, `clear` and `pull` events signed as `t=…,v1=…` over the timestamp and body, refused after five minutes and taken only once (the cache store remembers each signature while it is fresh), and GitHub `push` and `ping` events signed with `X-Hub-Signature-256`; pushes queue a `PullDocs` job for every git project with a version on that ref of that repository. Pushes fold into a pull that is still queued, but one that arrives after a pull has started queues another, and pulls of one project take turns, so an older pull can't store its commit last. `index:pull` runs `git ls-remote` first and skips refs whose commit is already stored, otherwise shallow-clones the ref, keeps the docs folder and stores the commit as the revision; it removes stored versions that left the config, rejects refs that could be read as git options, and masks credentials in errors. Delivered projects are untrusted by default and run examples only for the version matching their installed `package` (latest no longer runs live without one), writing that bundle's `examples/` to `storage/framework/index` once per revision. Folder bundles (D6) are refused by `index:publish` for now. The hosting checks under the risks below weren't redone against current documentation.
-
-**M7 — First release**
-Index's own docs, README, regenerated Boost skill, changelog and a `0.1.0` tag.
-*Done when* the `package-release` checklist passes.
-*Shipped, all but the tag:* The docs home page lists every feature, a Reference group lists every command, the configuration page lists the global keys, and installation covers publishing. The README describes the package, a first project and the workbench preview, and links into `docs/`. The Boost skill is rewritten from the implementation: projects, pages, versions, live code, kits, checks and delivery. `CHANGELOG.md` holds only an empty Unreleased heading whose compare link starts at the root commit: the `update-changelog` workflow refuses a version that already has a heading and leaves anything under Unreleased in place, so the hand-written entries moved to the v0.1.0 release notes, and its first run writes `## [v0.1.0](…/compare/bd72bdb…...v0.1.0)` below Unreleased. The workflow reads the heading from the release's name, so the release must be named after its tag. `index:install`, folder bundles (D6) and the MCP server are left for later.
-
-Each milestone leans on the repository's local skills: `package-scaffold` for provider wiring, `package-testing` for coverage, `package-compatibility` whenever dependencies change, and `package-generate-skill` with `package-release` in M7.
-
-## §15 Decisions for you
-
-**D1 — How docs reach the docs site**
-Pushing bundles works on every host — your own server, Forge and Laravel Cloud — with private repositories, and it's the only way older versions get example snapshots. Pulling git refs needs no CI setup, but the site needs repository access.
-*Recommend:* bundles first in M6, as the default; git pull straight after, for docs without live examples.
-*Done in M6:* both ship.
-
-**D2 — Static export**
-Should Index also export plain HTML for hosts like GitHub Pages?
-*Recommend:* not in v1 — live examples and search need a server.
-
-**D3 — Editing code in the browser**
-A full playground means running a reader's Blade on your server.
-*Recommend:* props playground only.
-
-**D4 — Default kit**
-Tailwind and Alpine by default, or Flux's free components?
-*Recommend:* Tailwind by default so Index works without Flux; Flux as an opt-in kit.
-
-**D5 — Translated docs**
-Localized content such as `/docs/sv/widgets/…`?
-*Recommend:* defer, but keep route patterns open to a locale segment.
-
-**D6 — Version folders in a package repo**
-Should a package be able to keep every version as a folder on one branch instead of one branch per version? This suits packages that maintain only `main` and reuses A's loader. It has costs:
-- one publish carries several versions, so removing a version needs a rule;
-- older versions never get snapshots;
-- publish and check need tests in both modes.
-
-*Recommend:* support it after branch publishing in M6. Declare the mode, and never mix modes within a project.
-*Status:* not built yet. `index:publish` refuses a project that keeps its versions as folders. A docs site refuses a bundle or a pulled ref whose `docs.yaml` declares `versions`, and a `disk` or `git` project whose config declares version folders is invalid.
-
-### Risks to test first
-
-- ~~Registering Livewire single-file components from a docs folder per version.~~ Settled in M3: Livewire 4.4's finder reads namespaces when it resolves a name, so `Livewire::addNamespace()` works at any time. Index registers a live version when its page renders and again when an update request carries one of its components, because update requests resolve the component again.
-- Phiki 2.2.1 calls `mb_ereg_*`, which PHP 8.6 deprecates. Highlighting works, but each call raises deprecation notices that Laravel logs. Watch for a Phiki release that drops `mb_ereg`.
-- ~~Escaping edge cases: `@` in `@tailwindcss/vite` and email addresses, `{{` in Alpine and Vue samples, `@verbatim` inside examples.~~ Settled in M3: text is never compiled, so none of these reach Blade. Example files and `+live` fences are compiled as written, as they're meant to be.
-- App layouts vary. Some have no `title` slot or `head` stack; `index:install` should detect that and explain the fix.
-- Tailwind in host apps: kit views must be scannable, and an app's prefix or theme can clash with the defaults.
-- Hosting details. Before M6, check these against current documentation:
-  - Laravel Cloud: bucket disk configuration, whether `git` is available in its containers, and its request size limit for bundle uploads. Its filesystem is already confirmed not to persist, which is why it needs a bucket.
-  - Forge: that zero-downtime deployments share `storage/` between releases.
-  - Own servers: the web server's upload limits.
-
-## §16 Open work
-
-Checked against the code on 16 December 2026, after M7. `composer test` passes (356 tests, PHPStan and Pint clean). These are the places where the code doesn't yet do what this plan says.
-
-**Release**
-- Tag `v0.1.0` and publish a GitHub release named after the tag, so `update-changelog` writes the first heading (M7). The repository has no tags yet.
-
-**Promised but not built**
-- `index:install` (§12): publish config, detect the app layout and print the Tailwind `@source` line. It should also explain a layout without a `title` slot or `head` stack (risks above). The README and installation page describe these steps by hand for now.
-- Components from §7 that don't exist: `breadcrumbs`, `card`, `link-card`, `table`, `tabs`, `code-group`, `steps` and `file-tree`. With them, `::: code-group` (§5) still needs parsing; the container parser accepts only note, info, tip, warning, danger and details.
-- The Flux kit's search uses the default dialog, not `flux:modal` or `flux:command` (§7).
-- Example assertions for package test suites (`src/Testing`, §4).
-- Folder bundles in `index:publish` (D6) and the `laravel/mcp` server (§11), both deferred in M6 and M7.
-
-**Plan text that no longer matches the code**
-- §4: there is no `GitSource`; `index:pull` stores refs through `Delivery/Puller`, and both drivers read through `DiskSource`. There is no `Livewire/Example`, and the tree doesn't show `Delivery/`, `WebhookController` or `StylesheetController`.
-- §7 lists the missing components above as if they ship.
-
-**Still to check**
-- The hosting details under the risks above, which M6 didn't check against current documentation.
-- Phiki is still 2.2.1 and still calls `mb_ereg_*`.
 
 ## Sources
 

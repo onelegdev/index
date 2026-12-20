@@ -23,11 +23,6 @@ use Onelegdev\Index\Search\SearchResult;
 use Onelegdev\Index\Tests\TestCase;
 use Onelegdev\Index\Versions\Version;
 
-/*
- * M5 is done when search finds a heading in an older version and llms.txt
- * lists every page of the latest one (PLAN.md §14).
- */
-
 function searchWidgets(): array
 {
     return ['widgets' => [
