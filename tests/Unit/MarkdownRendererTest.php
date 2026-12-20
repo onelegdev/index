@@ -222,6 +222,26 @@ it('keeps the live Blade of a render that a view renders Markdown inside', funct
         ->not->toContain('<!--index-blade:');
 });
 
+it('keeps the live Blade of a render when a render inside it throws', function () {
+    View::composer('index::markdown.container', function ($view): void {
+        try {
+            // Without a docs folder, the example throws while its Markdown becomes HTML.
+            app(Renderer::class)->render('<x-index::since version="2.0" />'."\n\n".'<x-index::example file="counter" />');
+        } catch (InvalidContent) {
+            $view->with('title', 'Caught');
+        }
+    });
+
+    $html = markdown("<x-index::since version=\"1.3\" />\n\n::: tip\nNested.\n:::\n\n<x-index::since version=\"1.4\" />")->html;
+
+    expect($html)
+        ->toContain('Caught')
+        ->toContain('Since 1.3')
+        ->toContain('Since 1.4')
+        ->not->toContain('Since 2.0')
+        ->not->toContain('<!--index-blade:');
+});
+
 it('can not be tricked into compiling text as Blade by a forged placeholder', function () {
     $html = markdown("<x-index::badge>ok</x-index::badge>\n\n<!--index-blade:0000000000000000:0-->\n\nAnd `<!--index-blade:0000000000000000:0-->`")->html;
 
