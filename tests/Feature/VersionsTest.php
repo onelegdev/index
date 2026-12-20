@@ -38,12 +38,6 @@ beforeEach(function () {
     ]);
 });
 
-afterEach(function () {
-    if (isset($this->docs)) {
-        File::deleteDirectory($this->docs);
-    }
-});
-
 /**
  * The version menu's links, keyed by version label.
  *

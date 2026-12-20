@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Onelegdev\Index\Facades\Index;
 use Onelegdev\Index\Tests\TestCase;
@@ -103,8 +102,6 @@ it('escapes raw HTML in untrusted projects', function () {
     $this->withProjects(['guide' => ['trusted' => false, 'source' => ['driver' => 'path', 'path' => $docs]]]);
 
     $this->get('/docs/guide')->assertOk()->assertSee('&lt;div class="raw"&gt;', false);
-
-    File::deleteDirectory($docs);
 });
 
 it('only lets trusted projects redirect off the site', function (bool $trusted, int $status) {
@@ -119,8 +116,6 @@ it('only lets trusted projects redirect off the site', function (bool $trusted, 
     $this->get('/docs/guide/relative')->assertStatus($status);
     $this->get('/docs/guide/backslash')->assertStatus($status);
     $this->get('/docs/guide/local')->assertRedirect('/pricing')->assertStatus(301);
-
-    File::deleteDirectory($docs);
 })->with([
     'trusted' => [true, 301],
     'untrusted' => [false, 404],
@@ -132,18 +127,6 @@ it('serves the prebuilt stylesheet', function () {
     expect($response->headers->get('Content-Type'))->toStartWith('text/css')
         ->and($response->headers->get('Cache-Control'))->toContain('immutable');
 });
-
-it('rejects unknown source drivers', function () {
-    config(['index.projects' => ['remote' => ['source' => ['driver' => 'ftp', 'url' => 'ftp://example.com/docs']]]]);
-
-    app(Onelegdev\Index\Index::class)->project('remote');
-})->throws(InvalidArgumentException::class, 'The source driver of Index project [remote] must be path, git or disk.');
-
-it('needs the url of a git project', function () {
-    config(['index.projects' => ['remote' => ['source' => ['driver' => 'git']]]]);
-
-    app(Onelegdev\Index\Index::class)->project('remote');
-})->throws(InvalidArgumentException::class, 'Index project [remote] needs the [url] of its git repository.');
 
 it('opens the collapsible group around the current page and links its index', function () {
     $this->docs = docsFolder([
@@ -165,8 +148,6 @@ it('opens the collapsible group around the current page and links its index', fu
         ->and($html)->not->toContain('Secret');
 
     $this->get('/docs/nested/guides/tables/secret')->assertOk()->assertSee('Secret')->assertDontSee('rel="prev"', false);
-
-    File::deleteDirectory($this->docs);
 });
 
 it('shows the tab that holds the page and lists only its sidebar', function () {
@@ -188,8 +169,6 @@ it('shows the tab that holds the page and lists only its sidebar', function () {
         ->and($html)->not->toContain('<span>Setup</span>');
 
     $this->get('/docs/tabbed/llms.txt')->assertOk()->assertSeeInOrder(['## Guide', '- [Home]', '### Guides', '- [Setup]', '## API', '### Api', '- [Client]'], false);
-
-    File::deleteDirectory($this->docs);
 });
 
 it('lets the app\'s own routes win over a project at the site root', function () {

@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
 use Onelegdev\Index\Livewire\LiveReload;
 
@@ -10,10 +9,6 @@ beforeEach(function () {
     $this->docs = docsFolder(['index.md' => '# Home', 'guide.md' => '# Guide']);
 
     $this->withProjects(['guide' => ['prefix' => 'guide', 'source' => ['driver' => 'path', 'path' => $this->docs]]]);
-});
-
-afterEach(function () {
-    File::deleteDirectory($this->docs);
 });
 
 it('polls for changes in the local environment', function () {

@@ -17,10 +17,6 @@ use Onelegdev\Index\Index;
  * run once per change rather than once per request (review 3.3).
  */
 
-afterEach(function () {
-    File::deleteDirectory($this->docs);
-});
-
 beforeEach(function () {
     $this->docs = docsFolder([
         'index.md' => "# Home\n\n::: tip\nAlpha.\n:::",
@@ -107,20 +103,16 @@ it('renders a version\'s pages again when a newer version takes over, so their l
         'versions' => 'folders',
     ]]);
 
-    try {
-        $this->artisan('index:cache')->assertSuccessful();
+    $this->artisan('index:cache')->assertSuccessful();
 
-        ($this->request)('/docs/guide')->assertSee('href="/docs/guide/install"', false);
+    ($this->request)('/docs/guide')->assertSee('href="/docs/guide/install"', false);
 
-        // The 1.x folder, and so its recorded fingerprint, doesn't change.
-        File::ensureDirectoryExists($docs.'/2.x');
-        File::put($docs.'/2.x/index.md', '# Two');
+    // The 1.x folder, and so its recorded fingerprint, doesn't change.
+    File::ensureDirectoryExists($docs.'/2.x');
+    File::put($docs.'/2.x/index.md', '# Two');
 
-        ($this->request)('/docs/guide')->assertSee('Two');
-        ($this->request)('/docs/guide/1.x')->assertSee('href="/docs/guide/1.x/install"', false);
-    } finally {
-        File::deleteDirectory($docs);
-    }
+    ($this->request)('/docs/guide')->assertSee('Two');
+    ($this->request)('/docs/guide/1.x')->assertSee('href="/docs/guide/1.x/install"', false);
 });
 
 it('keeps fingerprints, manifests and pages in the configured cache store', function () {

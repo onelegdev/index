@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Illuminate\Support\Facades\File;
 use Onelegdev\Index\Content\InvalidContent;
 use Onelegdev\Index\Content\Loader;
 use Onelegdev\Index\Content\Manifest;
@@ -31,12 +30,6 @@ function outline(array $items): array
         $items,
     );
 }
-
-afterEach(function () {
-    if (isset($this->docs)) {
-        File::deleteDirectory($this->docs);
-    }
-});
 
 it('routes every Markdown file without its numeric prefixes', function () {
     expect(array_keys(load('handbook')->pages))->toEqualCanonicalizing([

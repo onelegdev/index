@@ -42,12 +42,6 @@ function searchWidgets(): array
     ]];
 }
 
-afterEach(function () {
-    if (isset($this->docs)) {
-        File::deleteDirectory($this->docs);
-    }
-});
-
 it('finds a heading in an older version', function () {
     $this->withProjects(searchWidgets());
 

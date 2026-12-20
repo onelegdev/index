@@ -14,10 +14,6 @@ use Onelegdev\Index\Facades\Index;
  * per request, and not at all once index:cache has recorded it (review 3.2).
  */
 
-afterEach(function () {
-    File::deleteDirectory($this->docs);
-});
-
 beforeEach(function () {
     $this->docs = docsFolder([
         '1.x/index.md' => '# One',
@@ -94,11 +90,7 @@ it('ignores a fingerprint recorded for another folder', function () {
     config(['index.projects.guide.source.path' => $release]);
     Once::flush();
 
-    try {
-        expect(Index::manifest('guide', '2.x')->page('guide')->title)->toBe('Guide, released');
-    } finally {
-        File::deleteDirectory($release);
-    }
+    expect(Index::manifest('guide', '2.x')->page('guide')->title)->toBe('Guide, released');
 });
 
 it('reads the folder again when the cached manifest has another shape', function () {
