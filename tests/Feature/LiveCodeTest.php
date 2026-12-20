@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Exceptions;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -239,6 +238,4 @@ it('keeps Blade in docs inert on a page with live examples', function () {
         ->assertSee('<code>{{ $user-&gt;name }}</code>', false)
         ->assertSee('@tailwindcss/vite', false)
         ->assertSee('Since 2.0');
-
-    File::deleteDirectory($docs);
 });

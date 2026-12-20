@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Onelegdev\Index\Facades\Index;
 use Onelegdev\Index\Projects\Project;
@@ -33,12 +32,6 @@ beforeEach(function () {
             'source' => ['driver' => 'path', 'path' => TestCase::fixture('handbook')],
         ],
     ]);
-});
-
-afterEach(function () {
-    if (isset($this->docs)) {
-        File::deleteDirectory($this->docs);
-    }
 });
 
 it('lists every page of latest in llms.txt', function () {

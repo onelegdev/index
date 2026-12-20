@@ -113,8 +113,6 @@ it('prefers an app override, then the project kit, then the default kit', functi
         ->and($resolver->using('acme', fn (): string => Blade::render('<x-index::details>Body</x-index::details>')))->toContain('<details')
         ->and(Blade::render('<x-index::badge>New</x-index::badge>'))->toBe('<em data-override>New</em>')
         ->and(Blade::render('<x-index::callout>Plain</x-index::callout>'))->toContain('data-variant="note"');
-
-    File::deleteDirectory($root);
 });
 
 it('restores the previous kit after rendering', function () {
@@ -150,8 +148,6 @@ it('finds a kit by its folder alone', function () {
     foreach (['', '.', '..', 'acme/..', '../kits/acme', 'kits'] as $kit) {
         expect(fn () => $resolver->ensureExists($kit))->toThrow(InvalidArgumentException::class, 'does not exist');
     }
-
-    File::deleteDirectory($root);
 });
 
 it('reports an unknown kit in index:check', function () {

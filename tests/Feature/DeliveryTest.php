@@ -11,7 +11,6 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
@@ -168,8 +167,6 @@ it('puts a docs change live without a deploy', function () {
 
     Storage::disk('local')->assertMissing("index/widgets/2.x/{$first->revision}.bundle");
     Storage::disk('local')->assertExists("index/widgets/2.x/{$second->revision}.bundle");
-
-    File::deleteDirectory($folder);
 });
 
 it('tells the app when a delivery or a clear request changed a version', function () {
@@ -227,8 +224,6 @@ it('caches a large bundle in entries a store limited to 1 MB accepts', function 
     app()->forgetScopedInstances();
 
     expect(app(BundleStore::class)->files('widgets', '2.x')?->get('reference.md'))->toBe($large);
-
-    File::deleteDirectory($folder);
 });
 
 it('caches text and images in entries a store that keeps text accepts', function () {
@@ -255,8 +250,6 @@ it('caches text and images in entries a store that keeps text accepts', function
     expect($files?->get('reference.md'))->toBe($large)
         ->and($files?->get('images/diagram.png'))->toBe($image)
         ->and($files?->get('images/empty.png'))->toBe('');
-
-    File::deleteDirectory($folder);
 });
 
 it('reads no file of a delivered version for a page it has cached', function () {
@@ -278,8 +271,6 @@ it('reads no file of a delivered version for a page it has cached', function () 
     }
 
     $this->get('/docs/widgets')->assertOk()->assertSee('Start with the reference.');
-
-    File::deleteDirectory($folder);
 });
 
 it('reads a bundle from the disk again when the cache lost part of a file', function () {
@@ -297,8 +288,6 @@ it('reads a bundle from the disk again when the cache lost part of a file', func
 
     expect(app(BundleStore::class)->files('widgets', '2.x')?->get('reference.md'))->toBe($large)
         ->and($store->get($evicted))->toBeString();
-
-    File::deleteDirectory($folder);
 });
 
 it('forgets the cached files of a revision when a new one arrives', function () {
@@ -319,8 +308,6 @@ it('forgets the cached files of a revision when a new one arrives', function () 
 
     expect($cached($first->revision))->toBe([])
         ->and($cached($second->revision))->not->toBeEmpty();
-
-    File::deleteDirectory($folder);
 });
 
 it('refuses unsigned, expired and misdirected requests', function () {
@@ -708,10 +695,6 @@ it('runs the examples of each new revision in a process that ran an earlier one'
 
     // The examples' view namespace points at the current revision only.
     expect(app('view')->getFinder()->getHints()['index-widgets-4-x'])->toHaveCount(1);
-
-    foreach ($folders as $folder) {
-        File::deleteDirectory($folder);
-    }
 });
 
 it('shows the examples of untrusted delivered docs as source', function () {

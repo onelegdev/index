@@ -6,10 +6,6 @@ use Illuminate\Support\Facades\File;
 use Onelegdev\Index\Sources\PathSource;
 use Onelegdev\Index\Tests\TestCase;
 
-afterEach(function () {
-    File::deleteDirectory($this->docs);
-});
-
 beforeEach(function () {
     $this->docs = docsFolder(['index.md' => '# Home', 'guide/intro.md' => '# Intro']);
 });

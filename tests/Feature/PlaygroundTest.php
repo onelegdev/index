@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -123,6 +122,4 @@ it('reports an invalid playground declaration in index:check', function () {
     $this->artisan('index:check')
         ->expectsOutputToContain('The select prop [variant] in [examples/button.yaml] needs a list of options.')
         ->assertFailed();
-
-    File::deleteDirectory($docs);
 });
