@@ -361,6 +361,25 @@ it('round-trips tabs through the cached manifest', function () {
     expectRoundTrip(new PathSource($this->docs));
 });
 
+it('labels tabs that are numbers', function () {
+    // YAML and PHP both keep `2026` as an integer key.
+    $this->docs = docsFolder([
+        'docs.yaml' => "tabs:\n  2026: [current]\n  2025: [archive]\n",
+        'index.md' => '# Home',
+        'current/intro.md' => '# Intro',
+        'archive/old.md' => '# Old',
+    ]);
+
+    $navigation = (new Loader)->load(new PathSource($this->docs))->navigation;
+    [$current, $archive] = $navigation->tabs();
+
+    expect(array_map(fn (NavigationTab $tab): string => $tab->label, $navigation->tabs()))->toBe(['2026', '2025'])
+        ->and(outline($current->items))->toBe(['Home', ['Current' => ['Intro']]])
+        ->and(outline($archive->items))->toBe([['Archive' => ['Old']]]);
+
+    expectRoundTrip(new PathSource($this->docs));
+});
+
 it('fails on malformed tabs', function (string $yaml, string $message) {
     $this->docs = docsFolder(['docs.yaml' => $yaml, 'guides/a.md' => '# A', 'api/b.md' => '# B']);
 
@@ -383,6 +402,28 @@ it('leaves page bodies out of the cached manifest and reads them when asked', fu
     expect($manifest->toArray()['pages'])->each->not->toHaveKey('body');
 
     expectRoundTrip(new PathSource($this->docs));
+});
+
+it('keeps redirects from paths that are numbers through the cache', function () {
+    // YAML and PHP both keep `2023` and `2024` as integer keys.
+    $this->docs = docsFolder([
+        'docs.yaml' => "redirects:\n  2023: changelog\n",
+        'index.md' => '# Home',
+        'changelog.md' => "---\nredirect_from: ['2024', '0']\n---\n# Changelog",
+    ]);
+
+    $manifest = (new Loader)->load(new PathSource($this->docs));
+
+    expect($manifest->redirect('2023'))->toBe('changelog')
+        ->and($manifest->redirect('2024'))->toBe('changelog')
+        ->and($manifest->redirect('0'))->toBe('changelog');
+
+    expectRoundTrip(new PathSource($this->docs));
+
+    // A large manifest is cached as JSON.
+    $decoded = json_decode(json_encode($manifest->toArray(), JSON_THROW_ON_ERROR), true);
+
+    expect(Manifest::fromArray($decoded, fn (string $file): string => '')?->redirects)->toBe($manifest->redirects);
 });
 
 it('reads a cached manifest of another shape as missing', function (Closure $change) {

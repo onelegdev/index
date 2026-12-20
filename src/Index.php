@@ -145,13 +145,14 @@ class Index
     {
         if ($project->isDelivered()) {
             $options = is_array($project->versions) ? $project->versions : [];
-            $declaration = [];
+            $where = "config index.projects.{$project->handle}";
 
-            foreach ($project->source->folders() as $label) {
-                $declaration[$label] = is_array($options[$label] ?? null) ? $options[$label] : [];
-            }
-
-            return VersionSet::declare($declaration, [], $project->default, Date::now(), "config index.projects.{$project->handle}");
+            // Built from the labels themselves, because PHP would keep a label
+            // such as `2` as an integer key of a declaration.
+            return VersionSet::resolve(array_map(
+                fn (string $label): Version => Version::fromLabel($label, is_array($options[$label] ?? null) ? $options[$label] : [], $where),
+                $project->source->folders(),
+            ), $project->default, Date::now(), $where);
         }
 
         [$declaration, $where] = $project->versions !== null

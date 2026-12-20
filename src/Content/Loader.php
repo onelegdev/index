@@ -211,6 +211,8 @@ final class Loader
         $navigation = [];
 
         foreach ($folders as $label => $owned) {
+            // PHP keeps a label such as `2024` as an integer key.
+            $label = (string) $label;
             $items = $this->items(['files' => $label === $first ? $tree['files'] : [], 'folders' => $owned], '', $groups);
 
             if ($items !== []) {

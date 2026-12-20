@@ -52,7 +52,8 @@ final readonly class VersionSet implements Countable, IteratorAggregate
         $versions = [];
 
         foreach (self::entries($declaration, $folders, $where) as $label => $options) {
-            $versions[] = Version::fromLabel($label, $options, $where);
+            // A label such as `2` comes back from its array key as an integer.
+            $versions[] = Version::fromLabel((string) $label, $options, $where);
         }
 
         return self::resolve($versions, $default, $today, $where);
@@ -233,12 +234,16 @@ final readonly class VersionSet implements Countable, IteratorAggregate
         }
 
         $entries = [];
+        $list = array_is_list($declaration);
 
         foreach ($declaration as $key => $value) {
             [$label, $options] = match (true) {
                 is_int($key) && is_string($value) => [$value, []],
-                is_string($key) && $value === null => [$key, []],
-                is_string($key) && is_array($value) => [$key, $value],
+                // PHP keeps a label such as `2` as an integer key, but in a
+                // list an integer key is a position and names no version.
+                is_int($key) && $list => throw new InvalidArgumentException("The [versions] key in [{$where}] must be null, 'folders', a list of folders or a map of versions to options."),
+                $value === null => [(string) $key, []],
+                is_array($value) => [(string) $key, $value],
                 default => throw new InvalidArgumentException("The [versions] key in [{$where}] must be null, 'folders', a list of folders or a map of versions to options."),
             };
 

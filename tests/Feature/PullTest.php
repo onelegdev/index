@@ -239,6 +239,21 @@ it('lets pulls of one project take turns', function () {
     expect(array_keys(json_decode((string) Storage::disk('local')->get('index/gizmos/versions.json'), true)))->toBe(['1.x']);
 });
 
+it('pulls and serves versions whose labels are plain numbers', function () {
+    // PHP keeps `1` and `0` as integer keys, and the stored labels, sorted,
+    // as the positions of a list.
+    ($this->gizmos)(['1' => ['ref' => 'main'], '0' => ['ref' => '1.x']]);
+
+    $this->artisan('index:pull')->assertSuccessful();
+
+    $this->get('/docs/gizmos')->assertOk()->assertSee('The current docs.');
+    $this->get('/docs/gizmos/0')->assertOk()->assertSee('The old docs.');
+
+    $this->artisan('index:pull', ['project' => 'gizmos', '--ref' => '0'])
+        ->expectsOutputToContain('unchanged')
+        ->assertSuccessful();
+});
+
 it('stops serving versions taken out of the config', function () {
     ($this->gizmos)(['2.x' => ['ref' => 'main'], '1.x' => ['ref' => '1.x']]);
     $this->artisan('index:pull')->assertSuccessful();

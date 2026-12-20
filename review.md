@@ -281,8 +281,32 @@ Granskning av åtgärderna i #18–#26 på `main` (`5151873`), 19 december 2026,
   Åtgärden följer förslaget, med en skillnad: nyckeln innehåller översättarens locale, inte `app()->getLocale()`. Vyerna översätter med översättaren, och en app eller ett paket kan sätta språket med `Lang::setLocale()` utan att gå via `App::setLocale()`. Då läser `app()->getLocale()` fortfarande `app.locale` ur config, och felet hade funnits kvar. Bara sidornas HTML får språket i nyckeln. Markdown-exporten och sökindexet renderar inga vyer, så de cachas fortfarande en gång för alla språk. Sidor glöms genom fingerprint och generation, aldrig genom att räkna upp nycklar, så sidor på andra språk glöms på samma sätt.
   Att hålla översatta texter utanför den cachade HTML:en hade också fungerat, men det hade krävt platshållare och ett extra steg vid varje request. Med språket i nyckeln renderas en sida en gång per språk som faktiskt läses.
   Översättningar är, som vyer, något sidan beror på utan att docs-filerna ändras. `index:cache` startar redan en ny sidgeneration vid varje deploy. Kommandosidan och planen (§3) nämner nu översättningar bredvid vyer och kit, och att en sida cachas en gång per språk. Ett regressionstest renderar en sida på engelska, på svenska via `Lang::setLocale()` och på engelska igen. Det ska bli två renderingar och rätt rubrik varje gång. Testet misslyckas utan ändringen, och också om nyckeln läser `app()->getLocale()`.
-- 10.3 🟢 **En redirect från en ren siffra gör att manifestet aldrig läses ur cachen (från 6.1).** `redirect_from: ['2024']`, eller nyckeln `2024` under `redirects` i `docs.yaml`, blir PHP-nyckeln `int 2024`. `Manifest::fromArray()` kräver strängnycklar ([Manifest.php:120](src/Content/Manifest.php#L120)) och ger `null`, så `Index::manifest()` läser versionens mapp igen och skriver över posten vid varje request, också efter `index:cache`. Med en vanlig redirect hålls manifestet i cachen som det ska. Inget syns, vilket går emot planen (§3, §5) och mot 3.2.
+- ✅ ~~10.3 🟢 **En redirect från en ren siffra gör att manifestet aldrig läses ur cachen (från 6.1).**~~ *Åtgärdat.* `redirect_from: ['2024']`, eller nyckeln `2024` under `redirects` i `docs.yaml`, blir PHP-nyckeln `int 2024`. `Manifest::fromArray()` kräver strängnycklar ([Manifest.php:120](src/Content/Manifest.php#L120)) och ger `null`, så `Index::manifest()` läser versionens mapp igen och skriver över posten vid varje request, också efter `index:cache`. Med en vanlig redirect hålls manifestet i cachen som det ska. Inget syns, vilket går emot planen (§3, §5) och mot 3.2.
   *Åtgärd:* godta heltalsnycklar och gör om dem till strängar, med ett regressionstest.
+
+  Fyndet stämde, och samma orsak fanns på tre ställen till. PHP gör om en nyckel som `'2024'` till heltalet `2024`, och YAML läser en sådan nyckel som ett heltal redan från början. Där Index läser en etikett ur en arraynyckel kom den alltså tillbaka som `int`:
+  - En flik i `docs.yaml` med ett tal som etikett, till exempel `2026: [current]`, gav `TypeError` i `NavigationTab`. Varje sida i versionen svarade 500.
+  - En version med en ren siffra som etikett, till exempel `2`, gav `TypeError` i `Version::fromLabel()` med `versions: folders` och med en lista. Som map blev projektet ogiltigt. `Version::fromLabel('2')` godtar ändå etiketten, och planen (§8) och sidan om versioner lovar att etiketter är vad författaren skriver. Bara etiketter som inte är versionsnummer, som `main`, avvisas (M2).
+  - Levererade versioner med sådana etiketter gjorde projektet ogiltigt. `index:pull` vägrade en map som `'2' => ['ref' => 'main']`, och med en lista fick `pullVersion()` ett heltal.
+
+  Sviten fångade inget av detta, eftersom alla fixturer använder etiketter som `2.x`.
+
+  Åtgärden följer förslaget, utvidgad till alla fyra ställena. Nycklarna förblir heltal i PHP:s arrayer, och det går inte att ändra. Därför gör koden om dem till strängar där de läses:
+  - `Manifest::fromArray()` godtar heltalsnycklar i `redirects`. Bara värdena måste vara strängar.
+  - `Loader` gör om flikens etikett till en sträng innan fliken byggs. Då hamnar sidorna i roten också i den första fliken, vilket jämförelsen med den första etiketten annars hade missat.
+  - `VersionSet` läser en heltalsnyckel som etikett när värdet är `null` eller options, och `declare()` gör om etiketten till en sträng. I en lista är en heltalsnyckel bara en position. En lista med options i stället för mappnamn vägras därför som förut. `Puller::refs()` följer samma regel, och `pull()` gör om etiketten till en sträng.
+  - `Index` bygger levererade versioner direkt från etiketterna, utan att gå via en map. Annars hade etiketterna `0` och `1`, sorterade, blivit positionerna i en lista.
+
+  Regressionstester:
+  - Ett manifest med en redirect från `2024` ligger kvar i cachen efter `index:cache`, och redirecten svarar `301`.
+  - Redirects från `2023`, `2024` och `0` klarar en rundtur genom cachen, också som JSON.
+  - Flikarna `2026` och `2025` byggs och klarar cachen.
+  - `VersionSet` godtar `1` och `2` som mappar, som lista och som map.
+  - Ett git-projekt med versionerna `1` och `0` hämtas och serveras, och kan hämtas per etikett med `--ref=0`.
+
+  Alla nya tester utom det för en lista med options misslyckas utan ändringen. Docs och planen lovar redan detta och behöver inte ändras.
+
+  Kvar: ett tal utan citattecken som värde, till exempel `redirect_from: 2024`, vägras fortfarande med ett tydligt fel. YAML läser det som ett tal, och `1.10` hade blivit sökvägen `1.1` om talet gjorts om till en sträng. Därför ska det skrivas inom citattecken.
 - 10.4 🟢 **Exemplet i config-filen ger ett ogiltigt projekt.** Exemplet visar `'secret' => null` i en `path`-källa ([config/index.php:28](config/index.php#L28)), men valideringen från 7.4 tillåter bara `driver` och `path` där: `Unknown key [secret] in the path source of Index project [widgets]`. Den som kopierar exemplet får ett projekt vars URL:er svarar 500.
   *Åtgärd:* ta bort raden ur path-exemplet, eller visa `secret` i ett eget exempel med `disk`.
 - 10.5 🟢 **`Index::url()` kastar inte för ett ogiltigt projekt när ingen version anges.** Konfigurationssidan ([02-configuration.md:34](docs/01-getting-started/02-configuration.md#L34)) och 2.4 lovar att `Index::url()` kastar projektets fel. Men `url()` ([Index.php:346](src/Index.php#L346)) frågar bara registret när en version anges. Annars returneras en URL som svarar 500.
