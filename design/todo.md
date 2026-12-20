@@ -10,7 +10,7 @@ Last checked against the code on 20 December 2026 (open work first listed on 16 
 
 ## Promised but not built
 
-- [ ] `index:install` (§12): publish config, detect the app layout and print the Tailwind `@source` line. It should also explain a layout without a `title` slot or `head` stack. The README and installation page describe these steps by hand for now.
+- [x] `index:install` (§12): publish config, detect the app layout and print the Tailwind `@source` line, explaining a layout without `$title` or head tags.
 - [ ] Components from §7: `breadcrumbs`, `card`, `link-card`, `table`, `tabs`, `code-group`, `steps` and `file-tree`.
 - [ ] `::: code-group` (§5). The container parser accepts only note, info, tip, warning, danger and details.
 - [ ] The Flux kit's search with `flux:modal` or `flux:command` instead of the default dialog (§7).
@@ -29,5 +29,5 @@ Last checked against the code on 20 December 2026 (open work first listed on 16 
   - Forge: that zero-downtime deployments share `storage/` between releases.
   - Own servers: the web server's upload limits.
 - [ ] Phiki 2.2.1 calls `mb_ereg_*`, which PHP 8.6 deprecates. Highlighting works, but each call raises deprecation notices that Laravel logs. Watch for a Phiki release that drops `mb_ereg`.
-- [ ] App layouts vary. Some have no `title` slot or `head` stack; `index:install` should detect that and explain the fix.
+- [x] App layouts vary. Some have no `title` slot or `head` stack; `index:install` now detects that and explains the fix.
 - [ ] Tailwind in host apps: kit views must be scannable, and an app's prefix or theme can clash with the defaults.

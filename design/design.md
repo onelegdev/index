@@ -258,7 +258,7 @@ onelegdev/index
 │   ├── Search/                        SearchDriver contract, LocalDriver, Indexer
 │   ├── Http/                          Controllers (Page, Markdown, Llms, Sitemap, Webhook, Stylesheet), RateLimits
 │   ├── Livewire/                      Search, Playground, LiveReload
-│   └── Console/                       Commands (cache, clear, pull, publish, snapshot, check, kit), AboutSection
+│   └── Console/                       Commands (install, cache, clear, pull, publish, snapshot, check, kit), AboutSection
 ├── docs/                              Index's own docs, rendered by Index
 ├── design/                            these notes; never shipped (export-ignore)
 ├── tests/
@@ -268,7 +268,7 @@ onelegdev/index
 └── workbench/                         serves docs/ and the fixture projects
 ```
 
-`index:install` and `src/Testing/` (example assertions for package test suites) are planned but not built; see [todo.md](todo.md). There is no `GitSource`: `index:pull` stores git refs on the storage disk through `Delivery/Puller`, and both remote drivers read through `DiskSource`.
+`src/Testing/` (example assertions for package test suites) is planned but not built; see [todo.md](todo.md). There is no `GitSource`: `index:pull` stores git refs on the storage disk through `Delivery/Puller`, and both remote drivers read through `DiskSource`.
 
 ### Removed from the skeleton (M0)
 
@@ -414,7 +414,7 @@ Components marked *not built* are planned; see [todo.md](todo.md). The Flux kit'
 
 Tabs, accordion and command palette aren't in Flux's free component set, so the Flux kit checks whether they're installed and falls back to the default kit.
 
-The standalone layout ships a prebuilt stylesheet (`index-assets`), so the workbench needs no Node build. Inside an app layout, the app's own Tailwind build scans Index's views through an `@source` line that `index:install` is meant to print; until it exists, the installation page gives the line.
+The standalone layout ships a prebuilt stylesheet (`index-assets`), so the workbench needs no Node build. Inside an app layout, the app's own Tailwind build scans Index's views through an `@source` line that `index:install` prints.
 
 ## §8 Versions
 
@@ -523,7 +523,7 @@ This repository uses the same path: Index's own `docs/` folder is what `composer
 
 | Command | What it does |
 |---|---|
-| `index:install` | *Not built.* Publishes config, detects the app layout and prints the Tailwind `@source` line |
+| `index:install {--force}` | Publishes config, finds the layout each project renders in, warns when it misses `$slot`, `$title` or the description, canonical and noindex tags, and prints the Tailwind `@source` line relative to `resources/css/app.css` |
 | `index:cache`, `index:clear` | Builds or clears manifests and search indexes; both drop rendered pages, and `index:clear` also drops delivered bundles. Runs as part of `optimize` and `optimize:clear` |
 | `index:publish {project} {--label=} {--url=} {--disk=}` | Runs in the package's CI. Builds a bundle — Markdown, assets, snapshots, manifest — labelled from the branch alias in `composer.json`, the branch or tag name, or `--label`. With `--url` it uploads the bundle to the docs site's webhook. With `--disk` it writes the bundle into a bucket, then calls the webhook. With `versions: folders` in `docs.yaml` it bundles every version folder instead |
 | `index:pull {project?} {--ref=}` | Runs on the docs site, from the scheduler, a deploy script or a queued webhook job. Fetches configured git refs, docs folder only, onto the storage disk |

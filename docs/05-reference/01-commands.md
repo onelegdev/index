@@ -6,6 +6,7 @@ description: Every Artisan command Index adds.
 
 | Command | Where it runs | What it does |
 |---|---|---|
+| `index:install` | Once, in your app, and after layout changes | Publishes the config, checks the app layout and prints the Tailwind `@source` line |
 | `index:cache` | Production, during `optimize` | Builds the manifest and search index of every version of every project, and drops rendered pages |
 | `index:clear` | During `optimize:clear` | Clears cached manifests, search indexes, bundles and rendered pages |
 | `index:check {project?}` | CI | Renders every page and example and follows every internal link, failing on anything broken |
@@ -13,6 +14,15 @@ description: Every Artisan command Index adds.
 | `index:publish {project}` | A package's CI | Bundles a version's docs and snapshots and delivers them to a docs site |
 | `index:pull {project?}` | The docs site | Fetches the docs folder of each configured git ref |
 | `index:kit {name}` | Once, in your app | Scaffolds a kit with every component stubbed |
+
+## index:install
+
+```bash
+php artisan index:install
+php artisan index:install --force
+```
+
+Publishes `config/index.php`, keeping a file that exists unless you pass `--force`. Then finds the layout each project renders in, whether one it names or your app's `layouts::app` or `components.layouts.app`, and warns when it doesn't echo `$slot`, `$title`, or the description, canonical and noindex tags, with the lines to add. Last, it prints the `@source` line that lets your Tailwind build scan Index's views, relative to `resources/css/app.css`, unless that file already has it. It changes no file but the config. See [installation](/docs/getting-started/installation#your-layout).
 
 ## index:cache and index:clear
 
