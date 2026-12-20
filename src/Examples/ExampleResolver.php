@@ -96,6 +96,11 @@ final readonly class ExampleResolver
      * Livewire's "component not found". Projects with invalid config are
      * never in the registry.
      *
+     * A signed snapshot outlives the reader's session, so every update asks
+     * the `viewIndex` gate again, as the playground and search do: a version
+     * the gate refuses isn't registered, and an update that carries one of
+     * its components is refused with 403.
+     *
      * @param  list<string>|null  $components
      */
     public function registerLive(?array $components = null): void
@@ -103,6 +108,8 @@ final readonly class ExampleResolver
         if ($components === []) {
             return;
         }
+
+        $forbidden = false;
 
         foreach ($this->index->projects() as $project) {
             if (! $project->trusted) {
@@ -117,13 +124,23 @@ final readonly class ExampleResolver
                 $versions = $this->index->versions($project);
                 $live = $versions->isVersioned() ? $this->liveVersion($project) : null;
 
-                if (! $versions->isVersioned() || $live !== null) {
-                    $this->resolve($project, $live);
+                if ($versions->isVersioned() && $live === null) {
+                    continue;
                 }
+
+                if (! $this->index->allows($project, $live)) {
+                    $forbidden = $forbidden || self::carriesComponentOf(self::namespace($project, $live), $components ?? []);
+
+                    continue;
+                }
+
+                $this->resolve($project, $live);
             } catch (Throwable $e) {
                 report($e);
             }
         }
+
+        abort_if($forbidden, 403);
     }
 
     /**
@@ -174,6 +191,24 @@ final readonly class ExampleResolver
 
         foreach ($components as $component) {
             if (str_starts_with($component, $prefix.'::') || str_starts_with($component, $prefix.'-')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether one of the components is in exactly this namespace, unlike
+     * ownsAnyComponent(), which may match a project whose handle another
+     * one starts with.
+     *
+     * @param  list<string>  $components
+     */
+    private static function carriesComponentOf(string $namespace, array $components): bool
+    {
+        foreach ($components as $component) {
+            if (str_starts_with($component, $namespace.'::')) {
                 return true;
             }
         }
