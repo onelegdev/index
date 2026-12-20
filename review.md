@@ -315,7 +315,26 @@ Granskning av åtgärderna i #18–#26 på `main` (`5151873`), 19 december 2026,
   Åtgärden gör båda sakerna. Källan i `path`-exemplet har bara `driver` och `path`, och exemplet visar nu också `default`, som konfigurationssidan redan visar. Ett kort exempel med `disk` visar `secret` med `env('INDEX_GADGETS_SECRET')`, som sidan om leverans gör. En egen hemlighet per projekt gör att en hemlighet som läcker från ett pakets CI bara når det projektet (§2, §9). Därför ska den synas i filen, men där den gäller. Texten ovanför exemplet säger att `disk` serverar de versioner den tar emot, med alternativen under `versions`, och att `git` mappar varje etikett till en `ref`. Kommentaren vid `versions` i `path`-exemplet nämner därför inte längre `ref`.
 
   Ett regressionstest läser exemplen ur den publicerade config-filen, kör dem genom valideringen och kräver två giltiga projekt. Om raden läggs tillbaka misslyckas testet med felet ovan. Det fångar också nästa exempel som inte längre stämmer med valideringen. Docs och planen visar redan giltiga exempel och behöver inte ändras.
-- 10.5 🟢 **`Index::url()` kastar inte för ett ogiltigt projekt när ingen version anges.** Konfigurationssidan ([02-configuration.md:34](docs/01-getting-started/02-configuration.md#L34)) och 2.4 lovar att `Index::url()` kastar projektets fel. Men `url()` ([Index.php:346](src/Index.php#L346)) frågar bara registret när en version anges. Annars returneras en URL som svarar 500.
+- ✅ ~~10.5 🟢 **`Index::url()` kastar inte för ett ogiltigt projekt när ingen version anges.**~~ *Åtgärdat.* Konfigurationssidan ([02-configuration.md:34](docs/01-getting-started/02-configuration.md#L34)) och 2.4 lovar att `Index::url()` kastar projektets fel. Men `url()` ([Index.php:346](src/Index.php#L346)) frågar bara registret när en version anges. Annars returneras en URL som svarar 500.
   *Åtgärd:* låt `url()` alltid börja med `$this->project($project)`, eller ändra texten.
+
+  Fyndet stämde. Ett projekt som inte finns alls gav dessutom olika fel: utan version kastade `route()` Symfonys `Route [index.missing.page] not defined.`, med version kom Index eget `Index project [missing] is not configured.` Vad `url()` gjorde berodde alltså på ett valfritt argument.
+
+  Förslagets två vägar vägdes mot tanken bakom 2.4: ett trasigt projekt ska inte fälla resten av appen. Om `url()` kastar, fäller en länk i appens layout till ett trasigt projekt varje sida med den layouten. Ändå är det texten som stämmer:
+  - Med en version, och för ett okänt projekt, kastade `url()` redan. Att ändra texten hade betytt att dokumentera ett beteende som beror på om versionen anges.
+  - En URL som svarar 500 gömmer felet där länken byggs. I uppsättning A (§2) länkar marknadssidorna in i docs med `Index::url('handbook', …)` utan version, och felet hade då synts först för läsaren som klickar.
+  - `index:check` och `index:cache` misslyckas på projektet, så `optimize` stoppar deployen innan felet når produktion (2.4, 7.4). Lokalt syns felet direkt, där länken byggs.
+  - Den som länkar till ett projekt använder det, precis som den som anropar `project()`. Det är appens egna routes och de andra projekten som ska fortsätta fungera, och det gör de.
+
+  Åtgärden följer förslaget: `url()` börjar alltid med `$this->project($project)`, och `markdownUrl()` går via `url()`. Ett okänt projekt ger nu `not configured` med och utan version.
+
+  Men `url()` bygger varje länk i sidebaren, pagern, versionsmenyn, sitemapen och `llms.txt`, och `configured()` byggde om alla projekt från config vid varje anrop, med ett nytt undantag och en ny stack trace för varje ogiltigt projekt. Med tre projekt tog `project()` ungefär 12 µs och `url()` ungefär 6 µs, och kostnaden växte med antalet projekt. Förslaget ensamt hade alltså tredubblat kostnaden per länk. Därför minns registret nu projekten under en request, vilket planen (§3) redan säger att det gör med config. De byggs om bara när `index.projects` inte längre är samma array. Jämförelsen med `===` är omedelbar när inget ändrats, eftersom config-repot ger tillbaka samma array, och en app eller ett test som ändrar config mitt i en request får ändå rätt projekt. Registret är scoped, så minnet försvinner med requesten, också under Octane och mellan jobb (4.1). Efter ändringen tar `project()` ungefär 0,6 µs, och `url()` fortfarande ungefär 6 µs.
+
+  Regressionstester:
+  - `url()` utan sökväg, med sökväg och med version, och `markdownUrl()`, kastar det ogiltiga projektets fel. Alla fall utom det med version misslyckas utan ändringen.
+  - `url()` ger `Index project [missing] is not configured.` för ett okänt projekt.
+  - Projekten byggs en gång per request, och igen när deras config ändras.
+
+  Docs och planen lovar redan detta och behöver inte ändras.
 
 Utan anmärkning: routes som fallback och deras ordning, webhookens signaturer, replay-skydd, lås och `503`, `PullDocs` (unikhet, att pulls turas om, backoff), `materialize()`, `RenderContext`, att namnrymder ersätts under Octane, det scoped registret med `once()`, rate limiters, valideringen av config, `about`, sökdialogens ARIA och genväg, och den förbyggda CSS:en.

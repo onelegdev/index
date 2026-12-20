@@ -25,6 +25,22 @@ it('gives every request its own registry, also through the facade', function () 
         ->and(Index::getFacadeRoot())->toBe(app(IndexRegistry::class));
 });
 
+it('builds the projects once per request, and again when their config changes', function () {
+    $this->withProjects(['handbook' => [
+        'source' => ['driver' => 'path', 'path' => TestCase::fixture('handbook')],
+    ]]);
+    $index = app(IndexRegistry::class);
+    $project = $index->project('handbook');
+
+    expect($index->project('handbook'))->toBe($project)
+        ->and($index->projects()['handbook'])->toBe($project);
+
+    config(['index.projects.handbook.title' => 'Manual']);
+
+    expect($index->project('handbook'))->not->toBe($project)
+        ->and($index->project('handbook')->title)->toBe('Manual');
+});
+
 it('registers a version\'s examples once, however many requests render them', function () {
     $this->withProjects(['widgets' => [
         'source' => ['driver' => 'path', 'path' => TestCase::fixture('widgets')],

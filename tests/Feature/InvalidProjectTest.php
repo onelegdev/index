@@ -50,6 +50,22 @@ it('raises the config error when the misconfigured project is asked for', functi
         ->toThrow(InvalidArgumentException::class, 'Index project [missing] is not configured.');
 });
 
+it('raises the config error for a link to the misconfigured project, with or without a version', function (Closure $link) {
+    expect(fn () => $link(app(Index::class)))
+        ->toThrow(InvalidArgumentException::class, 'The source driver of Index project [broken] must be path, git or disk.');
+})->with([
+    'url' => fn (Index $index) => $index->url('broken'),
+    'url of a page' => fn (Index $index) => $index->url('broken', 'installation'),
+    'url in a version' => fn (Index $index) => $index->url('broken', 'installation', '1.x'),
+    'markdown url' => fn (Index $index) => $index->markdownUrl('broken', 'installation'),
+]);
+
+it('says a project is not configured when a link asks for it', function () {
+    expect(fn () => app(Index::class)->url('missing'))
+        ->toThrow(InvalidArgumentException::class, 'Index project [missing] is not configured.')
+        ->and(app(Index::class)->url('handbook', 'onboarding'))->toBe('http://localhost/handbook/onboarding');
+});
+
 it('fails index:check and index:cache on the misconfigured project and still checks the others', function (string $command) {
     $this->artisan($command)
         ->expectsOutputToContain('[broken] The source driver of Index project [broken] must be path, git or disk.')
