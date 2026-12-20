@@ -27,6 +27,10 @@ it('keeps nested regions inside the one it extracts', function () {
         ->and(Region::extract($file, 'inner', 'x.php'))->toBe('b');
 });
 
+it('keeps every letter of a line with Å', function () {
+    expect(Region::extract("<p>Åsa</p>\n<p>Ån</p>", null, 'x.blade.php'))->toBe("<p>Åsa</p>\n<p>Ån</p>");
+});
+
 it('fails on a missing region', function () {
     Region::extract('<div></div>', 'nope', 'examples/x.blade.php');
 })->throws(InvalidContent::class, '[examples/x.blade.php] has no region [nope].');

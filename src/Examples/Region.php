@@ -21,7 +21,8 @@ final class Region
      */
     public static function extract(string $contents, ?string $region, string $file): string
     {
-        $lines = preg_split('/\R/', $contents) ?: [];
+        // Not \R, which outside UTF-8 mode also matches the byte 0x85 inside Å.
+        $lines = preg_split('/\r\n|\n|\r/', $contents) ?: [];
         $kept = [];
         $inside = $region === null;
         $found = false;

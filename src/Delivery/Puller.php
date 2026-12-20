@@ -146,7 +146,7 @@ final readonly class Puller
         $output = $this->git(['ls-remote', $url, 'refs/heads/'.$ref, 'refs/tags/'.$ref, 'refs/tags/'.$ref.'^{}'], 'list the refs of', $url);
         $commits = [];
 
-        foreach (preg_split('/\R/', trim($output)) ?: [] as $line) {
+        foreach (preg_split('/\r\n|\n|\r/', trim($output)) ?: [] as $line) {
             if (preg_match('/^([0-9a-f]{40,64})\s+(\S+)$/', $line, $match) === 1) {
                 $commits[$match[2]] = $match[1];
             }

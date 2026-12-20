@@ -126,6 +126,13 @@ it('falls back to the file name when a page has no title', function () {
     expect((new Loader)->load(new PathSource($this->docs))->page('getting_started')?->title)->toBe('Getting started');
 });
 
+it('keeps every letter of a title taken from the first heading', function () {
+    // The UTF-8 of Å ends in the byte 0x85, which \R takes for a line break outside UTF-8 mode.
+    $this->docs = docsFolder(['page.md' => "# Åtgärder\n\nText."]);
+
+    expect((new Loader)->load(new PathSource($this->docs))->page('page')?->title)->toBe('Åtgärder');
+});
+
 it('ignores headings inside code fences when finding a title', function () {
     $this->docs = docsFolder(['page.md' => "```md\n# Not this\n```\n\n# This one"]);
 
