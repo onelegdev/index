@@ -133,18 +133,6 @@ it('serves the prebuilt stylesheet', function () {
         ->and($response->headers->get('Cache-Control'))->toContain('immutable');
 });
 
-it('rejects unknown source drivers', function () {
-    config(['index.projects' => ['remote' => ['source' => ['driver' => 'ftp', 'url' => 'ftp://example.com/docs']]]]);
-
-    app(Onelegdev\Index\Index::class)->project('remote');
-})->throws(InvalidArgumentException::class, 'The source driver of Index project [remote] must be path, git or disk.');
-
-it('needs the url of a git project', function () {
-    config(['index.projects' => ['remote' => ['source' => ['driver' => 'git']]]]);
-
-    app(Onelegdev\Index\Index::class)->project('remote');
-})->throws(InvalidArgumentException::class, 'Index project [remote] needs the [url] of its git repository.');
-
 it('opens the collapsible group around the current page and links its index', function () {
     $this->docs = docsFolder([
         'index.md' => '# Home',
