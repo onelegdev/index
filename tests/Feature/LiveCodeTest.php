@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -93,6 +95,34 @@ it('registers a live example on the update request that carries it', function ()
     updateLivewire($snapshot, [['path' => '', 'method' => 'increment', 'params' => []]])
         ->assertOk()
         ->assertSee('Clicked 1 times');
+});
+
+it('asks the viewIndex gate on every update of a live example', function () {
+    $allowed = true;
+    Gate::define('viewIndex', function (?Authenticatable $user) use (&$allowed): bool {
+        return $allowed;
+    });
+    $this->withProjects(widgets());
+    $snapshot = snapshotOf($this->get('/docs/widgets/components/button')->getContent(), 'index-widgets-2-x::counter');
+    $increment = [['path' => '', 'method' => 'increment', 'params' => []]];
+
+    updateLivewire($snapshot, $increment)->assertOk();
+
+    $allowed = false;
+
+    updateLivewire($snapshot, $increment)->assertForbidden();
+});
+
+it('skips a version the gate refuses when an update carries none of its components', function () {
+    Gate::define('viewIndex', fn (?Authenticatable $user, $project): bool => $project->handle !== 'handbook');
+    config(['index.projects' => [
+        ...widgets(),
+        'handbook' => ['source' => ['driver' => 'path', 'path' => TestCase::fixture('handbook')]],
+    ]]);
+
+    app(ExampleResolver::class)->registerLive();
+
+    expect(app('view')->getFinder()->getHints())->toHaveKey('index-widgets-2-x')->not->toHaveKey('index-handbook');
 });
 
 it('loads no docs on requests that update no example', function () {

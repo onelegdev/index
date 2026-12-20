@@ -237,6 +237,58 @@ it('lists only pages that latest lacks from other versions in the sitemap', func
         ->not->toContain('ancient');
 });
 
+it('leaves versions the viewIndex gate refuses out of the sitemap', function () {
+    $this->withProjects(['guide' => [
+        'source' => ['driver' => 'path', 'path' => docsFolder([
+            '3.0.0-beta.1/index.md' => '# Home',
+            '3.0.0-beta.1/preview.md' => '# Preview',
+            '2.x/index.md' => '# Home',
+            '1.x/index.md' => '# Home',
+            '1.x/legacy.md' => '# Legacy',
+        ])],
+        'versions' => 'folders',
+    ]]);
+
+    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.1');
+
+    expect($this->get('/docs/guide/sitemap.xml')->assertOk()->getContent())
+        ->toContain('/docs/guide</loc>', '/docs/guide/1.x/legacy</loc>')
+        ->not->toContain('preview');
+});
+
+it('lists other versions at their own URLs when the viewIndex gate refuses latest', function () {
+    $this->withProjects(['guide' => [
+        'source' => ['driver' => 'path', 'path' => docsFolder([
+            '2.x/index.md' => '# Home',
+            '2.x/secret.md' => '# Secret',
+            '1.x/index.md' => '# Home',
+            '1.x/legacy.md' => '# Legacy',
+        ])],
+        'versions' => 'folders',
+    ]]);
+
+    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '2.x');
+
+    $xml = $this->get('/docs/guide/sitemap.xml')->assertOk()->getContent();
+
+    expect(substr_count($xml, '<loc>'))->toBe(2)
+        ->and($xml)->toContain('<loc>http://localhost/docs/guide/1.x</loc>', '<loc>http://localhost/docs/guide/1.x/legacy</loc>')
+        ->not->toContain('secret');
+
+    // The sitemap and the page agree: latest is hidden, so the page is its own canonical URL.
+    $this->get('/docs/guide/1.x')
+        ->assertOk()
+        ->assertSee('<link rel="canonical" href="http://localhost/docs/guide/1.x">', false)
+        ->assertHeader('Link', '<http://localhost/docs/guide/1.x>; rel="canonical", <http://localhost/docs/guide/1.x/index.md>; rel="alternate"; type="text/markdown"');
+});
+
+it('refuses the sitemap of an unversioned project the viewIndex gate refuses', function () {
+    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project): bool => $project->handle !== 'handbook');
+
+    $this->get('/handbook/sitemap.xml')->assertForbidden();
+    $this->get('/docs/widgets/sitemap.xml')->assertOk();
+});
+
 it('answers a repeated fetch of Markdown, llms.txt and sitemaps with 304', function (string $uri, array $headers) {
     $first = $this->get($uri, $headers)->assertOk();
     $etag = $first->headers->get('ETag');

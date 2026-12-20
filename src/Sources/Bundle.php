@@ -9,6 +9,8 @@ use DateTimeInterface;
 use Exception;
 use InvalidArgumentException;
 use Onelegdev\Index\Versions\Version;
+use Symfony\Component\Yaml\Exception\ParseException;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * One version of a project's docs, packed for delivery to a docs site:
@@ -193,6 +195,26 @@ final readonly class Bundle
 
         // Every byte went in with a flush, so a whole payload has ended.
         return inflate_get_status($context) === ZLIB_STREAM_END ? $json : null;
+    }
+
+    /**
+     * Whether the docs.yaml at the bundle's root declares version folders,
+     * so the bundle holds several versions instead of one. A docs.yaml that
+     * can't be read declares nothing here: the loader reports it.
+     */
+    public function declaresVersions(): bool
+    {
+        if (! isset($this->files['docs.yaml'])) {
+            return false;
+        }
+
+        try {
+            $data = Yaml::parse($this->files['docs.yaml']);
+        } catch (ParseException) {
+            return false;
+        }
+
+        return is_array($data) && ($data['versions'] ?? null) !== null;
     }
 
     /**

@@ -340,6 +340,23 @@ it('refuses unsigned, expired and misdirected requests', function () {
     Storage::disk('local')->assertMissing('index/widgets/versions.json');
 });
 
+it('refuses a bundle that keeps its versions as folders', function () {
+    docsSite($this);
+
+    $folders = docsFolder([
+        'docs.yaml' => "versions: folders\n",
+        '1.x/index.md' => '# Widgets 1.x',
+        '2.x/index.md' => '# Widgets 2.x',
+    ]);
+
+    webhook($this, 'bundle', bundleOf($folders, 'widgets', '2.x')->encode())
+        ->assertUnprocessable()
+        ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'declares its versions as folders in [docs.yaml]'));
+
+    Storage::disk('local')->assertMissing('index/widgets/versions.json');
+    $this->get('/docs/widgets')->assertNotFound();
+});
+
 it('takes each signed request only once', function () {
     docsSite($this);
 

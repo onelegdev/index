@@ -44,6 +44,26 @@ it('orders the fixture versions newest first and gives each a role', function ()
         ->and($versions)->toHaveCount(4);
 });
 
+it('derives a sort key and stability from each label', function (string $label, string $sortKey, string $stability, bool $branch) {
+    $version = Version::fromLabel($label);
+
+    expect($version->sortKey)->toBe($sortKey)
+        ->and($version->stability)->toBe($stability)
+        ->and($version->isBranch())->toBe($branch)
+        ->and($version->isPreRelease())->toBe($stability !== 'stable');
+})->with([
+    ['3.0.0-beta.2', '3.0.0.0-beta2', 'beta', false],
+    ['3.0.0-alpha.1', '3.0.0.0-alpha1', 'alpha', false],
+    // Branch lines go through normalizeBranch(), because normalize() rejects them,
+    // and count as stable although their key ends in -dev.
+    ['2.x', '2.9999999.9999999.9999999-dev', 'stable', true],
+    ['2.X', '2.9999999.9999999.9999999-dev', 'stable', true],
+    ['2.*', '2.9999999.9999999.9999999-dev', 'stable', true],
+    ['1.3.x', '1.3.9999999.9999999-dev', 'stable', true],
+    ['0.x', '0.9999999.9999999.9999999-dev', 'stable', true],
+    ['2', '2.0.0.0', 'stable', false],
+]);
+
 it('lists other pre-releases above latest as pre-releases', function () {
     expect(statuses(declareVersions(['3.0.0-alpha.1', '3.0.0-beta.2', '2.x'])))->toBe([
         '3.0.0-beta.2' => 'next',

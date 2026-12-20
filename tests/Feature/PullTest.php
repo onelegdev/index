@@ -278,6 +278,18 @@ it('reports refs that do not exist and refs without docs', function () {
     $this->artisan('index:pull')->expectsOutputToContain('has no docs in [docs]')->assertFailed();
 });
 
+it('refuses a ref whose docs keep their versions as folders', function () {
+    ($this->gizmos)(['2.x' => ['ref' => 'main']]);
+    $this->artisan('index:pull')->assertSuccessful();
+
+    commit($this->repository, ['docs/docs.yaml' => "versions: [2.x, 1.x]\n", 'docs/2.x/index.md' => '# Gizmos 2.x']);
+
+    $this->artisan('index:pull')->expectsOutputToContain('declares its versions as folders in [docs.yaml]')->assertFailed();
+
+    $this->get('/docs/gizmos')->assertOk()->assertSee('The current docs.');
+    $this->get('/docs/gizmos/2.x')->assertOk()->assertSee('The current docs.');
+});
+
 it('needs versions mapped to refs', function () {
     ($this->gizmos)(['2.x' => ['ref' => '--upload-pack=touch /tmp/x']]);
 

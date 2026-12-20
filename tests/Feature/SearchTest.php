@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Once;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Onelegdev\Index\Cache\Chunked;
 use Onelegdev\Index\Http\RateLimits;
@@ -203,6 +204,16 @@ it('searches from the dialog in the reader\'s version', function () {
         ->set('query', 'nothing matches this')
         ->assertSee('No results for “nothing matches this”');
 });
+
+it('locks the project and version', function (string $property, string $value) {
+    $this->withProjects(searchWidgets());
+
+    Livewire::test(Search::class, ['project' => 'widgets', 'version' => '1.3.x'])
+        ->set($property, $value);
+})->with([
+    'project' => ['project', 'other'],
+    'version' => ['version', '2.x'],
+])->throws(CannotUpdateLockedPropertyException::class);
 
 it('marks the dialog up as a combobox whose input names the selected option', function () {
     $this->withProjects(searchWidgets());
