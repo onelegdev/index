@@ -25,7 +25,7 @@ use Onelegdev\Index\Versions\Version;
 
 /*
  * M5 is done when search finds a heading in an older version and llms.txt
- * lists every page of the latest one (PLAN.md §14).
+ * lists every page of the latest one (design/decisions.md).
  */
 
 function searchWidgets(): array

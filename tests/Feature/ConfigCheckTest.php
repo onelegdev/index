@@ -7,7 +7,7 @@ use Onelegdev\Index\Tests\TestCase;
 
 /*
  * Review 7.4: a misspelled or mistyped setting fails index:check before a
- * deploy, instead of silently doing nothing (PLAN.md §5).
+ * deploy, instead of silently doing nothing (design/design.md §5).
  */
 
 function checkedHandbook(array $config = [], array $source = []): array

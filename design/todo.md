@@ -1,0 +1,33 @@
+# Oneleg Index: to do
+
+What the code doesn't yet do that [design.md](design.md) describes, and what still needs checking. Tick an item when it lands and remove it at the next clean-up; the PR that closed it keeps the details. Bigger choices go in [decisions.md](decisions.md).
+
+Last checked against the code on 20 December 2026 (open work first listed on 16 December, after M7).
+
+## Release
+
+- [ ] Tag `v0.1.0` and publish a GitHub release named after the tag, so `update-changelog` writes the first heading (M7). The repository has no tags yet.
+
+## Promised but not built
+
+- [ ] `index:install` (§12): publish config, detect the app layout and print the Tailwind `@source` line. It should also explain a layout without a `title` slot or `head` stack. The README and installation page describe these steps by hand for now.
+- [ ] Components from §7: `breadcrumbs`, `card`, `link-card`, `table`, `tabs`, `code-group`, `steps` and `file-tree`.
+- [ ] `::: code-group` (§5). The container parser accepts only note, info, tip, warning, danger and details.
+- [ ] The Flux kit's search with `flux:modal` or `flux:command` instead of the default dialog (§7).
+- [ ] Example assertions for package test suites (`src/Testing`, §4).
+- [ ] Folder bundles in `index:publish` ([D6](decisions.md#d6--version-folders-in-a-package-repo)), deferred in M6 and M7.
+- [ ] The `laravel/mcp` server with `search-docs` and `read-page` tools (§11), deferred in M5.
+
+## Open decisions
+
+- [ ] D2, static export, and D5, translated docs, are still only recommendations ([decisions.md](decisions.md#decisions)).
+
+## Risks and checks
+
+- [ ] Hosting details, which M6 didn't check against current documentation:
+  - Laravel Cloud: bucket disk configuration, whether `git` is available in its containers, and its request size limit for bundle uploads. Its filesystem is already confirmed not to persist, which is why it needs a bucket.
+  - Forge: that zero-downtime deployments share `storage/` between releases.
+  - Own servers: the web server's upload limits.
+- [ ] Phiki 2.2.1 calls `mb_ereg_*`, which PHP 8.6 deprecates. Highlighting works, but each call raises deprecation notices that Laravel logs. Watch for a Phiki release that drops `mb_ereg`.
+- [ ] App layouts vary. Some have no `title` slot or `head` stack; `index:install` should detect that and explain the fix.
+- [ ] Tailwind in host apps: kit views must be scannable, and an app's prefix or theme can clash with the defaults.

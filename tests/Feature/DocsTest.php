@@ -8,7 +8,7 @@ use Symfony\Component\Process\Process;
 
 /*
  * M1 is done when this repository's docs/ renders at /docs under
- * `composer serve` (PLAN.md §14).
+ * `composer serve` (design/decisions.md).
  */
 
 function docsPath(): string

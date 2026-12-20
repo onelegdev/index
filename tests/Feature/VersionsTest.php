@@ -15,7 +15,7 @@ use Onelegdev\Index\Versions\Version;
 
 /*
  * M2 is done when a fixture with 0.x, 1.3.x, 2.x and 3.0.0-beta.2 routes,
- * orders and switches correctly (PLAN.md §14).
+ * orders and switches correctly (design/decisions.md).
  */
 
 beforeEach(function () {

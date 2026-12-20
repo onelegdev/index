@@ -19,7 +19,7 @@ use Onelegdev\Index\Versions\VersionStatus;
 
 /*
  * M4 is done when the same fixture renders with the default and Flux kits
- * (PLAN.md §14).
+ * (design/decisions.md).
  */
 
 function kitWidgets(string $kit): array
