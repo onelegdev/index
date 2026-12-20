@@ -462,7 +462,7 @@ class Index
 
     /**
      * Whether a project's pages poll for changes: only a path project in
-     * the local environment, where nothing is cached (plan §3, §10).
+     * the local environment, where nothing is cached.
      */
     public function liveReloads(Project|string $project): bool
     {

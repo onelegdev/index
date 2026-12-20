@@ -11,7 +11,7 @@ use Onelegdev\Index\Facades\Index;
 /*
  * Cached manifests and search indexes are kept under a fingerprint of each
  * version's files. Outside local development a folder is read at most once
- * per request, and not at all once index:cache has recorded it (review 3.2).
+ * per request, and not at all once index:cache has recorded it.
  */
 
 beforeEach(function () {

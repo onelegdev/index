@@ -668,7 +668,7 @@ it('runs the examples of the installed version and shows snapshots for the other
 
 /*
  * Octane and the queue worker keep one app for many requests and forget its
- * scoped instances between them (review 4.1).
+ * scoped instances between them.
  */
 it('runs the examples of each new revision in a process that ran an earlier one', function () {
     docsSite($this, widgets: ['trusted' => true, 'package' => 'livewire/livewire']);
