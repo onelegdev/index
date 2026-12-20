@@ -67,6 +67,23 @@ it('fails index:check on a global setting that is misspelled, mistyped or names 
     'unknown search driver' => ['index.search.driver', 'meilisearch', '[index.search.driver] must be [local] or the class of a'],
 ]);
 
+it('accepts the example projects in the published config', function () {
+    // Review 10.4: whoever copies an example from config/index.php gets a
+    // project that passes the checks above.
+    $config = file_get_contents(dirname(__DIR__, 2).'/config/index.php');
+    preg_match_all("/^ *\| ('\w+' => \[$.*?^ *\| \],)$/ms", $config, $examples);
+    $file = tempnam(sys_get_temp_dir(), 'index-config');
+    file_put_contents($file, "<?php\n\nreturn [".preg_replace('/^ *\| ?/m', '', implode("\n", $examples[1])).'];');
+    $projects = require $file;
+    unlink($file);
+
+    $this->withProjects($projects);
+
+    expect(array_keys($projects))->toBe(['widgets', 'gadgets'])
+        ->and(array_map(fn (Throwable $error): string => $error->getMessage(), app(Index::class)->invalidProjects()))->toBe([])
+        ->and(array_keys(app(Index::class)->projects()))->toBe(['widgets', 'gadgets']);
+});
+
 it('accepts the default settings and values read from the environment', function () {
     $this->withProjects(checkedHandbook());
     config([

@@ -307,8 +307,14 @@ Granskning av åtgärderna i #18–#26 på `main` (`5151873`), 19 december 2026,
   Alla nya tester utom det för en lista med options misslyckas utan ändringen. Docs och planen lovar redan detta och behöver inte ändras.
 
   Kvar: ett tal utan citattecken som värde, till exempel `redirect_from: 2024`, vägras fortfarande med ett tydligt fel. YAML läser det som ett tal, och `1.10` hade blivit sökvägen `1.1` om talet gjorts om till en sträng. Därför ska det skrivas inom citattecken.
-- 10.4 🟢 **Exemplet i config-filen ger ett ogiltigt projekt.** Exemplet visar `'secret' => null` i en `path`-källa ([config/index.php:28](config/index.php#L28)), men valideringen från 7.4 tillåter bara `driver` och `path` där: `Unknown key [secret] in the path source of Index project [widgets]`. Den som kopierar exemplet får ett projekt vars URL:er svarar 500.
+- ✅ ~~10.4 🟢 **Exemplet i config-filen ger ett ogiltigt projekt.**~~ *Åtgärdat.* Exemplet visar `'secret' => null` i en `path`-källa ([config/index.php:28](config/index.php#L28)), men valideringen från 7.4 tillåter bara `driver` och `path` där: `Unknown key [secret] in the path source of Index project [widgets]`. Den som kopierar exemplet får ett projekt vars URL:er svarar 500.
   *Åtgärd:* ta bort raden ur path-exemplet, eller visa `secret` i ett eget exempel med `disk`.
+
+  Fyndet stämde. Valideringen är avsiktlig: konfigurationssidan säger att `secret` på en `path`-källa gör projektet oläsbart, och ett test från 7.4 kräver det. Det var exemplet som var fel. README, docs och Boost-skillen visar bara giltiga källor.
+
+  Åtgärden gör båda sakerna. Källan i `path`-exemplet har bara `driver` och `path`, och exemplet visar nu också `default`, som konfigurationssidan redan visar. Ett kort exempel med `disk` visar `secret` med `env('INDEX_GADGETS_SECRET')`, som sidan om leverans gör. En egen hemlighet per projekt gör att en hemlighet som läcker från ett pakets CI bara når det projektet (§2, §9). Därför ska den synas i filen, men där den gäller. Texten ovanför exemplet säger att `disk` serverar de versioner den tar emot, med alternativen under `versions`, och att `git` mappar varje etikett till en `ref`. Kommentaren vid `versions` i `path`-exemplet nämner därför inte längre `ref`.
+
+  Ett regressionstest läser exemplen ur den publicerade config-filen, kör dem genom valideringen och kräver två giltiga projekt. Om raden läggs tillbaka misslyckas testet med felet ovan. Det fångar också nästa exempel som inte längre stämmer med valideringen. Docs och planen visar redan giltiga exempel och behöver inte ändras.
 - 10.5 🟢 **`Index::url()` kastar inte för ett ogiltigt projekt när ingen version anges.** Konfigurationssidan ([02-configuration.md:34](docs/01-getting-started/02-configuration.md#L34)) och 2.4 lovar att `Index::url()` kastar projektets fel. Men `url()` ([Index.php:346](src/Index.php#L346)) frågar bara registret när en version anges. Annars returneras en URL som svarar 500.
   *Åtgärd:* låt `url()` alltid börja med `$this->project($project)`, eller ändra texten.
 
