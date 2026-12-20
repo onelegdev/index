@@ -32,11 +32,13 @@ You can install the package via Composer:
 composer require onelegdev/index
 ```
 
-Publish the config file:
+Run the installer:
 
 ```bash
-php artisan vendor:publish --tag="index-config"
+php artisan index:install
 ```
+
+It publishes `config/index.php`, checks the layout your pages will render in and prints the Tailwind `@source` line for your stylesheet.
 
 The views, translations and prebuilt stylesheet can be published with the `index-views`, `index-lang` and `index-assets` tags, or all at once with `index`.
 
@@ -64,7 +66,7 @@ resources/docs/handbook/
     └── 02-configuration.md      /handbook/getting-started/configuration
 ```
 
-Inside your own layout, let your Tailwind build scan Index's views:
+Inside your own layout, your Tailwind build must scan Index's views. `index:install` prints this line, relative to `resources/css/app.css`:
 
 ```css
 @source "../../vendor/onelegdev/index/resources/views";

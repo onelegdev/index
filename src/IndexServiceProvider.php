@@ -14,6 +14,7 @@ use Onelegdev\Index\Console\AboutSection;
 use Onelegdev\Index\Console\Commands\CacheCommand;
 use Onelegdev\Index\Console\Commands\CheckCommand;
 use Onelegdev\Index\Console\Commands\ClearCommand;
+use Onelegdev\Index\Console\Commands\InstallCommand;
 use Onelegdev\Index\Console\Commands\KitCommand;
 use Onelegdev\Index\Console\Commands\PublishCommand;
 use Onelegdev\Index\Console\Commands\PullCommand;
@@ -105,6 +106,7 @@ class IndexServiceProvider extends ServiceProvider
             CacheCommand::class,
             CheckCommand::class,
             ClearCommand::class,
+            InstallCommand::class,
             KitCommand::class,
             PublishCommand::class,
             PullCommand::class,

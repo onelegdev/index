@@ -21,7 +21,7 @@ Use this skill when a Laravel app or package documents itself with `onelegdev/in
 
 ### 1. Install and add a project
 
-- `composer require onelegdev/index` (PHP 8.3+, Laravel 12 or 13, Livewire 4), then `php artisan vendor:publish --tag=index-config`.
+- `composer require onelegdev/index` (PHP 8.3+, Laravel 12 or 13, Livewire 4), then `php artisan index:install`: it publishes the config, checks that the app layout echoes `$slot`, `$title`, `$description`, `$canonical` and `$noindex`, and prints the Tailwind `@source` line.
 - Add a project under `projects` in `config/index.php`. Keys: `title`, `prefix`, `domain`, `middleware` (default `['web']`), `layout` (`null` tries `layouts::app`, then `components.layouts.app`, then the standalone layout), `kit`, `package`, `trusted`, `source`, `versions`, `default`.
 
 ```php
