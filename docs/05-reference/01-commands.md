@@ -20,7 +20,7 @@ Index registers both with `optimize` and `optimize:clear`, so a deploy that runs
 
 Cached manifests, search indexes and rendered pages, including the Markdown that `.md` URLs and `llms-full.txt` serve, are kept under a fingerprint of each version's files. Outside local development, a docs folder in your app is read at most once per request to work that fingerprint out. `index:cache` records it, and from then on requests read no folder until the next `index:cache` or `index:clear`, as `config:cache` does for config. A deploy that runs `optimize` is therefore all you need. If you change docs on a server without it, run `php artisan index:cache`. Delivered docs (`git` and `disk`) are keyed by their revision and never need this.
 
-Rendered pages also depend on your views, kits and config, so `index:cache` drops them, and a deploy renders each page once more. Pages where Blade ran, such as those with live examples, are never cached. If you change a kit or an override on a server without running `optimize`, run `php artisan index:clear`.
+Rendered pages also depend on your views, translations, kits and config, so `index:cache` drops them, and a deploy renders each page once more. A page is cached once for each locale it's read in, because callout titles and table headings are translated while it renders. Pages where Blade ran, such as those with live examples, are never cached. If you change a kit, an override or a translation on a server without running `optimize`, run `php artisan index:clear`.
 
 ## index:check
 

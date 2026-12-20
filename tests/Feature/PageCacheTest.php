@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Once;
 use Illuminate\Testing\TestResponse;
@@ -82,6 +83,21 @@ it('renders a page again for another kit or trust, which the docs\' fingerprint 
 
     config(['index.projects.guide.kit' => 'flux']);
     ($this->request)('/docs/guide')->assertSee('data-flux-callout', false);
+});
+
+it('caches a page once per locale, since kit views translate callout titles while it renders (review 10.2)', function () {
+    Lang::addLines(['index.callouts.tip' => 'Tips'], 'sv', 'index');
+
+    ($this->request)('/docs/guide')->assertSee('Tip')->assertDontSee('Tips');
+
+    // The views translate through the translator, which an app may set on its own.
+    Lang::setLocale('sv');
+    ($this->request)('/docs/guide')->assertSee('Tips');
+
+    app()->setLocale('en');
+    ($this->request)('/docs/guide')->assertDontSee('Tips');
+
+    expect($this->renders)->toBe(2);
 });
 
 it('renders a version\'s pages again when a newer version takes over, so their links stay in it', function () {

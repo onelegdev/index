@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Onelegdev\Index\Content;
 
+use Illuminate\Contracts\Translation\Translator;
 use Onelegdev\Index\Cache\Chunked;
 use Onelegdev\Index\Examples\ExampleMode;
 use Onelegdev\Index\Examples\ExampleRepository;
@@ -30,6 +31,7 @@ final readonly class PageRenderer
         private ExampleResolver $examples,
         private Renderer $renderer,
         private KitResolver $kits,
+        private Translator $translator,
     ) {}
 
     /**
@@ -115,8 +117,10 @@ final readonly class PageRenderer
      * Where one page's HTML or Markdown is cached: under the fingerprint of
      * its version's docs, as manifests are (a delivered revision, or a
      * folder's files), and under the generation `index:cache` and
-     * `index:clear` replace. Null in local development, which renders every
-     * request.
+     * `index:clear` replace. A page's HTML also under the reader's locale,
+     * since kit views translate callout titles, props tables and the static
+     * preview label while it renders; Markdown translates nothing. Null in
+     * local development, which renders every request.
      */
     private function key(string $kind, Project $project, ?Version $version, ExampleRepository $examples, ?string $linkVersion, Page $page): ?string
     {
@@ -139,6 +143,8 @@ final readonly class PageRenderer
             $examples->mode->name,
             $linkVersion ?? '',
             $page->slug,
+            // The translator's, which the views use, even when an app sets it on its own.
+            $kind === 'page' ? $this->translator->getLocale() : '',
         ]));
     }
 }
