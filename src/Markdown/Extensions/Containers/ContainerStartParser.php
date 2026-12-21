@@ -10,11 +10,12 @@ use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\MarkdownParserStateInterface;
 
 /**
- * Opens a container on a line such as `::: warning Breaking change`.
+ * Opens a container on a line such as `::: warning Breaking change` or
+ * `::: code-group`.
  */
 final class ContainerStartParser implements BlockStartParserInterface
 {
-    public const array TYPES = ['note', 'info', 'tip', 'warning', 'danger', 'details'];
+    public const array TYPES = ['note', 'info', 'tip', 'warning', 'danger', 'details', 'code-group'];
 
     public function tryStart(Cursor $cursor, MarkdownParserStateInterface $parserState): ?BlockStart
     {
@@ -22,7 +23,7 @@ final class ContainerStartParser implements BlockStartParserInterface
             return BlockStart::none();
         }
 
-        $matched = preg_match('/^\s*(:{3,})[ \t]*([a-z]+)(?:[ \t]+(.*?))?[ \t]*$/', $cursor->getRemainder(), $match);
+        $matched = preg_match('/^\s*(:{3,})[ \t]*([a-z]+(?:-[a-z]+)*)(?:[ \t]+(.*?))?[ \t]*$/', $cursor->getRemainder(), $match);
 
         if ($matched !== 1 || ! in_array($match[2], self::TYPES, true)) {
             return BlockStart::none();

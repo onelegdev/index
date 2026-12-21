@@ -82,6 +82,7 @@ final class PageController
             'banner' => $status?->hasBanner() ? $this->latestHref($menu) : null,
             'tabs' => $this->tabs($navigation, $tab, $url),
             'sidebar' => $navigation->within($tab),
+            'breadcrumbs' => $this->breadcrumbs($navigation, $page, $url),
             'persist' => $this->persistKey($project, $version, $navigation, $tab),
             'page' => $page,
             'rendered' => $rendered,
@@ -157,6 +158,27 @@ final class PageController
             'href' => $url((string) $tab->first()),
             'current' => $tab === $current,
         ], $navigation->tabs());
+    }
+
+    /**
+     * The tab and groups above the page, then the page itself; none for a
+     * page outside any tab or group.
+     *
+     * @param  Closure(string): string  $url
+     * @return list<array{label: string, href?: string}>
+     */
+    private function breadcrumbs(Navigation $navigation, Page $page, Closure $url): array
+    {
+        $trail = $navigation->trail($page->slug);
+
+        if ($trail === []) {
+            return [];
+        }
+
+        return [
+            ...array_map(fn (array $step): array => $step['slug'] === null ? ['label' => $step['label']] : ['label' => $step['label'], 'href' => $url($step['slug'])], $trail),
+            ['label' => $page->title],
+        ];
     }
 
     /**

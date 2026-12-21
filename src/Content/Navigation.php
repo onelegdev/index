@@ -63,6 +63,45 @@ final readonly class Navigation
     }
 
     /**
+     * The tab and groups that hold the page with this slug, outermost first,
+     * each with the slug of the page its label opens. A group whose index
+     * is the page itself is left out.
+     *
+     * @return list<array{label: string, slug: string|null}>
+     */
+    public function trail(string $slug): array
+    {
+        $trail = [];
+        $items = $this->items;
+
+        if (($tab = $this->tab($slug)) !== null) {
+            $trail[] = ['label' => $tab->label, 'slug' => $tab->first()];
+            $items = $tab->items;
+        }
+
+        while (($group = self::groupOf($items, $slug)) !== null && $group->index?->slug !== $slug) {
+            $trail[] = ['label' => $group->label, 'slug' => $group->index?->slug];
+            $items = $group->items;
+        }
+
+        return $trail;
+    }
+
+    /**
+     * @param  list<NavigationItem|NavigationGroup>|list<NavigationTab>  $items
+     */
+    private static function groupOf(array $items, string $slug): ?NavigationGroup
+    {
+        foreach ($items as $item) {
+            if ($item instanceof NavigationGroup && $item->contains($slug)) {
+                return $item;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * @param  list<NavigationItem|NavigationGroup|NavigationTab>  $items
      * @return list<string>
      */

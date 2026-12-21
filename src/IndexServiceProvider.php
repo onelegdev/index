@@ -22,6 +22,7 @@ use Onelegdev\Index\Console\Commands\SnapshotCommand;
 use Onelegdev\Index\Examples\ExampleResolver;
 use Onelegdev\Index\Http\RateLimits;
 use Onelegdev\Index\Kits\KitResolver;
+use Onelegdev\Index\Kits\Tabs;
 use Onelegdev\Index\Livewire\LiveReload;
 use Onelegdev\Index\Livewire\Playground;
 use Onelegdev\Index\Livewire\Search;
@@ -49,6 +50,9 @@ class IndexServiceProvider extends ServiceProvider
         // render changed when it ends.
         $this->app->singleton(Renderer::class);
         $this->app->singleton(KitResolver::class);
+
+        // Collects tab panels while one page renders.
+        $this->app->scoped(Tabs::class);
 
         // Remembers delivered versions for one request, then reads the cache again.
         $this->app->scoped(BundleStore::class);

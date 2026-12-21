@@ -11,6 +11,11 @@ namespace Onelegdev\Index\Markdown\Extensions\CodeBlocks;
  */
 final readonly class CodeInfo
 {
+    /**
+     * A `title=` attribute, quoted or bare.
+     */
+    public const string TITLE = '/(?:^|\s)title=(?:"([^"]*)"|\'([^\']*)\'|(\S+))/';
+
     public function __construct(
         public string $language,
         public ?string $title = null,
@@ -21,7 +26,7 @@ final readonly class CodeInfo
     public static function parse(string $info): self
     {
         preg_match('/^([^\s{]+)/', $info, $language);
-        preg_match('/(?:^|\s)title=(?:"([^"]*)"|\'([^\']*)\'|(\S+))/', $info, $title);
+        preg_match(self::TITLE, $info, $title);
         preg_match('/(?:^|\s)(\{[\d,\s-]+\})/', $info, $highlights);
 
         $title = array_values(array_filter(array_slice($title, 1), fn (string $part): bool => $part !== ''))[0] ?? null;

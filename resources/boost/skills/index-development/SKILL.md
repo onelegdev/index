@@ -44,7 +44,7 @@ Use this skill when a Laravel app or package documents itself with `onelegdev/in
 - Every `.md` file is a page. Folders become sidebar groups: top-level folders are headings, nested folders are collapsible and their label links to their `index.md`; `01-` prefixes order entries and never reach URLs; `index.md` is the folder's URL; paths with a `_` or `.` segment are never routed.
 - Frontmatter keys: `title`, `description`, `badge`, `sidebar_label` (shorter sidebar label), `hidden` (`true` keeps a served page out of the sidebar, pager and `llms.txt`), `since` (quote it: `"1.10"`), `redirect_from`. Unknown keys fail.
 - Optional `docs.yaml` at the docs root: `groups` (folder → label, or `{ label, style: heading|collapsible, collapsed }`), `pinned` (`title`, `url`), `redirects` (old path → new path or URL), `tabs` (tab label → list of top-level folders; root pages and unnamed folders join the first tab), `versions`.
-- Markdown extras: `::: tip` containers (`note`, `info`, `tip`, `warning`, `danger`, `details`), code fences with `title="…"` and `{2-4}` line highlights, `<<< examples/file.blade.php#region {2}` snippet imports, and `[link](/docs/{{version}}/page)` links that stay in the reader's version.
+- Markdown extras: `::: tip` containers (`note`, `info`, `tip`, `warning`, `danger`, `details`), `::: code-group` around code fences (each tab named by the fence's title, the choice synced across the page), code fences with `title="…"` and `{2-4}` line highlights, `<<< examples/file.blade.php#region {2}` snippet imports, and `[link](/docs/{{version}}/page)` links that stay in the reader's version.
 - Text is never compiled as Blade, so `{{ }}` and `@` in prose and code render as written.
 
 ### 3. Version the docs
@@ -59,6 +59,7 @@ Use this skill when a Laravel app or package documents itself with `onelegdev/in
 - Playgrounds: declare `examples/button.yaml` with `component` and `props` (`select` with `options`, `boolean`, `text` with `max`; a prop named `slot` fills the slot), then `<x-index::playground file="button" />`.
 - Set `package` to the Composer package whose installed version runs examples live. Freeze another version folder's examples with `php artisan index:snapshot {project} {version}` and commit its `.snapshots/`.
 - `path` projects are trusted by default; `disk` and `git` projects must set `'trusted' => true` to run anything.
+- Trusted docs can also use `<x-index::tabs>` with `<x-index::tab label="…">` panels, `<x-index::code-group>` (tabs over code blocks whose choice syncs across the page), `<x-index::card>`, `<x-index::link-card title href description>`, `<x-index::steps>` around an ordered list, `<x-index::file-tree>` around a nested list (a name ending in `/` is a folder) and `<x-index::table :columns :rows>`. Leave blank lines inside the tags so the Markdown between them renders.
 
 ### 5. Style with a kit
 

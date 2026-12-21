@@ -33,9 +33,9 @@ The default kit uses Tailwind and Alpine and needs nothing else. The standalone 
 
 ## The Flux kit
 
-`'kit' => 'flux'` renders the sidebar, callouts, banners, badges, version menu, props table, playground, page actions and search button with [Flux](https://fluxui.dev) components. It needs `livewire/flux` and a layout that loads Flux's styles and scripts, so use it with your app's layout rather than the standalone one.
+`'kit' => 'flux'` renders the sidebar, breadcrumbs, callouts, banners, badges, cards, link cards, tables, version menu, props table, playground, page actions and search button with [Flux](https://fluxui.dev) components. It needs `livewire/flux` and a layout that loads Flux's styles and scripts, so use it with your app's layout rather than the standalone one.
 
-Accordions are part of Flux Pro, so `::: details` uses Flux's accordion only when it is installed and the default disclosure otherwise. Components Flux has no counterpart for, such as the table of contents, the pager and the search dialog, use the default kit.
+Accordions are part of Flux Pro, so `::: details` uses Flux's accordion only when it is installed and the default disclosure otherwise. Components Flux has no counterpart for, such as the table of contents, the pager, steps, file trees and the search dialog, use the default kit. So do tabs and code groups: Flux's tabs are part of Flux Pro, and code groups need the default tabs to sync the reader's choice.
 
 ## Your own kit
 
@@ -51,10 +51,15 @@ This writes a view per component to `resources/views/vendor/index/kits/mary/`. E
 |---|---|
 | `badge` | slot |
 | `banner` | `status`, `href` |
+| `breadcrumbs` | `items`: a list of `label` and an optional `href`; the last is the current page |
 | `callout` | `variant`, `title`, slot |
+| `card` | `title`, slot |
 | `code` | `title`, `language`, slot |
+| `code-group` | slot of `tab` panels |
 | `details` | `title`, slot |
 | `example` | `preview`, `static`, slot |
+| `file-tree` | `entries`: a list of `name`, `directory`, `comment`, `highlighted`, `children`, read from the slot's nested list |
+| `link-card` | `title`, `href`, `description` or slot |
 | `nav.group` | `label`, `collapsible`, `open`, `href`, `title`, `badge`, `current`, slot |
 | `nav.item` | `href`, `badge`, `external`, `current`, slot |
 | `nav.tabs` | `tabs`: a list of `label`, `href`, `current` |
@@ -66,7 +71,11 @@ This writes a view per component to `resources/views/vendor/index/kits/mary/`. E
 | `search` | `project`, `query`, `results` |
 | `search-trigger` | |
 | `sidebar` | `project`, `navigation`, `url`, `current` |
+| `steps` | slot holding an ordered list |
+| `tab` | `label`, slot |
+| `table` | `columns`, `rows` |
+| `tabs` | `sync`, slot of `tab` panels |
 | `toc` | `headings` |
 | `version-switcher` | `versions`, `current` |
 
-Keep the `data-` attributes the default views set, such as `data-variant` on callouts and `data-current` on the current page: tests and styles rely on them. `index:check` fails when a project names a kit that doesn't exist.
+Keep the `data-` attributes the default views set, such as `data-variant` on callouts and `data-current` on the current page: tests and styles rely on them. A kit's `tab` must register its panel with `app(\Onelegdev\Index\Kits\Tabs::class)->add($label)`, and its `tabs` must take them with `take()`, as the default views do. `index:check` fails when a project names a kit that doesn't exist.
