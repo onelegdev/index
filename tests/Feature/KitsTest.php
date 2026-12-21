@@ -63,6 +63,7 @@ it('renders the same fixture with the Flux kit', function () {
         ->toContain('data-variant="tip"')
         ->toContain('data-flux-navlist')
         ->toContain('data-flux-menu')
+        ->toContain('data-flux-modal', 'data-modal="index-search"', 'wire:model.live.debounce.200ms="query"')
         ->toContain('data-version="2.x"')
         ->toContain('data-status="maintained"')
         ->toContain('Publish the config with');
