@@ -268,7 +268,7 @@ onelegdev/index
 └── workbench/                         serves docs/ and the fixture projects
 ```
 
-`src/Testing/` (example assertions for package test suites) is planned but not built; see [todo.md](todo.md). There is no `GitSource`: `index:pull` stores git refs on the storage disk through `Delivery/Puller`, and both remote drivers read through `DiskSource`.
+There is no `GitSource`: `index:pull` stores git refs on the storage disk through `Delivery/Puller`, and both remote drivers read through `DiskSource`.
 
 ### Removed from the skeleton (M0)
 
