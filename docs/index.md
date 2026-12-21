@@ -19,7 +19,7 @@ Write Markdown files in a folder, point Index at the folder, and every file beco
 - **Live code.** Blade and Livewire examples run beside their source, props playgrounds let readers try a component, and older versions show static snapshots.
 - **Kits.** Every component renders through a kit: the default Tailwind kit, Flux, or one of your own.
 - **Search.** A ⌘K dialog searches the reader's version, with no service to run.
-- **Agents.** Every page has a Markdown twin, and every version an `llms.txt`.
+- **Agents.** Every page has a Markdown twin, every version an `llms.txt`, and an optional MCP server searches and reads them.
 - **Many projects.** One docs site can serve many packages, published from their own repositories or pulled from git.
 - **Live reload.** In local development a page reloads itself when you save a docs file.
 
