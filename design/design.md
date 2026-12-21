@@ -405,14 +405,14 @@ Index's views never call a UI library directly. They use semantic components wit
 | `version-switcher` | Alpine menu | `flux:dropdown` + `flux:menu` |
 | `card`, `link-card` | Tailwind | `flux:card` |
 | `props-table`, `table` | Tailwind | `flux:table` |
-| `search` | Dialog with results list | `flux:modal`; `flux:command` when installed |
+| `search` | Dialog with results list | `flux:modal` around the default results list |
 | `tabs`, `tab`, `code-group` | Alpine tabs | Default views |
 | `details` | `<details>` | `flux:accordion` when installed |
 | `toc`, `pager`, `banner`, `example`, `steps`, `file-tree` | Tailwind | Default views in Flux's accent colour |
 
-The Flux kit's search still uses the default dialog; see [todo.md](todo.md).
+Every kit's search shares one combobox (`partials/search-combobox`): the input, the results and the keyboard. A kit only supplies the dialog around it and its `open()` and `close()`. The Flux kit uses a `flux:modal`, which opens natively when a layout leaves out `@fluxScripts`. Flux Pro's command palette filters its items in the browser and has no documented way to show results from the server, so the Flux kit doesn't use it; see [todo.md](todo.md).
 
-Accordion and command palette aren't in Flux's free component set, so the Flux kit checks whether they're installed and falls back to the default kit. Tabs aren't either, and every kit uses the default Alpine tabs for them: code groups sync the reader's choice across the page through those tabs, and a `tab` panel must render the same way as the `tabs` around it. Blade renders a component's slot first, so each `tab` registers its panel and the `tabs` around it take the panels waiting when it renders.
+The accordion isn't in Flux's free component set, so the Flux kit checks whether it's installed and falls back to the default kit. Tabs aren't either, and every kit uses the default Alpine tabs for them: code groups sync the reader's choice across the page through those tabs, and a `tab` panel must render the same way as the `tabs` around it. Blade renders a component's slot first, so each `tab` registers its panel and the `tabs` around it take the panels waiting when it renders.
 
 The standalone layout ships a prebuilt stylesheet (`index-assets`), so the workbench needs no Node build. Inside an app layout, the app's own Tailwind build scans Index's views through an `@source` line that `index:install` prints.
 
