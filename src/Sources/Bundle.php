@@ -7,6 +7,7 @@ namespace Onelegdev\Index\Sources;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Exception;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Onelegdev\Index\Versions\Version;
 use Symfony\Component\Yaml\Exception\ParseException;
@@ -16,6 +17,11 @@ use Symfony\Component\Yaml\Yaml;
  * One version of a project's docs, packed for delivery to a docs site:
  * every file of the version, its example snapshots, and the label and
  * revision it was published as.
+ *
+ * A folder bundle instead holds every version of a project that keeps its
+ * versions as folders: its version is null, each file sits under its
+ * version's label, and $versions holds each version's options. It replaces
+ * all of the project's delivered versions; split() unpacks it.
  *
  * Encoded as gzipped JSON with base64 file contents, so it needs no zip
  * extension and survives any HTTP client or object store.
@@ -27,24 +33,38 @@ final readonly class Bundle
     /** The default largest bundle a docs site reads, unpacked: 32 MiB. */
     public const int MAX_SIZE = 32 * 1024 * 1024;
 
+    /** The options of a version that a folder bundle carries to the docs site. */
+    public const array OPTIONS = ['status', 'security_until', 'aliases'];
+
     /**
-     * @param  array<string, string>  $files  Contents keyed by path relative to the version's docs root
+     * @param  string|null  $version  The label, or null for a folder bundle
+     * @param  array<string, string>  $files  Contents keyed by path relative to the version's docs root, or in a folder bundle to the project's, under each version's label
      * @param  string  $revision  Changes whenever any file changes: a content hash, or the commit of a pulled ref
      * @param  string|null  $ref  The git ref a pulled version came from
+     * @param  array<string, array<string, mixed>>  $versions  A folder bundle's versions: their options keyed by label
      */
     public function __construct(
         public string $project,
-        public string $version,
+        public ?string $version,
         public array $files,
         public string $revision,
         public ?string $ref = null,
         public ?DateTimeImmutable $createdAt = null,
+        public array $versions = [],
     ) {
         foreach (array_keys($files) as $path) {
             self::assertPath((string) $path);
         }
 
-        Version::fromLabel($version, [], 'the bundle');
+        if ($version !== null) {
+            Version::fromLabel($version, [], 'the bundle');
+
+            if ($versions !== []) {
+                throw new InvalidArgumentException('A bundle of one version holds no other versions.');
+            }
+        } else {
+            self::assertVersions($files, $versions);
+        }
 
         if (preg_match('/^[\w.-]{1,64}$/', $revision) !== 1) {
             throw new InvalidArgumentException("The bundle revision [{$revision}] must be up to 64 letters, digits, dots, dashes or underscores.");
@@ -101,7 +121,7 @@ final readonly class Bundle
             'ref' => $this->ref,
             'created_at' => ($this->createdAt ?? new DateTimeImmutable)->format(DateTimeInterface::ATOM),
             'files' => array_map(base64_encode(...), $this->files),
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        ] + ($this->isFolders() ? ['versions' => $this->versions] : []), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 
         return (string) gzencode($json, 6);
     }
@@ -122,10 +142,26 @@ final readonly class Bundle
             throw new InvalidArgumentException('The payload is not an Index bundle of format '.self::FORMAT.'.');
         }
 
-        foreach (['project', 'version', 'revision'] as $key) {
+        foreach (['project', 'revision'] as $key) {
             if (! is_string($data[$key] ?? null)) {
                 throw new InvalidArgumentException("The bundle has no [{$key}].");
             }
+        }
+
+        $versions = $data['versions'] ?? null;
+
+        if (! is_string($data['version'] ?? null) && ! is_array($versions)) {
+            throw new InvalidArgumentException('The bundle has no [version].');
+        }
+
+        $options = [];
+
+        foreach (is_array($versions) ? $versions : [] as $label => $entry) {
+            if (! is_array($entry)) {
+                throw new InvalidArgumentException("The options of version [{$label}] in the bundle must be a map.");
+            }
+
+            $options[(string) $label] = array_combine(array_map(strval(...), array_keys($entry)), $entry);
         }
 
         $files = [];
@@ -148,11 +184,12 @@ final readonly class Bundle
 
         return new self(
             $data['project'],
-            $data['version'],
+            is_string($data['version'] ?? null) ? $data['version'] : null,
             $files,
             $data['revision'],
             is_string($data['ref'] ?? null) ? $data['ref'] : null,
             $createdAt,
+            $options,
         );
     }
 
@@ -198,6 +235,54 @@ final readonly class Bundle
     }
 
     /**
+     * Whether this is a folder bundle, holding every version of a project.
+     */
+    public function isFolders(): bool
+    {
+        return $this->version === null;
+    }
+
+    /**
+     * The version, or a folder bundle's versions, for messages.
+     */
+    public function label(): string
+    {
+        return $this->version ?? implode(', ', array_keys($this->versions));
+    }
+
+    /**
+     * A folder bundle unpacked into one bundle per version, keyed by label;
+     * a bundle of one version as it is. Each version's revision is a hash
+     * of its own files, so a version that didn't change keeps its revision.
+     *
+     * @return array<string, self>
+     */
+    public function split(): array
+    {
+        if ($this->version !== null) {
+            return [$this->version => $this];
+        }
+
+        $bundles = [];
+
+        foreach (array_keys($this->versions) as $label) {
+            $files = [];
+
+            foreach ($this->files as $path => $contents) {
+                if (str_starts_with((string) $path, $label.'/')) {
+                    $files[substr((string) $path, strlen($label) + 1)] = $contents;
+                }
+            }
+
+            ksort($files, SORT_STRING);
+
+            $bundles[$label] = new self($this->project, $label, $files, self::hash($files), $this->ref, $this->createdAt);
+        }
+
+        return $bundles;
+    }
+
+    /**
      * Whether the docs.yaml at the bundle's root declares version folders,
      * so the bundle holds several versions instead of one. A docs.yaml that
      * can't be read declares nothing here: the loader reports it.
@@ -215,6 +300,42 @@ final readonly class Bundle
         }
 
         return is_array($data) && ($data['versions'] ?? null) !== null;
+    }
+
+    /**
+     * A folder bundle names at least one version, with options a docs site
+     * can read, and keeps every file under one of their labels.
+     *
+     * @param  array<string, string>  $files
+     * @param  array<string, array<string, mixed>>  $versions
+     */
+    private static function assertVersions(array $files, array $versions): void
+    {
+        if ($versions === []) {
+            throw new InvalidArgumentException('A bundle without a version must name the versions it holds.');
+        }
+
+        foreach ($versions as $label => $options) {
+            $label = (string) $label;
+
+            foreach (array_keys($options) as $key) {
+                if (! in_array($key, self::OPTIONS, true)) {
+                    throw new InvalidArgumentException("Unknown option [{$key}] for version [{$label}] in the bundle. Known options: ".implode(', ', self::OPTIONS).'.');
+                }
+            }
+
+            Version::fromLabel($label, $options, 'the bundle');
+
+            if (str_contains($label, '/')) {
+                throw new InvalidArgumentException("The bundle version [{$label}] must be a folder name.");
+            }
+        }
+
+        foreach (array_keys($files) as $path) {
+            if (! isset($versions[Str::before((string) $path, '/')]) || ! str_contains((string) $path, '/')) {
+                throw new InvalidArgumentException("The bundle file [{$path}] is in none of the bundle's versions.");
+            }
+        }
     }
 
     /**

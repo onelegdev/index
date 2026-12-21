@@ -4,7 +4,7 @@ description: Publish docs from a package's CI or pull them from git into a docs 
 
 # Delivering docs
 
-A package keeps its docs next to its code, one branch per version. A docs site, a separate Laravel app, serves many such packages. Docs get there in one of two ways:
+A package keeps its docs next to its code, one branch per version, or every version as a folder on one branch. A docs site, a separate Laravel app, serves many such packages. Docs get there in one of two ways:
 
 - **Push.** The package's CI runs `php artisan index:publish`, which bundles the docs and example snapshots and sends the bundle to the docs site's webhook.
 - **Pull.** The docs site runs `php artisan index:pull`, which fetches the docs folder of configured git refs.
@@ -33,7 +33,7 @@ INDEX_WEBHOOK_SECRET=a-long-random-string
 
 A `disk` project serves the versions it receives, so its config needs no `versions` list. Add one only for options such as `'1.x' => ['status' => 'unmaintained']`.
 
-Each bundle or pulled ref is one version. A delivered project can't declare [version folders](/docs/writing-docs/versions), and the docs site refuses a bundle or a ref whose `docs.yaml` declares `versions`, instead of serving its folders as sections of one version.
+A bundle from a version branch, or a pulled ref, is one version. A bundle from a package that keeps [version folders](/docs/writing-docs/versions) holds them all, and replaces every version of the project (see [version folders on one branch](#version-folders-on-one-branch)). A project keeps one layout: once it has received versions one way, the docs site refuses them the other way. The docs site also refuses a bundle of one version or a pulled ref whose `docs.yaml` declares `versions`, instead of serving its folders as sections of one version. The config of a `disk` or `git` project can't declare version folders, because they come with the delivery.
 
 The webhook listens at `POST /index/webhook` (`index.webhook.path`) once the secret is set. Every request must be signed with the secret, so it needs no session or CSRF token.
 
@@ -123,6 +123,20 @@ vendor/bin/testbench index:publish widgets --disk=s3 --url=https://docs.example.
 ```
 
 The `s3` disk must be configured in the workbench with the bucket's credentials, and `index.storage.path` must match the docs site's.
+
+### Version folders on one branch
+
+A package that maintains only `main` can keep every version as a folder there, declared in `docs/docs.yaml`:
+
+```yaml title="docs/docs.yaml"
+versions:
+  2.x:
+  1.x: { status: maintained }
+```
+
+`index:publish widgets` then sends every folder in one bundle, so it takes no `--label`: the folders name the versions. Their options, `status`, `security_until` and `aliases`, travel with them, and the docs site's config overrides them. The bundle replaces the project's versions on the docs site, so deleting a folder removes its version. A version whose files didn't change keeps its revision.
+
+Only the folder that matches the installed version, or latest when the project sets no `package`, gets fresh snapshots. The others keep the snapshots committed with [`index:snapshot`](/docs/writing-docs/live-code), or show their examples as source, because their code isn't installed.
 
 ## Pull from git
 

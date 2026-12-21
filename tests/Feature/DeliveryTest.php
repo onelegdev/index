@@ -118,6 +118,29 @@ function bundleOf(string $folder, string $project, string $version): Bundle
 }
 
 /**
+ * A bundle of version folders, as `index:publish` builds for a project that
+ * keeps its versions as folders.
+ *
+ * @param  array<string, array<string, string>>  $versions  Each version's files keyed by path, by label
+ * @param  array<string, array<string, mixed>>  $options  Each version's options, by label
+ */
+function foldersOf(string $project, array $versions, array $options = []): Bundle
+{
+    $files = [];
+
+    foreach ($versions as $label => $own) {
+        foreach ($own as $path => $contents) {
+            $files[$label.'/'.$path] = $contents;
+        }
+    }
+
+    return new Bundle($project, null, $files, Bundle::hash($files), versions: array_map(
+        fn (string $label): array => $options[$label] ?? [],
+        array_combine(array_keys($versions), array_keys($versions)),
+    ));
+}
+
+/**
  * @param  array<string, string>  $headers
  */
 function webhook(TestCase $test, string $event, string $body, ?string $signature = null, array $headers = []): TestResponse
@@ -807,6 +830,123 @@ it('tells the publisher what is missing', function (array $options, array $confi
 })->with([
     'nowhere to deliver' => [['project' => 'widgets', '--label' => '2.x'], [], 'Give the docs site\'s webhook with --url'],
     'no secret' => [['project' => 'widgets', '--label' => '2.x', '--url' => 'https://docs.test/index/webhook'], [], 'Set INDEX_WEBHOOK_SECRET'],
-    'version folders' => [['project' => 'versioned', '--label' => '2.x', '--disk' => 'local'], [], 'keeps its versions as folders'],
+    'a label for version folders' => [['project' => 'versioned', '--label' => '2.x', '--disk' => 'local'], [], 'which name them: leave out --label'],
     'no version number' => [['project' => 'widgets', '--label' => 'main', '--disk' => 'local'], [], 'is not a version number'],
 ]);
+
+it('publishes every version folder in one bundle, with fresh snapshots for the installed version only', function () {
+    config(['index.webhook.secret' => 'secret']);
+    $this->withProjects(['widgets' => ['title' => 'Widgets', 'source' => ['driver' => 'path', 'path' => TestCase::fixture('widgets')], 'versions' => 'folders']]);
+
+    Http::fake(['docs.test/*' => Http::response(['message' => 'Stored.'])]);
+
+    // Without a package, the latest version is the one that runs here.
+    $this->artisan('index:publish', ['project' => 'widgets', '--url' => 'https://docs.test/index/webhook'])
+        ->expectsOutputToContain('Captured 3 snapshots of 2.x.')
+        ->expectsOutputToContain('Published Widgets 3.0.0-beta.2, 2.x, 1.3.x, 0.x')
+        ->assertSuccessful();
+
+    $sent = null;
+
+    Http::assertSent(function (ClientRequest $request) use (&$sent): bool {
+        $sent = $request->body();
+
+        return $request->header('X-Index-Event') === ['bundle'];
+    });
+
+    $bundle = Bundle::decode((string) $sent);
+
+    expect($bundle->version)->toBeNull()
+        ->and(array_keys($bundle->versions))->toBe(['3.0.0-beta.2', '2.x', '1.3.x', '0.x'])
+        ->and($bundle->files)->toHaveKeys(['2.x/index.md', '2.x/.snapshots/counter.html', '1.3.x/index.md'])
+        ->and($bundle->files['2.x/.snapshots/counter.html'])->toContain('Clicked 0 times')
+        // A version whose code isn't installed keeps the snapshots committed with it.
+        ->and($bundle->files['1.3.x/.snapshots/button-variants.html'])->toBe(file_get_contents(TestCase::fixture('widgets/1.3.x/.snapshots/button-variants.html')));
+
+    docsSite($this, widgets: ['trusted' => true]);
+
+    webhook($this, 'bundle', (string) $sent)
+        ->assertOk()
+        ->assertJson(['message' => 'Stored Widgets 3.0.0-beta.2, 2.x, 1.3.x, 0.x.', 'versions' => ['3.0.0-beta.2', '2.x', '1.3.x', '0.x']]);
+
+    $this->get('/docs/widgets/components/button')->assertOk()->assertSee('data-index-static', false)->assertSee('Clicked 0 times');
+    $this->get('/docs/widgets/1.3.x')->assertOk();
+    $this->get('/docs/widgets/3.0.0-beta.2')->assertOk();
+});
+
+it('replaces every delivered version with the folders of a new bundle', function () {
+    docsSite($this);
+
+    webhook($this, 'bundle', foldersOf('widgets', ['1.x' => ['index.md' => '# Widgets 1.x'], '2.x' => ['index.md' => '# Widgets 2.x']])->encode())->assertOk();
+
+    $this->get('/docs/widgets/1.x')->assertOk()->assertSee('Widgets 1.x');
+
+    $kept = Index::versions('widgets')->find('2.x');
+    $file = app(BundleStore::class)->versions('widgets')['2.x']['file'];
+
+    webhook($this, 'bundle', foldersOf('widgets', ['2.x' => ['index.md' => '# Widgets 2.x'], '3.x' => ['index.md' => '# Widgets 3.x']])->encode())->assertOk();
+    $this->app->forgetScopedInstances();
+
+    // The deleted folder's version is gone, and the unchanged one kept its file.
+    $this->get('/docs/widgets/1.x')->assertNotFound();
+    $this->get('/docs/widgets')->assertOk()->assertSee('Widgets 3.x');
+    $this->get('/docs/widgets/2.x')->assertOk()->assertSee('Widgets 2.x');
+
+    expect($kept)->not->toBeNull()
+        ->and(app(BundleStore::class)->versions('widgets')['2.x']['file'])->toBe($file);
+
+    Storage::disk('local')->assertExists($file);
+    Storage::disk('local')->assertMissing('index/widgets/1.x');
+});
+
+it('serves the options a bundle of version folders carries, with the config overriding them', function () {
+    docsSite($this, widgets: ['versions' => ['1.x' => ['status' => 'maintained']]]);
+
+    $bundle = foldersOf(
+        'widgets',
+        ['1.x' => ['index.md' => '# Widgets 1.x'], '0.x' => ['index.md' => '# Widgets 0.x'], '2.x' => ['index.md' => '# Widgets 2.x']],
+        ['1.x' => ['status' => 'unmaintained'], '0.x' => ['status' => 'unmaintained'], '2.x' => ['aliases' => ['current']]],
+    );
+
+    webhook($this, 'bundle', $bundle->encode())->assertOk();
+
+    $versions = Index::versions('widgets');
+
+    expect($versions->find('1.x')?->declaredStatus?->value)->toBe('maintained')
+        ->and($versions->find('0.x')?->declaredStatus?->value)->toBe('unmaintained')
+        ->and($versions->alias('current')?->label)->toBe('2.x');
+});
+
+it('keeps one layout for a project, whichever way its versions came first', function () {
+    docsSite($this);
+
+    webhook($this, 'bundle', bundleOf(TestCase::fixture('widgets/2.x'), 'widgets', '2.x')->encode())->assertOk();
+    webhook($this, 'bundle', foldersOf('widgets', ['2.x' => ['index.md' => '# Widgets 2.x']])->encode())
+        ->assertUnprocessable()
+        ->assertJsonPath('message', fn (string $message): bool => str_contains($message, "receives each version from its own branch, such as 2.x, so it can't take a bundle of version folders"));
+
+    webhook($this, 'bundle', foldersOf('gadgets', ['1.x' => ['index.md' => '# Gadgets 1.x']])->encode())->assertOk();
+    webhook($this, 'bundle', bundleOf(TestCase::fixture('widgets/2.x'), 'gadgets', '2.x')->encode())
+        ->assertUnprocessable()
+        ->assertJsonPath('message', fn (string $message): bool => str_contains($message, "receives all its versions at once, as folders, so it can't take 2.x on its own"));
+
+    expect(array_keys(app(BundleStore::class)->versions('gadgets')))->toBe(['1.x']);
+});
+
+it('writes a bundle of version folders into a bucket and asks the docs site to clear the whole project', function () {
+    Storage::fake('s3');
+    config(['index.webhook.secret' => 'secret']);
+    $this->withProjects(['widgets' => ['source' => ['driver' => 'path', 'path' => TestCase::fixture('widgets')], 'versions' => 'folders']]);
+
+    Http::fake(['docs.test/*' => Http::response(['message' => 'Cleared.'])]);
+
+    $this->artisan('index:publish', ['project' => 'widgets', '--disk' => 's3', '--url' => 'https://docs.test/index/webhook'])->assertSuccessful();
+
+    $stored = json_decode((string) Storage::disk('s3')->get('index/widgets/versions.json'), true);
+
+    expect(array_keys($stored))->toBe(['0.x', '1.3.x', '2.x', '3.0.0-beta.2'])
+        ->and(array_column($stored, 'folders'))->toBe([true, true, true, true]);
+
+    Http::assertSent(fn (ClientRequest $request): bool => $request->header('X-Index-Event') === ['clear']
+        && $request->data() === ['project' => 'widgets', 'version' => null]);
+});

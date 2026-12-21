@@ -50,7 +50,7 @@ final class BundleStore
     /** How long a delivery waits for its turn before it gives up. */
     public const int WAIT_SECONDS = 30;
 
-    /** @var array<string, array<string, array{revision: string, file: string, ref: string|null, published_at: string}>> */
+    /** @var array<string, array<string, array{revision: string, file: string, ref: string|null, published_at: string, folders: bool, options: array<string, mixed>}>> */
     private array $versions = [];
 
     /** @var array<string, Bundle> */
@@ -68,7 +68,7 @@ final class BundleStore
     /**
      * The delivered versions of a project, keyed by label.
      *
-     * @return array<string, array{revision: string, file: string, ref: string|null, published_at: string}>
+     * @return array<string, array{revision: string, file: string, ref: string|null, published_at: string, folders: bool, options: array<string, mixed>}>
      */
     public function versions(string $project): array
     {
@@ -83,7 +83,7 @@ final class BundleStore
             $this->store()->forever(self::versionsKey($project), $cached);
         }
 
-        /** @var array<string, array{revision: string, file: string, ref: string|null, published_at: string}> $cached */
+        /** @var array<string, array{revision: string, file: string, ref: string|null, published_at: string, folders: bool, options: array<string, mixed>}> $cached */
         return $this->versions[$project] = $cached;
     }
 
@@ -147,45 +147,86 @@ final class BundleStore
      * Stores a bundle as the current revision of its version. Writing the
      * same revision again only refreshes the caches.
      *
-     * A project keeps one version per bundle, so a bundle whose docs.yaml
-     * declares version folders is refused, whether it was uploaded or
-     * pulled. Otherwise its folders would be served as sections of one
-     * version.
+     * A folder bundle replaces every delivered version of its project with
+     * its own versions, so a version whose folder was deleted is removed.
+     * A version that didn't change keeps its revision and its file.
+     *
+     * A project keeps one layout. A bundle of one version is refused by a
+     * project whose versions came as folders, and the reverse. A bundle of
+     * one version whose docs.yaml declares version folders is refused too,
+     * whether it was uploaded or pulled: otherwise its folders would be
+     * served as sections of one version.
      *
      * @param  string|null  $disk  Another disk than the configured one, as `index:publish --disk` writes
      *
-     * @throws InvalidArgumentException when the bundle declares version folders
+     * @throws InvalidArgumentException when the bundle declares version folders, or its layout isn't the project's
      */
     public function put(Bundle $bundle, ?string $disk = null): void
     {
-        if ($bundle->declaresVersions()) {
-            throw new InvalidArgumentException("The bundle of Index project [{$bundle->project}] {$bundle->version} declares its versions as folders in [docs.yaml], and a delivered version can't hold other versions. Deliver each version from its own branch.");
+        if (! $bundle->isFolders() && $bundle->declaresVersions()) {
+            throw new InvalidArgumentException("The bundle of Index project [{$bundle->project}] {$bundle->version} declares its versions as folders in [docs.yaml], and a delivered version can't hold other versions. Publish every folder at once with index:publish, or deliver each version from its own branch.");
         }
 
         $filesystem = $this->disk($disk);
 
         $this->locked($bundle->project, function () use ($bundle, $filesystem): void {
             $versions = $this->readVersions($filesystem, $bundle->project);
-            $previous = $versions[$bundle->version] ?? null;
-            $file = $this->root($bundle->project).'/'.$bundle->version.'/'.$bundle->revision.'.bundle';
+            $this->assertLayout($bundle, $versions);
 
-            $filesystem->put($file, $bundle->encode());
+            $previous = $versions;
+            $published = (new DateTimeImmutable)->format(DateTimeInterface::ATOM);
 
-            $versions[$bundle->version] = [
-                'revision' => $bundle->revision,
-                'file' => $file,
-                'ref' => $bundle->ref,
-                'published_at' => (new DateTimeImmutable)->format(DateTimeInterface::ATOM),
-            ];
+            if ($bundle->isFolders()) {
+                $versions = [];
+            }
+
+            foreach ($bundle->split() as $label => $part) {
+                $file = $this->root($bundle->project).'/'.$label.'/'.$part->revision.'.bundle';
+
+                if (! $bundle->isFolders() || ($previous[$label]['file'] ?? null) !== $file) {
+                    $filesystem->put($file, $part->encode());
+                }
+
+                $versions[$label] = [
+                    'revision' => $part->revision,
+                    'file' => $file,
+                    'ref' => $part->ref,
+                    'published_at' => $published,
+                    'folders' => $bundle->isFolders(),
+                    'options' => $bundle->versions[$label] ?? [],
+                ];
+            }
 
             $this->writeVersions($filesystem, $bundle->project, $versions);
 
-            if ($previous !== null && $previous['file'] !== $file) {
-                $filesystem->delete($previous['file']);
+            foreach ($previous as $label => $entry) {
+                if (! isset($versions[$label])) {
+                    $filesystem->deleteDirectory($this->root($bundle->project).'/'.$label);
+                } elseif ($entry['file'] !== $versions[$label]['file']) {
+                    $filesystem->delete($entry['file']);
+                }
             }
         });
 
         $this->forget($bundle->project, $bundle->version);
+    }
+
+    /**
+     * @param  array<string, array{revision: string, file: string, ref: string|null, published_at: string, folders: bool, options: array<string, mixed>}>  $versions
+     */
+    private function assertLayout(Bundle $bundle, array $versions): void
+    {
+        foreach ($versions as $label => $entry) {
+            if ($entry['folders'] === $bundle->isFolders()) {
+                continue;
+            }
+
+            $where = $this->root($bundle->project);
+
+            throw new InvalidArgumentException($bundle->isFolders()
+                ? "Index project [{$bundle->project}] receives each version from its own branch, such as {$label}, so it can't take a bundle of version folders. A project keeps one layout: to change it, delete [{$where}] from the storage disk first."
+                : "Index project [{$bundle->project}] receives all its versions at once, as folders, so it can't take {$bundle->version} on its own. A project keeps one layout: to change it, delete [{$where}] from the storage disk first.");
+        }
     }
 
     /**
@@ -288,7 +329,7 @@ final class BundleStore
     }
 
     /**
-     * @return array<string, array{revision: string, file: string, ref: string|null, published_at: string}>
+     * @return array<string, array{revision: string, file: string, ref: string|null, published_at: string, folders: bool, options: array<string, mixed>}>
      */
     private function readVersions(Filesystem $filesystem, string $project): array
     {
@@ -303,6 +344,8 @@ final class BundleStore
                     'file' => $entry['file'],
                     'ref' => is_string($entry['ref'] ?? null) ? $entry['ref'] : null,
                     'published_at' => is_string($entry['published_at'] ?? null) ? $entry['published_at'] : '',
+                    'folders' => ($entry['folders'] ?? false) === true,
+                    'options' => is_array($entry['options'] ?? null) ? array_combine(array_map(strval(...), array_keys($entry['options'])), $entry['options']) : [],
                 ];
             }
         }
@@ -311,7 +354,7 @@ final class BundleStore
     }
 
     /**
-     * @param  array<string, array{revision: string, file: string, ref: string|null, published_at: string}>  $versions
+     * @param  array<string, array{revision: string, file: string, ref: string|null, published_at: string, folders: bool, options: array<string, mixed>}>  $versions
      */
     private function writeVersions(Filesystem $filesystem, string $project, array $versions): void
     {
@@ -400,6 +443,7 @@ final class BundleStore
      */
     private function cache(Bundle $bundle): void
     {
+        $version = $bundle->version ?? throw new InvalidArgumentException("The storage disk holds a bundle of version folders for Index project [{$bundle->project}] where one version belongs: deliver it again.");
         $chunks = [];
         $batch = [];
         $size = 0;
@@ -410,7 +454,7 @@ final class BundleStore
             $chunks[$path] = count($pieces);
 
             foreach ($pieces as $chunk => $piece) {
-                $batch[self::chunkKey($bundle->project, $bundle->version, $bundle->revision, $path, $chunk)] = $piece;
+                $batch[self::chunkKey($bundle->project, $version, $bundle->revision, $path, $chunk)] = $piece;
                 $size += strlen(is_string($piece) ? $piece : $piece['base64']);
 
                 if ($size >= 4 * Chunked::CHUNK_BYTES) {
@@ -426,9 +470,9 @@ final class BundleStore
         }
 
         // Plain arrays, because the cache store may refuse to unserialize objects.
-        Chunked::put($this->store(), self::bundleKey($bundle->project, $bundle->version), ['revision' => $bundle->revision, 'chunks' => $chunks]);
+        Chunked::put($this->store(), self::bundleKey($bundle->project, $version), ['revision' => $bundle->revision, 'chunks' => $chunks]);
 
-        $this->chunks[$bundle->project.'|'.$bundle->version.'|'.$bundle->revision] = $chunks;
+        $this->chunks[$bundle->project.'|'.$version.'|'.$bundle->revision] = $chunks;
     }
 
     /**

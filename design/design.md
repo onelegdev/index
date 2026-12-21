@@ -136,7 +136,7 @@ Docs live where each version's code lives.
 
 The difference ends at delivery. Push and pull both write each version to the storage disk as a folder, so the docs site reads A and B the same way.
 
-**Folders in a package repo.** A package that maintains only `main` can keep every version as a folder there instead, declared with `versions: folders` in `docs.yaml` (§5). `index:publish` then delivers all folders in one bundle, and that bundle replaces the project's versions on the docs site, so deleting a folder removes its version. Only the folder that matches the installed version runs examples live. The others show source, because their code is never installed, unless they were frozen with `index:snapshot` (below). This mode uses A's loader and is not built yet ([D6](decisions.md#d6--version-folders-in-a-package-repo)).
+**Folders in a package repo.** A package that maintains only `main` can keep every version as a folder there instead, declared with `versions: folders` in `docs.yaml` (§5). `index:publish` then delivers all folders in one bundle, and that bundle replaces the project's versions on the docs site, so deleting a folder removes its version. Only the folder that matches the installed version runs examples live and gets fresh snapshots. The others show source, because their code is never installed, unless they were frozen with `index:snapshot` (below). Each folder's options from `docs.yaml` (status, security date, aliases) travel with the bundle, and the docs site's config overrides them. This mode uses A's loader ([D6](decisions.md#d6--version-folders-in-a-package-repo)).
 
 ### Snapshots for older versions
 

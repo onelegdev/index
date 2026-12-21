@@ -38,7 +38,7 @@ A package that keeps its docs in its own repository declares the same thing in t
 versions: folders
 ```
 
-The workbench preview and `index:snapshot` read version folders this way. `index:publish` doesn't bundle them yet, and a docs site refuses a bundle or a pulled ref that declares them, so a package that delivers to a docs site keeps one version per branch, as described under [delivering docs](/docs/serving/delivering-docs).
+The workbench preview and `index:snapshot` read version folders this way, and `index:publish` sends them all to a docs site in one bundle, as described under [delivering docs](/docs/serving/delivering-docs#version-folders-on-one-branch). `index:pull` takes one version per ref, so a pulled ref can't declare them.
 
 ### Options
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Onelegdev\Index\Sources;
 
 use Closure;
+use InvalidArgumentException;
 
 /**
  * The files of one delivered version, read only when they're asked for.
@@ -36,7 +37,7 @@ final class BundleFiles
     {
         return new self(
             $bundle->project,
-            $bundle->version,
+            $bundle->version ?? throw new InvalidArgumentException('A bundle of version folders has no files of one version: split it first.'),
             $bundle->revision,
             fn (): array => array_map(strval(...), array_keys($bundle->files)),
             fn (string $path): ?string => $bundle->files[$path] ?? null,

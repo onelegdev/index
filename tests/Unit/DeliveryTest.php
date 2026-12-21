@@ -23,6 +23,30 @@ it('packs a docs folder into a bundle and back', function () {
         ->and($decoded->files)->toHaveKeys(['index.md', 'examples/counter.blade.php', '.snapshots/extra.html']);
 });
 
+it('packs version folders into one bundle and splits it into one bundle per version', function () {
+    $files = ['1.x/index.md' => '# One', '2.x/index.md' => '# Two', '2.x/02-components/button.md' => '# Button'];
+    $bundle = Bundle::decode((new Bundle('widgets', null, $files, Bundle::hash($files), versions: ['1.x' => ['status' => 'unmaintained'], '2.x' => []]))->encode());
+    $parts = $bundle->split();
+
+    expect($bundle->isFolders())->toBeTrue()
+        ->and($bundle->label())->toBe('1.x, 2.x')
+        ->and($bundle->versions)->toBe(['1.x' => ['status' => 'unmaintained'], '2.x' => []])
+        ->and(array_keys($parts))->toBe(['1.x', '2.x'])
+        ->and($parts['2.x']->version)->toBe('2.x')
+        ->and($parts['2.x']->files)->toBe(['02-components/button.md' => '# Button', 'index.md' => '# Two'])
+        ->and($parts['2.x']->revision)->toBe(Bundle::hash(['index.md' => '# Two', '02-components/button.md' => '# Button']));
+});
+
+it('refuses a bundle of version folders that is not one', function (array $files, array $versions, string $message) {
+    expect(fn () => new Bundle('widgets', null, $files, 'abc', versions: $versions))->toThrow(InvalidArgumentException::class, $message);
+})->with([
+    'no versions' => [['1.x/index.md' => 'x'], [], 'must name the versions it holds'],
+    'a file outside the versions' => [['1.x/index.md' => 'x', 'docs.yaml' => 'x'], ['1.x' => []], 'is in none of the bundle\'s versions'],
+    'a folder of no version' => [['3.x/index.md' => 'x'], ['1.x' => []], 'is in none of the bundle\'s versions'],
+    'an unknown option' => [['1.x/index.md' => 'x'], ['1.x' => ['path' => 'v1']], 'Unknown option [path]'],
+    'a label that is no version' => [['main/index.md' => 'x'], ['main' => []], 'is not a version number'],
+]);
+
 it('gives a bundle a revision that changes with its contents', function () {
     $files = ['index.md' => '# Home'];
 

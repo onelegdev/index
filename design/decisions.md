@@ -89,7 +89,7 @@ Should a package be able to keep every version as a folder on one branch instead
 - publish and check need tests in both modes.
 
 *Recommend:* support it after branch publishing in M6. Declare the mode, and never mix modes within a project.
-*Status:* not built yet. `index:publish` refuses a project that keeps its versions as folders. A docs site refuses a bundle or a pulled ref whose `docs.yaml` declares `versions`, and a `disk` or `git` project whose config declares version folders is invalid.
+*Status:* built. `index:publish` sends a project that keeps its versions as folders as one folder bundle: no version label, each file under its version's label, and each version's `status`, `security_until` and `aliases`. Only the version that `ExampleResolver::liveVersion()` picks gets fresh snapshots; the others keep their committed `.snapshots/`. The bundle store splits it into one stored bundle per version, each revised by a hash of its own files, and replaces the project's versions with them, so a removed folder removes its version and an unchanged one keeps its file. Each entry in `versions.json` records whether it came as folders, and a project refuses deliveries of the other layout, so modes never mix. Delivered options sit under the config's. A bundle of one version or a pulled ref whose `docs.yaml` declares `versions` is still refused, and so is a `disk` or `git` project whose config declares version folders: the layout comes with the delivery. Pulling version folders from one ref isn't supported.
 
 ## Settled risks
 

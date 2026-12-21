@@ -76,7 +76,7 @@ Use this skill when a Laravel app or package documents itself with `onelegdev/in
 
 - In a package: require `onelegdev/index` as a dev dependency, keep docs in `docs/`, set `workbench.start: '/docs'` in `testbench.yaml` and run `composer serve`.
 - On the docs site: set `INDEX_DISK` (`local`, or a bucket on Laravel Cloud or behind a load balancer) and `INDEX_WEBHOOK_SECRET`, and add a project with `'source' => ['driver' => 'disk']`. The webhook listens at `POST /index/webhook`.
-- In the package's CI, with the same secret: `vendor/bin/testbench index:publish {project} --url=https://docs.example.com/index/webhook`. The label comes from `--label`, the `branch-alias` in `composer.json`, a version-named branch or a tag. `--disk=s3` writes into the site's bucket instead of uploading.
+- In the package's CI, with the same secret: `vendor/bin/testbench index:publish {project} --url=https://docs.example.com/index/webhook`. The label comes from `--label`, the `branch-alias` in `composer.json`, a version-named branch or a tag. `--disk=s3` writes into the site's bucket instead of uploading. A package that keeps `versions: folders` (or a map of labels to options) in `docs/docs.yaml` publishes every folder in one bundle, without `--label`; it replaces the project's versions on the docs site, and only the installed version gets fresh snapshots.
 - Or pull: a project with `'source' => ['driver' => 'git', 'url' => '…', 'path' => 'docs']` and `versions` mapping labels to `ref`s, fetched by `php artisan index:pull {project?} --ref=`. GitHub push webhooks to the same URL queue a pull, on `index.queue.connection` and `index.queue.queue` (`INDEX_QUEUE_CONNECTION`, `INDEX_QUEUE`) when set; that connection's `retry_after` should exceed the job's 600-second timeout.
 - To act when delivered docs change (notify, reindex an external search), listen for `Onelegdev\Index\Events\CachesCleared` (`project`, `version` or `null` for all). It fires after a stored bundle, a `clear` request, a pull that changed something, `index:snapshot` and `index:clear`, never on `index:cache`. Use a queued listener for slow work.
 
@@ -98,4 +98,5 @@ Use this skill when a Laravel app or package documents itself with `onelegdev/in
 - Naming a folder like a version and expecting it to become one without declaring `versions`.
 - Using `main` or other branch names as version labels; map them with `ref` or a Composer `branch-alias`.
 - Setting `trusted` on docs whose authors you don't trust; trusted docs run PHP on the server.
-- Running `index:publish` for a package that keeps versions as folders; publishing is per version branch.
+- Passing `--label` to `index:publish` for a package that keeps versions as folders; the folders name the versions.
+- Delivering one project both ways; a project that received a bundle of version folders refuses a single version, and the reverse.
