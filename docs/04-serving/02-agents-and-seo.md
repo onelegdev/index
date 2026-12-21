@@ -31,6 +31,25 @@ Latest serves both at the project's root, such as `/docs/widgets/llms.txt`. Othe
 
 The top of each page has a Copy page button, which copies the page's Markdown, and a menu to view the Markdown or open the page in Claude or ChatGPT.
 
+## MCP server
+
+With [`laravel/mcp`](https://laravel.com/docs/mcp) installed, Index offers an MCP server that agents can connect to. It has two tools:
+
+- `search-docs` searches one version of a project, latest unless the agent names another, and returns each matching section's page, heading, URL and the text around the match.
+- `read-page` returns a page's Markdown, as its `.md` URL does, from the page's URL or its path below the project.
+
+Index registers no route for it. Add it to `routes/ai.php`, over HTTP, locally for agents on the same machine, or both:
+
+```php
+use Laravel\Mcp\Facades\Mcp;
+use Onelegdev\Index\Mcp\DocsServer;
+
+Mcp::web('mcp/docs', DocsServer::class);
+Mcp::local('docs', DocsServer::class);
+```
+
+The server's route runs none of the project's `middleware`, so add authentication or `throttle` to it yourself, such as `->middleware('auth:sanctum')`. Every call asks the [`viewIndex` gate](/docs/getting-started/configuration#access), and the tools list only the projects the reader may see. Searches count against the same `index-search` rate limiter as the search dialog.
+
 ## Search engines
 
 - **Canonical URLs.** A page in an older or upcoming version names the same page in latest, at its unversioned URL, as its canonical URL. Without such a page in latest, the page is its own canonical URL. The standalone layout adds a `<link rel="canonical">`, and every page also sends it in a `Link` header, so app layouts without a head stack are covered.

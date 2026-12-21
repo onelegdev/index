@@ -19,7 +19,7 @@ Index is a Livewire-native documentation engine. It renders Markdown docs inside
 - **Live code.** Examples run beside their highlighted source, props playgrounds let readers try a component, and older versions show static snapshots.
 - **Versions.** `0.x`, `1.3.x`, `2.x` and `3.0.0-beta.2` side by side, ordered as Composer orders them, with banners, aliases and a version menu that keeps the reader on the same page.
 - **Kits.** Every component renders through the default Tailwind kit, Flux, or a kit of your own.
-- **Search and agents.** A ⌘K search with no service to run, a Markdown twin of every page, `llms.txt` and sitemaps.
+- **Search and agents.** A ⌘K search with no service to run, a Markdown twin of every page, `llms.txt`, sitemaps and an optional MCP server.
 - **Docs sites.** Packages publish their docs from CI to a docs site that serves many projects, or the site pulls them from git.
 
 Index requires PHP 8.3+, Laravel 12 or 13 and Livewire 4.

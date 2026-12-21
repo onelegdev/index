@@ -3,7 +3,7 @@ name: index-development
 description: >
   Add, write and serve Markdown documentation with the Index package (onelegdev/index) in a Laravel app
   or package: projects in config/index.php, pages and navigation, versions, live Blade and Livewire
-  examples, playgrounds, kits, search, llms.txt and delivering docs from a package's CI to a docs site.
+  examples, playgrounds, kits, search, llms.txt, the MCP server and delivering docs from a package's CI to a docs site.
 license: MIT
 metadata:
   author: Oneleggedswede
@@ -38,6 +38,7 @@ Use this skill when a Laravel app or package documents itself with `onelegdev/in
 - Link to pages with `Onelegdev\Index\Facades\Index::url('handbook', 'getting-started/installation', '1.x')`; the version is optional. Routes are named `index.{project}.*`.
 - Restrict access with a `viewIndex` gate: `Gate::define('viewIndex', fn (?User $user, Project $project, ?Version $version) => ...)`. Keep `$user` nullable.
 - Search and the webhook are rate limited by the named limiters `index-search` (120 a minute per user or IP) and `index-webhook` (10 refused requests a minute per IP); redefine them with `RateLimiter::for()`. Throttle pages through the project's `middleware`.
+- With `laravel/mcp` installed, register the docs MCP server in `routes/ai.php`: `Mcp::web('mcp/docs', \Onelegdev\Index\Mcp\DocsServer::class)` or `Mcp::local('docs', ...)`. Its tools are `search-docs` and `read-page`; every call asks the `viewIndex` gate, and searches count against `index-search`. Its route runs none of the project's middleware, so add auth or `throttle` to it.
 
 ### 2. Write pages
 

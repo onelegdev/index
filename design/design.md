@@ -516,7 +516,7 @@ This repository uses the same path: Index's own `docs/` folder is what `composer
 ## §11 Search and agent outputs
 
 - **Search.** `index:cache` splits pages at their headings into a per-version index, with each section's words already normalized, so a query only compares strings. A Livewire ⌘K dialog queries it on the server through a `SearchDriver` contract. The default `local` driver needs no service; a Scout driver can add Meilisearch, Typesense or Algolia later.
-- **Agents.** Every project and version serves `llms.txt`, `llms-full.txt` and a `.md` twin of each page (also for `Accept: text/markdown`), with live examples replaced by their source. These text outputs send an `ETag` of their content and answer `If-None-Match` with `304` after the `viewIndex` gate; they stay private, because `llms.txt` and sitemaps depend on the reader. Page actions offer Copy page and Open in Claude or ChatGPT. An optional `laravel/mcp` server exposes `search-docs` and `read-page` tools.
+- **Agents.** Every project and version serves `llms.txt`, `llms-full.txt` and a `.md` twin of each page (also for `Accept: text/markdown`), with live examples replaced by their source. These text outputs send an `ETag` of their content and answer `If-None-Match` with `304` after the `viewIndex` gate; they stay private, because `llms.txt` and sitemaps depend on the reader. Page actions offer Copy page and Open in Claude or ChatGPT. An optional `laravel/mcp` server, `DocsServer`, exposes `search-docs` and `read-page` tools; the app registers it in `routes/ai.php`, and every call asks the `viewIndex` gate.
 - **SEO.** Canonical URLs point at the unversioned latest page, sitemaps are generated per project, and unmaintained versions get `noindex`.
 
 ## §12 Commands

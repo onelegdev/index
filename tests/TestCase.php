@@ -6,6 +6,7 @@ namespace Onelegdev\Index\Tests;
 
 use Flux\FluxServiceProvider;
 use Illuminate\Support\Facades\Blade;
+use Laravel\Mcp\Server\McpServiceProvider;
 use Livewire\LivewireServiceProvider;
 use Onelegdev\Index\IndexServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
@@ -25,6 +26,7 @@ abstract class TestCase extends Orchestra
         return [
             LivewireServiceProvider::class,
             FluxServiceProvider::class,
+            McpServiceProvider::class,
             IndexServiceProvider::class,
         ];
     }
