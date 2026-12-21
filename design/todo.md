@@ -15,7 +15,7 @@ Last checked against the code on 21 December 2026 (open work first listed on 16 
 - [x] `::: code-group` (§5).
 - [x] The Flux kit's search in a `flux:modal` (§7).
 - [x] `flux:command` for the Flux kit's search, when Flux Pro is installed (§7). Blocked: the command palette filters its items in the browser, and its documentation shows no way to turn that off or to give an item an `href`, so it can't show Index's server-side results yet. Needs Flux Pro to test.
-- [ ] Folder bundles in `index:publish` ([D6](decisions.md#d6--version-folders-in-a-package-repo)), deferred in M6 and M7.
+- [x] Folder bundles in `index:publish` ([D6](decisions.md#d6--version-folders-in-a-package-repo)), deferred in M6 and M7.
 - [ ] The `laravel/mcp` server with `search-docs` and `read-page` tools (§11), deferred in M5.
 
 ## Open decisions

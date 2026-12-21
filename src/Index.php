@@ -162,12 +162,19 @@ class Index
     {
         if ($project->isDelivered()) {
             $options = is_array($project->versions) ? $project->versions : [];
+            $delivered = $this->bundles()->versions($project->handle);
             $where = "config index.projects.{$project->handle}";
 
             // Built from the labels themselves, because PHP would keep a label
-            // such as `2` as an integer key of a declaration.
+            // such as `2` as an integer key of a declaration. Versions that
+            // came as folders bring their options from docs.yaml, and the
+            // config overrides them.
             return VersionSet::resolve(array_map(
-                fn (string $label): Version => Version::fromLabel($label, is_array($options[$label] ?? null) ? $options[$label] : [], $where),
+                fn (string $label): Version => Version::fromLabel(
+                    $label,
+                    [...($delivered[$label]['options'] ?? []), ...(is_array($options[$label] ?? null) ? $options[$label] : [])],
+                    $where,
+                ),
                 $project->source->folders(),
             ), $project->default, Date::now(), $where);
         }

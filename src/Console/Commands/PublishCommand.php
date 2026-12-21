@@ -16,11 +16,13 @@ use InvalidArgumentException;
 use Onelegdev\Index\Delivery\Signature;
 use Onelegdev\Index\Delivery\VersionLabel;
 use Onelegdev\Index\Examples\ExampleRepository;
+use Onelegdev\Index\Examples\ExampleResolver;
 use Onelegdev\Index\Examples\Snapshotter;
 use Onelegdev\Index\Index;
 use Onelegdev\Index\Projects\Project;
 use Onelegdev\Index\Sources\Bundle;
 use Onelegdev\Index\Sources\BundleStore;
+use Onelegdev\Index\Versions\VersionSet;
 use Psr\Http\Message\RequestInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Throwable;
@@ -30,13 +32,13 @@ final class PublishCommand extends Command
 {
     protected $signature = 'index:publish
         {project : The project handle, on this app and on the docs site}
-        {--label= : The version to publish as, such as 1.x; read from composer.json\'s branch alias, the branch or the tag when left out}
+        {--label= : The version to publish as, such as 1.x; read from composer.json\'s branch alias, the branch or the tag when left out. Not for a project that keeps its versions as folders}
         {--url= : The docs site\'s webhook URL, to upload the bundle to or, with --disk, to call afterwards}
         {--disk= : A filesystem disk that the docs site reads, such as a bucket, to write the bundle into}';
 
-    protected $description = 'Bundle this version\'s docs and example snapshots, and deliver them to a docs site';
+    protected $description = 'Bundle this version\'s docs and example snapshots, or every version folder, and deliver them to a docs site';
 
-    public function handle(Index $index, Snapshotter $snapshotter, BundleStore $store, Http $http, Process $process): int
+    public function handle(Index $index, Snapshotter $snapshotter, ExampleResolver $examples, BundleStore $store, Http $http, Process $process): int
     {
         $url = $this->stringOption('url');
         $disk = $this->stringOption('disk');
@@ -58,19 +60,25 @@ final class PublishCommand extends Command
         try {
             $project = $index->project((string) $this->argument('project'));
 
-            if ($index->versions($project)->isVersioned()) {
-                throw new InvalidArgumentException("Index project [{$project->handle}] keeps its versions as folders. Publishing every folder in one bundle isn't supported yet: publish from each version's branch.");
-            }
+            $versions = $index->versions($project);
 
-            $label = $this->stringOption('label') ?? VersionLabel::resolve($this->composer(), $this->branch($process), $this->tag($process));
-            $bundle = $this->bundle($index, $snapshotter, $project, $label);
+            if ($versions->isVersioned()) {
+                if ($this->stringOption('label') !== null) {
+                    throw new InvalidArgumentException("Index project [{$project->handle}] keeps its versions as folders, which name them: leave out --label.");
+                }
+
+                $bundle = $this->folders($index, $snapshotter, $examples, $project, $versions);
+            } else {
+                $label = $this->stringOption('label') ?? VersionLabel::resolve($this->composer(), $this->branch($process), $this->tag($process));
+                $bundle = $this->bundle($index, $snapshotter, $project, $label);
+            }
         } catch (Throwable $e) {
             $this->components->error($e->getMessage());
 
             return self::FAILURE;
         }
 
-        $summary = sprintf('%s %s (%d %s, revision %s)', $project->title, $bundle->version, count($bundle->files), Str::plural('file', count($bundle->files)), substr($bundle->revision, 0, 12));
+        $summary = sprintf('%s %s (%d %s, revision %s)', $project->title, $bundle->label(), count($bundle->files), Str::plural('file', count($bundle->files)), substr($bundle->revision, 0, 12));
 
         try {
             if ($disk !== null) {
@@ -130,6 +138,63 @@ final class PublishCommand extends Command
         ksort($files, SORT_STRING);
 
         return new Bundle($project->handle, $label, $files, Bundle::hash($files), null, new DateTimeImmutable);
+    }
+
+    /**
+     * Every version folder in one bundle, each under its label. The folder
+     * of the installed version gets fresh snapshots in place of committed
+     * ones; the others keep the snapshots committed with them, because
+     * their code isn't installed.
+     */
+    private function folders(Index $index, Snapshotter $snapshotter, ExampleResolver $examples, Project $project, VersionSet $versions): Bundle
+    {
+        $live = $project->trusted ? $examples->liveVersion($project) : null;
+
+        if ($project->trusted && $project->package !== null && $live === null) {
+            $this->components->warn("No version folder matches the installed version of [{$project->package}], so every version keeps the snapshots committed with it.");
+        }
+
+        $files = [];
+        $options = [];
+
+        foreach ($versions->all() as $version) {
+            $source = $index->source($project, $version);
+            $fresh = $live?->label === $version->label;
+            $own = [];
+
+            foreach ($source->files() as $file) {
+                if (! $fresh || ! str_starts_with($file, ExampleRepository::SNAPSHOTS.'/')) {
+                    $own[$file] = $source->get($file);
+                }
+            }
+
+            if ($own === []) {
+                throw new InvalidArgumentException("Index project [{$project->handle}] has no docs to publish in its version folder [{$version->path}].");
+            }
+
+            if ($fresh) {
+                $snapshots = $snapshotter->capture($project, $version);
+                $own = [...$own, ...$snapshots];
+
+                if ($snapshots !== []) {
+                    $this->components->info(sprintf('Captured %d %s of %s.', count($snapshots), Str::plural('snapshot', count($snapshots)), $version->label));
+                }
+            }
+
+            foreach ($own as $path => $contents) {
+                $files[$version->label.'/'.$path] = $contents;
+            }
+
+            $options[$version->label] = array_filter([
+                'status' => $version->declaredStatus?->value,
+                'security_until' => $version->securityUntil?->format('Y-m-d'),
+                'aliases' => $version->aliases === [] ? null : $version->aliases,
+            ], fn (mixed $value): bool => $value !== null);
+        }
+
+        ksort($files, SORT_STRING);
+
+        return new Bundle($project->handle, null, $files, Bundle::hash($files), null, new DateTimeImmutable, $options);
     }
 
     private function send(Http $http, string $url, string $secret, string $event, string $body, string $type): Response

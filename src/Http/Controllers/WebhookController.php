@@ -175,11 +175,11 @@ final class WebhookController
         $this->bundles()->put($bundle);
         $this->index()->forget($project, $bundle->version);
 
-        return $this->answer(200, "Stored {$project->title} {$bundle->version}.", [
+        return $this->answer(200, "Stored {$project->title} {$bundle->label()}.", [
             'project' => $project->handle,
             'version' => $bundle->version,
             'revision' => $bundle->revision,
-        ]);
+        ] + ($bundle->isFolders() ? ['versions' => array_keys($bundle->versions)] : []));
     }
 
     /**

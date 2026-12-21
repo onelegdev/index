@@ -11,7 +11,7 @@ description: Every Artisan command Index adds.
 | `index:clear` | During `optimize:clear` | Clears cached manifests, search indexes, bundles and rendered pages |
 | `index:check {project?}` | CI | Renders every page and example and follows every internal link, failing on anything broken |
 | `index:snapshot {project} {version}` | Before a version folder stops being installed | Stores static previews of a version's examples in its `.snapshots/` folder |
-| `index:publish {project}` | A package's CI | Bundles a version's docs and snapshots and delivers them to a docs site |
+| `index:publish {project}` | A package's CI | Bundles a version's docs and snapshots, or every version folder, and delivers them to a docs site |
 | `index:pull {project?}` | The docs site | Fetches the docs folder of each configured git ref |
 | `index:kit {name}` | Once, in your app | Scaffolds a kit with every component stubbed |
 
@@ -57,9 +57,11 @@ vendor/bin/testbench index:publish widgets --url=https://docs.example.com/index/
 
 | Option | What it does |
 |---|---|
-| `--label=1.x` | The version to publish as. Read from the branch alias in `composer.json`, the branch or the tag when left out |
+| `--label=1.x` | The version to publish as. Read from the branch alias in `composer.json`, the branch or the tag when left out. Refused for a project that keeps its versions as folders, whose folders name them |
 | `--url=` | The docs site's webhook. The bundle is uploaded to it, or with `--disk` the webhook is told to clear its cache |
 | `--disk=s3` | Writes the bundle straight into a disk the docs site reads, such as a bucket |
+
+A project whose `docs.yaml` declares version folders is published whole: every folder goes in one bundle, which replaces the project's versions on the docs site. See [version folders on one branch](/docs/serving/delivering-docs#version-folders-on-one-branch).
 
 When the network fails or the docs site answers `429` or a `5xx` status, the request is sent twice more, after one and after five seconds, signed anew each time. Any other refusal fails the command at once.
 
