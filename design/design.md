@@ -328,7 +328,7 @@ redirect_from:
 |---|---|---|
 | `::: tip` … `:::` | Callout: note, tip, warning, danger, details | VitePress |
 | ` ```php title="config/widgets.php" {3-5} ` | Code frame with a title and highlighted lines | VitePress |
-| `::: code-group` | *Not built.* Tabs over consecutive code blocks; the reader's choice syncs across the page | VitePress, Starlight |
+| `::: code-group` | Tabs over consecutive code blocks, named by their titles; the reader's choice syncs across the page | VitePress, Starlight |
 | `<<< examples/button-variants.blade.php#primary` | Source only, from a region of a real file | VitePress |
 | ` ```blade +live ` | Rendered output and its source together | Prezet |
 | `<x-index::example file="counter" />` | Live example from a real file (§6) | Filament, Storybook |
@@ -401,18 +401,18 @@ Index's views never call a UI library directly. They use semantic components wit
 | `sidebar`, `nav.group`, `nav.item` | Tailwind navigation | `flux:sidebar`, `flux:navlist` |
 | `callout` | Tailwind with icon | `flux:callout` |
 | `badge` | Tailwind | `flux:badge` |
-| `breadcrumbs` *not built* | Ordered list | `flux:breadcrumbs` |
+| `breadcrumbs` | Ordered list | `flux:breadcrumbs` |
 | `version-switcher` | Alpine menu | `flux:dropdown` + `flux:menu` |
-| `card`, `link-card` *not built* | Tailwind | `flux:card` |
-| `props-table` (`table` *not built*) | Tailwind | `flux:table` |
+| `card`, `link-card` | Tailwind | `flux:card` |
+| `props-table`, `table` | Tailwind | `flux:table` |
 | `search` | Dialog with results list | `flux:modal`; `flux:command` when installed |
-| `tabs`, `code-group` *not built* | Alpine tabs | `flux:tab.group` when installed |
+| `tabs`, `tab`, `code-group` | Alpine tabs | Default views |
 | `details` | `<details>` | `flux:accordion` when installed |
-| `toc`, `pager`, `banner`, `example` (`steps`, `file-tree` *not built*) | Tailwind | Default views in Flux's accent colour |
+| `toc`, `pager`, `banner`, `example`, `steps`, `file-tree` | Tailwind | Default views in Flux's accent colour |
 
-Components marked *not built* are planned; see [todo.md](todo.md). The Flux kit's search still uses the default dialog.
+The Flux kit's search still uses the default dialog; see [todo.md](todo.md).
 
-Tabs, accordion and command palette aren't in Flux's free component set, so the Flux kit checks whether they're installed and falls back to the default kit.
+Accordion and command palette aren't in Flux's free component set, so the Flux kit checks whether they're installed and falls back to the default kit. Tabs aren't either, and every kit uses the default Alpine tabs for them: code groups sync the reader's choice across the page through those tabs, and a `tab` panel must render the same way as the `tabs` around it. Blade renders a component's slot first, so each `tab` registers its panel and the `tabs` around it take the panels waiting when it renders.
 
 The standalone layout ships a prebuilt stylesheet (`index-assets`), so the workbench needs no Node build. Inside an app layout, the app's own Tailwind build scans Index's views through an `@source` line that `index:install` prints.
 

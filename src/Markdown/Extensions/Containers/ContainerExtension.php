@@ -9,7 +9,8 @@ use League\CommonMark\Environment\EnvironmentBuilderInterface;
 use League\CommonMark\Extension\ExtensionInterface;
 
 /**
- * VitePress-style containers: note, info, tip, warning, danger and details.
+ * VitePress-style containers: note, info, tip, warning, danger, details and
+ * code-group.
  */
 final readonly class ContainerExtension implements ExtensionInterface
 {

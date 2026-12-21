@@ -26,6 +26,7 @@ return [
     'previous' => 'Previous',
     'next' => 'Next',
     'details' => 'Details',
+    'breadcrumbs' => 'Breadcrumbs',
     'since' => 'Since :version',
     'examples' => [
         'static' => 'Static preview',

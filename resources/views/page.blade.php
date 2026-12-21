@@ -29,6 +29,8 @@
             <x-index::page-actions :markdown="$markdown" class="ml-auto" />
         </div>
 
+        <x-index::breadcrumbs :items="$breadcrumbs" class="mb-4" />
+
         @if ($status?->hasBanner())
             <x-index::banner :status="$status" :href="$banner" />
         @endif

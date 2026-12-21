@@ -170,10 +170,15 @@ function componentSamples(): array
     return [
         'badge' => ['slot' => 'New'],
         'banner' => ['status' => VersionStatus::Maintained, 'href' => '/docs/widgets'],
+        'breadcrumbs' => ['items' => [['label' => 'Guides', 'href' => '/docs/guides'], ['label' => 'Install']]],
         'callout' => ['variant' => 'warning', 'title' => 'Careful', 'slot' => '<p>Body</p>'],
+        'card' => ['title' => 'Fast', 'slot' => '<p>Body</p>'],
         'code' => ['title' => 'app.php', 'language' => 'php', 'slot' => '<pre>code</pre>'],
+        'code-group' => ['slot' => '<div role="tabpanel"><pre>code</pre></div>'],
         'details' => ['title' => 'More', 'slot' => '<p>Body</p>'],
         'example' => ['preview' => new HtmlString('<button>Preview</button>'), 'static' => true, 'slot' => '<pre>code</pre>'],
+        'file-tree' => ['slot' => '<ul><li>src/<ul><li>Index.php</li></ul></li></ul>'],
+        'link-card' => ['title' => 'Install', 'href' => '/docs/install', 'description' => 'Get started.'],
         'nav.group' => ['label' => 'Guides', 'slot' => '<li>Item</li>'],
         'nav.item' => ['href' => '/docs/install', 'badge' => 'New', 'current' => true, 'slot' => 'Install'],
         'nav.tabs' => ['tabs' => [['label' => 'Guide', 'href' => '/docs', 'current' => true], ['label' => 'API', 'href' => '/docs/api', 'current' => false]]],
@@ -185,6 +190,10 @@ function componentSamples(): array
         'search' => ['project' => $project, 'query' => 'inst', 'results' => [new SearchResult('/docs/guides/install#setup', 'Install', 'Setup', new HtmlString('<mark>Inst</mark>all it.'), 12.0)]],
         'search-trigger' => [],
         'sidebar' => ['project' => $project, 'navigation' => $navigation, 'url' => fn (string $slug): string => '/docs/'.$slug, 'current' => 'index'],
+        'steps' => ['slot' => '<ol><li>Install</li></ol>'],
+        'tab' => ['label' => 'npm', 'slot' => '<p>npm install</p>'],
+        'table' => ['columns' => ['Name', 'Type'], 'rows' => [['id', 'int']]],
+        'tabs' => ['slot' => '<div role="tabpanel">Panel</div>'],
         'toc' => ['headings' => [new Heading(2, 'install', 'Install')]],
         'version-switcher' => [
             'current' => Version::fromLabel('2.x'),
@@ -236,6 +245,15 @@ it('keeps the markers Index and its tests rely on in every kit', function (strin
         ->and($render('<x-index::version-switcher :versions="$versions" :current="$current" />', $samples['version-switcher']))->toContain('data-version="3.0.0-beta.2"', 'Pre-releases', 'data-version="3.0.0-alpha.1"')
         ->and(html_entity_decode($render('<x-index::props-table :props="$props" />', $samples['props-table']), ENT_QUOTES))->toContain('data-prop="variant"', "'primary' | 'danger'")
         ->and($render('<x-index::search :project="$project" :query="$query" :results="$results" />', $samples['search']))->toContain('data-index-search-result', 'wire:model.live.debounce.200ms="query"', 'x-on:index-search.window')
+        ->and($render('<x-index::breadcrumbs :items="$items" />', $samples['breadcrumbs']))->toContain('data-index-breadcrumbs', 'href="/docs/guides"', 'aria-current="page"')
+        ->and($render('<x-index::card title="Fast">Body</x-index::card>'))->toContain('data-index-card', 'Fast', 'Body')
+        ->and($render('<x-index::link-card title="Install" href="/docs/install" description="Get started." />'))->toContain('data-index-link-card', 'href="/docs/install"', 'wire:navigate', 'Get started.')
+        ->and($render('<x-index::link-card title="Flux" href="https://fluxui.dev" />'))->not->toContain('wire:navigate')
+        ->and($render('<x-index::table :columns="$columns" :rows="$rows" />', $samples['table']))->toContain('data-index-table', 'Type', 'int')
+        ->and($render('<x-index::tabs><x-index::tab label="npm">A</x-index::tab><x-index::tab label="pnpm">B</x-index::tab></x-index::tabs>'))->toContain('data-index-tabs', 'role="tab"', 'data-index-tab="pnpm"', 'aria-controls=')
+        ->and($render('<x-index::code-group><x-index::tab label="npm">A</x-index::tab></x-index::code-group>'))->toContain('data-index-code-group', 'data-sync="code-group"', 'data-index-tab="npm"')
+        ->and($render('<x-index::file-tree><ul><li>src/<ul><li>Index.php</li></ul></li></ul></x-index::file-tree>'))->toContain('data-index-file-tree', 'data-directory', 'Index.php')
+        ->and($render('<x-index::steps><ol><li>Install</li></ol></x-index::steps>'))->toContain('data-index-steps', 'Install')
         ->and($render('<x-index::search-trigger />'))->toContain('data-index-search-trigger', "\$dispatch('index-search')")
         ->and($render('<x-index::page-actions :markdown="$markdown" />', $samples['page-actions']))->toContain('data-index-page-actions', '/docs/widgets/index.md', 'https://claude.ai/new?q=')
         ->and(html_entity_decode($render('<x-index::toc :headings="$headings" />', $samples['toc']), ENT_QUOTES))->toContain('href="#install"', 'x-on:scroll.window.passive="update()"', "x-bind:aria-current=\"active === 'install' ? 'location' : null\"");

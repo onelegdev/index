@@ -69,6 +69,35 @@ it('renders details containers as disclosures', function () {
         ->toContain('<p>Hidden.</p>');
 });
 
+it('renders code-group containers as tabs over their code blocks', function (bool $trusted) {
+    $html = markdown(<<<'MD'
+    ::: code-group
+    ```bash title="npm"
+    npm install
+    ```
+
+    ```bash title="pnpm" {1}
+    pnpm install
+    ```
+
+    Then build.
+
+    ```php
+    $a = 1;
+    ```
+    :::
+    MD, $trusted)->html;
+
+    expect($html)
+        ->toContain('data-index-code-group', 'data-sync="code-group"', '>npm</button>', '>pnpm</button>', '>php</button>')
+        ->toContain('data-index-tab="pnpm"', 'class="line highlight"')
+        // Titles name the tabs instead of framing the code.
+        ->not->toContain('<figcaption')
+        ->and(substr_count($html, 'role="tabpanel"'))->toBe(3)
+        // Text after a code block stays in that block's panel.
+        ->and($html)->toMatch('#data-index-tab="pnpm".*pnpm.*Then build\..*data-index-tab="php"#s');
+})->with(['trusted' => true, 'untrusted' => false]);
+
 it('nests containers opened with more colons', function () {
     $html = markdown(":::: warning\nOuter.\n\n::: tip\nInner.\n:::\n\nStill outer.\n::::\n\nAfter.")->html;
 

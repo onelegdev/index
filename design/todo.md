@@ -2,7 +2,7 @@
 
 What the code doesn't yet do that [design.md](design.md) describes, and what still needs checking. Tick an item when it lands and remove it at the next clean-up; the PR that closed it keeps the details. Bigger choices go in [decisions.md](decisions.md).
 
-Last checked against the code on 20 December 2026 (open work first listed on 16 December, after M7).
+Last checked against the code on 21 December 2026 (open work first listed on 16 December, after M7).
 
 ## Release
 
@@ -11,8 +11,8 @@ Last checked against the code on 20 December 2026 (open work first listed on 16 
 ## Promised but not built
 
 - [x] `index:install` (§12): publish config, detect the app layout and print the Tailwind `@source` line, explaining a layout without `$title` or head tags.
-- [ ] Components from §7: `breadcrumbs`, `card`, `link-card`, `table`, `tabs`, `code-group`, `steps` and `file-tree`.
-- [ ] `::: code-group` (§5). The container parser accepts only note, info, tip, warning, danger and details.
+- [x] Components from §7: `breadcrumbs`, `card`, `link-card`, `table`, `tabs`, `code-group`, `steps` and `file-tree`.
+- [x] `::: code-group` (§5).
 - [ ] The Flux kit's search with `flux:modal` or `flux:command` instead of the default dialog (§7).
 - [ ] Example assertions for package test suites (`src/Testing`, §4).
 - [ ] Folder bundles in `index:publish` ([D6](decisions.md#d6--version-folders-in-a-package-repo)), deferred in M6 and M7.

@@ -1,5 +1,5 @@
 ---
-description: CommonMark, GitHub Flavored Markdown, containers and code blocks.
+description: CommonMark, GitHub Flavored Markdown, containers, code groups and code blocks.
 ---
 
 # Markdown
@@ -20,7 +20,7 @@ Publish the config with `php artisan vendor:publish --tag=index-config`.
 Publish the config with `php artisan vendor:publish --tag=index-config`.
 :::
 
-The types are `note`, `info`, `tip`, `warning`, `danger` and `details`. Text after the type replaces the default title:
+The types are `note`, `info`, `tip`, `warning`, `danger`, `details` and `code-group`. Text after the type replaces the default title:
 
 ::: warning Breaking change
 `Index::url()` now takes the project first.
@@ -28,6 +28,30 @@ The types are `note`, `info`, `tip`, `warning`, `danger` and `details`. Text aft
 
 ::: details Why containers instead of HTML?
 Containers render through the kit's Blade components, so a different kit can change how every callout looks without editing the docs.
+:::
+
+A `code-group` container shows its code blocks as tabs, each named by the block's title, or its language without one. When a reader picks a tab, every code group on the page that has a tab with that label switches to it:
+
+````markdown
+::: code-group
+```bash title="npm"
+npm install
+```
+
+```bash title="pnpm"
+pnpm install
+```
+:::
+````
+
+::: code-group
+```bash title="npm"
+npm install
+```
+
+```bash title="pnpm"
+pnpm install
+```
 :::
 
 To nest containers, open the outer one with more colons:
