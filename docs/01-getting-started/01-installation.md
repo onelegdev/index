@@ -55,6 +55,8 @@ Inside your app's layout, Index's views are styled by your own Tailwind build. A
 @source "../../vendor/onelegdev/index/resources/views";
 ```
 
+Index's views use Tailwind's default colours and no prefix. If your theme replaces the palette or sets a prefix, see [the default kit](/docs/customizing/kits#the-default-kit).
+
 ::: tip
 The standalone layout ships a prebuilt stylesheet, so it works without a Node build.
 :::

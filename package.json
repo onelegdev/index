@@ -2,7 +2,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tailwindcss --input resources/css/index.css --output public/index.css --minify"
+    "build": "tailwindcss --input resources/css/index.css --output public/index.css --minify",
+    "test": "node --test tests/tailwind.test.mjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.0",

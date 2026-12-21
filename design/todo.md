@@ -30,4 +30,4 @@ Last checked against the code on 21 December 2026 (open work first listed on 16 
     - Own servers: the web server's upload limits.
 - [ ] Phiki 2.2.1 calls `mb_ereg_*`, which PHP 8.6 deprecates. Highlighting works, but each call raises deprecation notices that Laravel logs. Watch for a Phiki release that drops `mb_ereg`.
 - [x] App layouts vary. Some have no `title` slot or `head` stack; `index:install` now detects that and explains the fix.
-- [ ] Tailwind in host apps: kit views must be scannable, and an app's prefix or theme can clash with the defaults.
+- [x] Tailwind in host apps. `npm test` ([tests/tailwind.test.mjs](../tests/tailwind.test.mjs)) builds the kit's views as a host app does, and CI runs it. A prefix leaves the kit unstyled, so `index:install` warns about one; the docs on kits list the colour families a theme must keep.

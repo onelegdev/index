@@ -34,7 +34,7 @@ Use this skill when a Laravel app or package documents itself with `onelegdev/in
 ],
 ```
 
-- Inside the app's layout, add `@source "../../vendor/onelegdev/index/resources/views";` to the app's Tailwind CSS. The standalone layout needs no build.
+- Inside the app's layout, add `@source "../../vendor/onelegdev/index/resources/views";` to the app's Tailwind CSS. The standalone layout needs no build. The default kit's classes are unprefixed and use Tailwind's `amber`, `black`, `emerald`, `indigo`, `red`, `sky`, `white` and `zinc` colours: an app with a Tailwind prefix needs the standalone layout or its own kit, and a theme that replaces the palette must define those families.
 - Link to pages with `Onelegdev\Index\Facades\Index::url('handbook', 'getting-started/installation', '1.x')`; the version is optional. Routes are named `index.{project}.*`.
 - Restrict access with a `viewIndex` gate: `Gate::define('viewIndex', fn (?User $user, Project $project, ?Version $version) => ...)`. Keep `$user` nullable.
 - Search and the webhook are rate limited by the named limiters `index-search` (120 a minute per user or IP) and `index-webhook` (10 refused requests a minute per IP); redefine them with `RateLimiter::for()`. Throttle pages through the project's `middleware`.

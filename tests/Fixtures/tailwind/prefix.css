@@ -1,0 +1,3 @@
+/* A host app that prefixes its utilities. */
+@import "tailwindcss" prefix(tw);
+@source "../../vendor/onelegdev/index/resources/views";
