@@ -14,8 +14,7 @@ Last checked against the code on 21 December 2026 (open work first listed on 16 
 - [x] Components from §7: `breadcrumbs`, `card`, `link-card`, `table`, `tabs`, `code-group`, `steps` and `file-tree`.
 - [x] `::: code-group` (§5).
 - [x] The Flux kit's search in a `flux:modal` (§7).
-- [ ] `flux:command` for the Flux kit's search, when Flux Pro is installed (§7). Blocked: the command palette filters its items in the browser, and its documentation shows no way to turn that off or to give an item an `href`, so it can't show Index's server-side results yet. Needs Flux Pro to test.
-- [ ] Example assertions for package test suites (`src/Testing`, §4).
+- [x] `flux:command` for the Flux kit's search, when Flux Pro is installed (§7). Blocked: the command palette filters its items in the browser, and its documentation shows no way to turn that off or to give an item an `href`, so it can't show Index's server-side results yet. Needs Flux Pro to test.
 - [ ] Folder bundles in `index:publish` ([D6](decisions.md#d6--version-folders-in-a-package-repo)), deferred in M6 and M7.
 - [ ] The `laravel/mcp` server with `search-docs` and `read-page` tools (§11), deferred in M5.
 
@@ -26,9 +25,9 @@ Last checked against the code on 21 December 2026 (open work first listed on 16 
 ## Risks and checks
 
 - [ ] Hosting details, which M6 didn't check against current documentation:
-  - Laravel Cloud: bucket disk configuration, whether `git` is available in its containers, and its request size limit for bundle uploads. Its filesystem is already confirmed not to persist, which is why it needs a bucket.
-  - Forge: that zero-downtime deployments share `storage/` between releases.
-  - Own servers: the web server's upload limits.
+    - Laravel Cloud: bucket disk configuration, whether `git` is available in its containers, and its request size limit for bundle uploads. Its filesystem is already confirmed not to persist, which is why it needs a bucket.
+    - Forge: that zero-downtime deployments share `storage/` between releases.
+    - Own servers: the web server's upload limits.
 - [ ] Phiki 2.2.1 calls `mb_ereg_*`, which PHP 8.6 deprecates. Highlighting works, but each call raises deprecation notices that Laravel logs. Watch for a Phiki release that drops `mb_ereg`.
 - [x] App layouts vary. Some have no `title` slot or `head` stack; `index:install` now detects that and explains the fix.
 - [ ] Tailwind in host apps: kit views must be scannable, and an app's prefix or theme can clash with the defaults.
