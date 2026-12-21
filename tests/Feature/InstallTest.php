@@ -99,6 +99,28 @@ it('prints the Tailwind source line relative to the app stylesheet', function ()
         ->assertSuccessful();
 });
 
+it('warns when the app stylesheet prefixes Tailwind classes', function (string $import) {
+    File::ensureDirectoryExists(resource_path('css'));
+    File::put(resource_path('css/app.css'), $import."\n@source \"../../vendor/onelegdev/index/resources/views\";");
+
+    $this->artisan('index:install')
+        ->expectsOutputToContain('scans Index\'s views')
+        ->expectsOutputToContain("prefixes Tailwind's classes with [tw:]")
+        ->assertSuccessful();
+})->with([
+    '@import "tailwindcss" prefix(tw);',
+    "@import 'tailwindcss/utilities.css' layer(utilities) prefix(tw);",
+]);
+
+it('says nothing about a prefix the stylesheet does not set', function () {
+    File::ensureDirectoryExists(resource_path('css'));
+    File::put(resource_path('css/app.css'), "@import \"tailwindcss\";\n/* prefix(tw) is not used here */");
+
+    $this->artisan('index:install')
+        ->doesntExpectOutputToContain('prefixes Tailwind')
+        ->assertSuccessful();
+});
+
 it('finds the relative path between two folders', function (string $from, string $to, string $path) {
     expect(InstallCommand::relativePath($from, $to))->toBe($path);
 })->with([

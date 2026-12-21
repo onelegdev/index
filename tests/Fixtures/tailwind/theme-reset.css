@@ -1,0 +1,9 @@
+/* A host app that replaces Tailwind's palette with its own. */
+@import "tailwindcss";
+@source "../../vendor/onelegdev/index/resources/views";
+
+@theme {
+    --color-*: initial;
+    --color-white: #fff;
+    --color-brand: #e11d48;
+}

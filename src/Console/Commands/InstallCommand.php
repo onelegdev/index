@@ -169,15 +169,31 @@ final class InstallCommand extends Command
         $hasCss = $files->exists($css);
         $line = '@source "'.self::relativePath($hasCss ? dirname($css) : resource_path('css'), $views).'";';
 
-        if ($hasCss && str_contains($files->get($css), 'onelegdev/index/resources/views')) {
-            $this->components->twoColumnDetail($this->relative($css).' scans Index\'s views', '<fg=green>found</>');
+        $stylesheet = $hasCss ? $files->get($css) : '';
 
+        if (str_contains($stylesheet, 'onelegdev/index/resources/views')) {
+            $this->components->twoColumnDetail($this->relative($css).' scans Index\'s views', '<fg=green>found</>');
+        } else {
+            $this->line('  Inside your layout, Index\'s views are styled by your Tailwind build. Add this line to '.($hasCss ? $this->relative($css) : 'your main stylesheet').':');
+            $this->newLine();
+            $this->line('    <comment>'.$line.'</comment>');
+        }
+
+        $this->warnAboutPrefix($css, $stylesheet);
+    }
+
+    /**
+     * Index's views use unprefixed classes, which Tailwind doesn't generate
+     * once the app's stylesheet sets a prefix.
+     */
+    private function warnAboutPrefix(string $css, string $stylesheet): void
+    {
+        if (preg_match('/@import\s+["\']tailwindcss[^"\']*["\'][^;]*\bprefix\(\s*([\w-]+)\s*\)/', $stylesheet, $match) !== 1) {
             return;
         }
 
-        $this->line('  Inside your layout, Index\'s views are styled by your Tailwind build. Add this line to '.($hasCss ? $this->relative($css) : 'your main stylesheet').':');
         $this->newLine();
-        $this->line('    <comment>'.$line.'</comment>');
+        $this->components->warn($this->relative($css)." prefixes Tailwind's classes with [{$match[1]}:], so your build won't style Index's views, which use unprefixed classes. Use the standalone layout, which ships its own stylesheet, or a kit written with your prefix.");
     }
 
     private function relative(string $path): string

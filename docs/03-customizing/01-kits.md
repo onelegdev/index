@@ -31,6 +31,10 @@ The default kit uses Tailwind and Alpine and needs nothing else. The standalone 
 @source "../../vendor/onelegdev/index/resources/views";
 ```
 
+The default kit's classes use these colours from Tailwind's palette: `amber`, `black`, `emerald`, `indigo`, `red`, `sky`, `white` and `zinc`. Your theme can change their values, and the kit follows. A theme that drops one, for example with `--color-*: initial`, leaves the kit without the classes that use it, so define every family above when you replace the palette.
+
+The kit's classes have no prefix. If your stylesheet sets one, such as `@import "tailwindcss" prefix(tw)`, your build skips them and Index's views render unstyled. Use the standalone layout, which ships its own stylesheet, or a kit written with your prefix. `index:install` warns when it finds a prefix.
+
 ## The Flux kit
 
 `'kit' => 'flux'` renders the sidebar, breadcrumbs, callouts, banners, badges, cards, link cards, tables, version menu, props table, playground, page actions and search button with [Flux](https://fluxui.dev) components. It needs `livewire/flux` and a layout that loads Flux's styles and scripts, so use it with your app's layout rather than the standalone one.

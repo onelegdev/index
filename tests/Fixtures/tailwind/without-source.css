@@ -1,0 +1,2 @@
+/* A host app's stylesheet before index:install's line is added. */
+@import "tailwindcss";

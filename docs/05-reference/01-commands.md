@@ -22,7 +22,7 @@ php artisan index:install
 php artisan index:install --force
 ```
 
-Publishes `config/index.php`, keeping a file that exists unless you pass `--force`. Then finds the layout each project renders in, whether one it names or your app's `layouts::app` or `components.layouts.app`, and warns when it doesn't echo `$slot`, `$title`, or the description, canonical and noindex tags, with the lines to add. Last, it prints the `@source` line that lets your Tailwind build scan Index's views, relative to `resources/css/app.css`, unless that file already has it. It changes no file but the config. See [installation](/docs/getting-started/installation#your-layout).
+Publishes `config/index.php`, keeping a file that exists unless you pass `--force`. Then finds the layout each project renders in, whether one it names or your app's `layouts::app` or `components.layouts.app`, and warns when it doesn't echo `$slot`, `$title`, or the description, canonical and noindex tags, with the lines to add. Last, it prints the `@source` line that lets your Tailwind build scan Index's views, relative to `resources/css/app.css`, unless that file already has it, and warns when that file gives Tailwind's classes a prefix. It changes no file but the config. See [installation](/docs/getting-started/installation#your-layout).
 
 ## index:cache and index:clear
 
