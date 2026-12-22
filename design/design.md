@@ -170,17 +170,33 @@ Manifests, search indexes and rendered pages always live in Laravel's cache stor
 
 | | Own server (VPS) | Laravel Forge | Laravel Cloud |
 |---|---|---|---|
-| **Filesystem** | Persists | Persists. With zero-downtime deployments, `storage/` is shared between releases | Resets on every deploy and isn't shared between instances |
-| **`INDEX_DISK`** | `local` | `local`, or a bucket when several servers sit behind a load balancer | A Laravel Cloud object storage bucket attached to the app |
+| **Filesystem** | Persists | Persists. With zero-downtime deployments, only if `storage` is one of the site's shared paths; Forge's docs name only `.env` as shared by default [1] | Resets on every deploy and isn't shared between instances |
+| **`INDEX_DISK`** | `local` | `local`, or a bucket when several servers sit behind a load balancer | The disk name chosen for a Laravel Cloud object storage bucket attached to the app. Cloud configures the disk itself; the app needs `league/flysystem-aws-s3-v3` and a redeploy after attaching [2] |
 | **Push** | CI uploads to the webhook | CI uploads to the webhook | CI uploads to the webhook, or writes into the bucket and then calls it |
 | **Pull** | Cron, deploy script or webhook runs `index:pull` | The Forge scheduler, deploy script or webhook runs `index:pull`, queued on a Forge queue worker | A scheduled job or the webhook runs `index:pull` into the bucket. Or run it as a build command, then trigger the deploy hook on every docs change, at the cost of a full redeploy |
+| **`git` for pull** | Installed by you | On the server, which deploys with it | In the PHP base images, which are also the runtime [3]. Tested: git 2.53 |
 | **Repository access for pull** | An SSH key or token on the server | The Forge server's SSH key added to the repository | A token in the environment |
+| **Upload limit for push** | nginx's `client_max_body_size`, 1 MB by default [4], and PHP's `post_max_size`, 8 MB by default [5] | The same two. The server's PHP settings have a "Max file upload size" [6] | Not documented. Tested: PHP's `post_max_size` is 100 MB, above Index's own limit of 32 MiB |
+
+Sources, read on 22 December 2026:
+
+1. [Forge: shared paths](https://laravel.com/forge/docs/sites/deployments)
+2. [Cloud: object storage](https://laravel.com/cloud/docs/resources/object-storage)
+3. [Cloud: base images](https://laravel.com/cloud/docs/base-images)
+4. [nginx: `client_max_body_size`](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size)
+5. [PHP: `post_max_size`](https://www.php.net/manual/en/ini.core.php#ini.post-max-size)
+6. [Forge: PHP settings](https://laravel.com/forge/docs/servers/php)
+
+Tested on Laravel Cloud on 22 December 2026, with a small app on PHP 8.6 and nginx, `memory_limit` 256 MB and a private bucket. `index:publish --url` delivered bundles of 0.5, 5 and 20 MB, the largest in 9 seconds. Larger bodies got `413`: from Index at 40 and 99 MB, and from Laravel's `post_max_size` check at 110 MB. `index:pull` wrote into the bucket, and both the published and the pulled docs were still served after a new deploy.
+
+`upload_max_filesize` limits only files in a form upload. A bundle is the request's raw body, so that setting doesn't limit it: PHP took a 3 MB body with `upload_max_filesize=1M` and answered `413` with `post_max_size=2M`. When a `413` comes from the web server or PHP rather than from Index, `index:publish` names the settings to raise.
 
 ```dotenv
 # Own server, or one Forge server
 INDEX_DISK=local
 
-# Laravel Cloud, or several Forge servers behind a load balancer
+# Several Forge servers behind a load balancer, or Laravel Cloud,
+# where the name is the one given to the bucket's disk
 INDEX_DISK=s3
 
 # The same secret is stored in the package's CI

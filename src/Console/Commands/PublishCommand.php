@@ -212,11 +212,30 @@ final class PublishCommand extends Command
 
         if ($response->failed()) {
             $message = $response->json('message');
+            $message = is_string($message) ? $message : '';
 
-            throw new InvalidArgumentException(sprintf('The docs site answered %d%s.', $response->status(), is_string($message) ? ': '.$message : ''));
+            throw new InvalidArgumentException(sprintf(
+                'The docs site answered %d%s.%s',
+                $response->status(),
+                $message === '' ? '' : ': '.rtrim($message, '.'),
+                $response->status() === 413 && ! str_contains($message, 'max_bundle_size') ? $this->uploadLimits(strlen($body)) : '',
+            ));
         }
 
         return $response;
+    }
+
+    /**
+     * What to change after a 413 that Index didn't send itself: Index names
+     * its own limit, but the web server and PHP refuse a body before Index
+     * sees it. The bundle is the request's raw body, not an uploaded file.
+     */
+    private function uploadLimits(int $bytes): string
+    {
+        return sprintf(
+            ' The upload is %s bytes, more than the web server or PHP there accepts: raise client_max_body_size in nginx and post_max_size in PHP. upload_max_filesize doesn\'t limit it, but post_max_size should stay the larger of the two. If the host has a fixed limit, write the bundle into a bucket with --disk.',
+            number_format($bytes),
+        );
     }
 
     /**
