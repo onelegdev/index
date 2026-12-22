@@ -5,7 +5,7 @@ description: How files and folders become pages and a sidebar.
 
 # Pages and navigation
 
-Every `.md` file in a docs folder becomes a page. Everything else, such as images and example files, is supporting material.
+Every `.md` file in a docs folder becomes a page, and every folder a group in the sidebar. You need no list of pages to maintain: create a file, and it has a URL and a place in the menu.
 
 ```text
 docs/
@@ -19,6 +19,8 @@ docs/
     └── _partials/props.md        never routed
 ```
 
+We recommend a numeric prefix on every folder and file, as above, and `index.md` as the home page. Two levels, folders with pages in them, are enough for most docs.
+
 ## Ordering
 
 Folders become sidebar groups and files become links. Within a folder:
@@ -28,6 +30,33 @@ Folders become sidebar groups and files become links. Within a folder:
 3. Entries without a prefix come last, alphabetically.
 
 Prefixes never reach URLs, so renumbering pages doesn't break links.
+
+## Links between pages
+
+Link with the full path from the root of the site, starting with the project's prefix. Leave out the numeric prefixes and `.md`:
+
+```markdown
+See [configuration](/docs/getting-started/configuration).
+```
+
+| Link | Works? |
+|---|---|
+| `/docs/getting-started/configuration` | Yes, and `index:check` fails if the page doesn't exist. **Recommended.** |
+| `/docs/{{version}}/getting-started/configuration` | The same, for docs with [versions](/docs/writing-docs/versions#links-between-pages): it keeps readers in their version |
+| `configuration` or `../components/button` | The browser resolves it from the page's URL. `index:check` doesn't check it |
+| `02-configuration.md` | No. The path on disk isn't a URL |
+
+`index:check` checks that the page exists, not that a `#heading` on it does.
+
+## Images
+
+Index serves pages, not the other files in the docs folder. Put images in your app's `public/` folder and link to them from the root of the site:
+
+```markdown
+![The dashboard](/images/docs/dashboard.png)
+```
+
+Docs that are [delivered to a docs site](/docs/serving/delivering-docs) can't bring images along. Host those somewhere public and use the full `https://` URL.
 
 ## Headings and collapsible groups
 

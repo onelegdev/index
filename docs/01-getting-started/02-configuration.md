@@ -4,7 +4,21 @@ description: Projects, routes and layouts in config/index.php.
 
 # Configuration
 
-Each entry under `projects` in `config/index.php` is one documented project with its own routes, layout and docs folder.
+This page is a reference for `config/index.php`. To set up your first project, follow [installation](/docs/getting-started/installation) instead.
+
+## Projects
+
+Each entry under `projects` is one documented project with its own routes, layout and docs folder. Only `source` is required, so start with this and add keys when you need them:
+
+```php title="config/index.php"
+'widgets' => [
+    'title' => 'Widgets',
+    'prefix' => 'docs/widgets',
+    'source' => ['driver' => 'path', 'path' => resource_path('docs/widgets')],
+],
+```
+
+These are all the keys, with their defaults:
 
 ```php title="config/index.php"
 'widgets' => [
@@ -25,9 +39,29 @@ Each entry under `projects` in `config/index.php` is one documented project with
 ],
 ```
 
-`versions` and `default` are described under [versions](/docs/writing-docs/versions), `kit` under [kits](/docs/customizing/kits), and `package` under [live code](/docs/writing-docs/live-code): it names the Composer package whose installed version runs examples live.
+| Key | What it does |
+|---|---|
+| `title` | The project's name. Defaults to its handle |
+| `prefix`, `domain` | Where its [routes](#routes) live. `prefix` defaults to `docs/{handle}` |
+| `middleware` | The middleware its pages run |
+| `layout` | The [layout](#layout) pages render in |
+| `kit` | [How components look](/docs/customizing/kits) |
+| `package` | The Composer package whose installed version [runs examples live](/docs/writing-docs/live-code#versions-that-arent-installed) |
+| `trusted` | Whether its docs may [run code](#trust). `true` for the `path` driver, `false` for `disk` and `git` |
+| `source` | [Where the docs come from](#sources) |
+| `versions`, `default` | [Which versions](/docs/writing-docs/versions) it serves, and which one is at unversioned URLs |
 
-The `path` driver reads docs from a folder of this app. The `disk` and `git` drivers serve docs that a package's CI publishes or that the app pulls from git, as described under [delivering docs](/docs/serving/delivering-docs). Their `source.secret` gives the project a webhook secret of its own, in place of `webhook.secret`.
+## Sources
+
+| Driver | Docs come from | Choose it when |
+|---|---|---|
+| `path` | A folder of this app | The docs live in the app's repository. **Recommended** unless they belong to another repository: nothing to deliver, and examples run live |
+| `disk` | A package's CI, which publishes them | You build a docs site for packages |
+| `git` | A git repository, which this app pulls | You build a docs site, and can't add a publishing step to the package's CI |
+
+[Delivering docs](/docs/serving/delivering-docs) explains `disk` and `git`, and what each can't do. Their `source.secret` gives the project a webhook secret of its own, in place of `webhook.secret`.
+
+## Mistakes in the config
 
 Every key is checked. A misspelled key, such as `trust` for `trusted`, a `source` key its driver doesn't use, such as `secret` on a `path` source, or a value of the wrong type, such as `'middleware' => 'auth'` or `'trusted' => 'no'`, makes the project's config unreadable rather than being ignored. Empty strings read as unset, as an unset environment variable leaves them.
 
@@ -47,27 +81,62 @@ Your app's own routes come first. A project without a `domain` never takes a URL
 Link to a page from anywhere in your app with the facade:
 
 ```php
+use Onelegdev\Index\Facades\Index;
+
 Index::url('widgets', 'getting-started/installation');
 Index::url('widgets', 'getting-started/installation', '1.3.x');
 ```
 
 ## Layout
 
-With `layout` left as `null`, Index looks for a layout in this order:
+Set `layout` to the name of a view. We recommend [a layout made for docs](/docs/getting-started/installation#create-the-layout), such as `'layouts::docs'`, which is the file `resources/views/layouts/docs.blade.php`.
 
-1. `layouts::app`, the default layout of Livewire 4 starter kits
-2. `components.layouts.app`, used by earlier starter kits
-3. Index's own standalone layout
+With `layout` left as `null`, Index uses the first of these that exists:
 
-The page receives `$slot` and `$title`, the same variables a Livewire page passes to its layout. Set `layout` to a view name to choose one yourself.
+1. `layouts::app`, in `resources/views/layouts/app.blade.php`
+2. `components.layouts.app`, in `resources/views/components/layouts/app.blade.php`
+3. `index::layouts.standalone`, Index's own layout with a prebuilt stylesheet
+
+Name the standalone layout yourself to use it in an app that has one of the others.
+
+The layout receives these variables:
+
+| Variable | What it holds | If the layout leaves it out |
+|---|---|---|
+| `$slot` | The page | Pages are empty |
+| `$title` | The browser title | Every page has the same title |
+| `$description` | The page's description | Search engines don't get it |
+| `$canonical` | The page's canonical URL | It's still sent as a response header |
+| `$noindex` | Whether search engines should skip the page | It's still sent as a response header |
+
+A layout that wraps another one must pass them on, as in `<x-layouts::base :title="$title ?? null">`.
+
+The sidebar and the table of contents stick to the window 3.5rem from the top. If your layout has a sticky header of another height, set `--index-offset` to it, for example with the class `[--index-offset:5rem]` on `<body>`.
 
 ## Trust
 
-Markdown is rendered with raw HTML allowed, and its examples and component tags run as Blade on your server. Set `trusted` to `false` for docs you don't control: their HTML is escaped and their examples show as source. Projects with the `disk` or `git` driver are untrusted unless they set `trusted` to `true`. For those, whoever holds the webhook secret that signs for the project can run PHP on your server, so give them a [secret of their own](/docs/serving/delivering-docs#a-secret-per-project).
+A trusted project's docs can run Blade and PHP on your server, so trust only docs you control:
+
+| | Trusted | Untrusted |
+|---|---|---|
+| Markdown, containers, code blocks, snippets | Yes | Yes |
+| Raw HTML | Rendered | Escaped |
+| [Component tags](/docs/writing-docs/components), such as tabs, cards and steps | Rendered | Shown as text |
+| [Live examples](/docs/writing-docs/live-code) | Run, or show their snapshots | Source only, without snapshots |
+| [Playgrounds](/docs/writing-docs/playgrounds) | Run | Props table only |
+| Redirects to other sites | Yes | No |
+
+Projects with the `path` driver are trusted unless they set `trusted` to `false`. Projects with the `disk` or `git` driver are untrusted unless they set it to `true`. For those, whoever holds the webhook secret that signs for the project can run PHP on your server, so give them a [secret of their own](/docs/serving/delivering-docs#a-secret-per-project).
 
 ## Access
 
-Docs are public unless your app defines a `viewIndex` gate. The gate receives the project and the version being read, which is `null` for an unversioned project:
+Docs are public by default. To require a signed-in user for a whole project, add `auth` to its middleware:
+
+```php title="config/index.php"
+'middleware' => ['web', 'auth'],
+```
+
+To decide per reader, project or version, define a `viewIndex` gate. We recommend it for anything private: middleware runs when a reader opens a page, while Index also asks the gate on every search, every playground change and every call to the [MCP server](/docs/serving/agents-and-seo#mcp-server), which runs none of the project's middleware. The gate receives the project and the version being read, which is `null` for an unversioned project:
 
 ```php title="app/Providers/AppServiceProvider.php"
 use Illuminate\Support\Facades\Gate;
@@ -123,6 +192,20 @@ The rest of `config/index.php` applies to every project:
 [Delivering docs](/docs/serving/delivering-docs) covers storage and the webhook, and [search](/docs/serving/search) covers the cache and the driver.
 
 `index:check` fails on an unknown key, a value of the wrong type, and a disk, cache store or queue connection that isn't defined in the app's `filesystems`, `cache` or `queue` config. It reads config only, so an unreachable bucket or store doesn't fail it.
+
+## Publishing resources
+
+Index needs only its config published, which `index:install` does. The rest is optional:
+
+| Tag | Copies | Publish it when |
+|---|---|---|
+| `index-lang` | The translations, to `lang/vendor/index` | You want to translate or reword buttons, banners and labels |
+| `index-assets` | The standalone layout's stylesheet, to `public/vendor/index` | You want the web server to serve it without booting Laravel. Publish it again after each package update |
+| `index-views` | Every view, to `resources/views/vendor/index` | Rarely: published views don't follow package updates. [Override a component](/docs/customizing/kits#override-a-component) instead |
+
+```bash
+php artisan vendor:publish --tag=index-lang
+```
 
 ## Checking a server's settings
 

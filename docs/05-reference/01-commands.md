@@ -15,6 +15,10 @@ description: Every Artisan command Index adds.
 | `index:pull {project?}` | The docs site | Fetches the docs folder of each configured git ref |
 | `index:kit {name}` | Once, in your app | Scaffolds a kit with every component stubbed |
 
+Most apps need three of them: `index:install` once, `index:check` in CI and Laravel's own `optimize` on deploy, which runs `index:cache`.
+
+In a package, run them through Testbench: `vendor/bin/testbench` instead of `php artisan`. In a fresh checkout, such as in CI, set `CACHE_STORE=array` for `index:check`, `index:snapshot` and `index:publish --disk`, because the workbench's cache table doesn't exist there.
+
 ## index:install
 
 ```bash
@@ -22,7 +26,7 @@ php artisan index:install
 php artisan index:install --force
 ```
 
-Publishes `config/index.php`, keeping a file that exists unless you pass `--force`. Then finds the layout each project renders in, whether one it names or your app's `layouts::app` or `components.layouts.app`, and warns when it doesn't echo `$slot`, `$title`, or the description, canonical and noindex tags, with the lines to add. Last, it prints the `@source` line that lets your Tailwind build scan Index's views, relative to `resources/css/app.css`, unless that file already has it, and warns when that file gives Tailwind's classes a prefix. It changes no file but the config. See [installation](/docs/getting-started/installation#your-layout).
+Publishes `config/index.php`, keeping a file that exists unless you pass `--force`. Then finds the layout each project renders in, whether one it names or your app's `layouts::app` or `components.layouts.app`, and warns when it doesn't echo `$slot`, `$title`, or the description, canonical and noindex tags, with the lines to add. Last, it prints the `@source` line that lets your Tailwind build scan Index's views, relative to `resources/css/app.css`, unless that file already has it, and warns when that file gives Tailwind's classes a prefix. It changes no file but the config. See [installation](/docs/getting-started/installation#step-4-use-your-apps-design).
 
 ## index:cache and index:clear
 
@@ -65,7 +69,7 @@ A project whose `docs.yaml` declares version folders is published whole: every f
 
 When the network fails or the docs site answers `429` or a `5xx` status, the request is sent twice more, after one and after five seconds, signed anew each time. Any other refusal fails the command at once.
 
-`INDEX_WEBHOOK_SECRET` must hold the docs site's secret. See [delivering docs](/docs/serving/delivering-docs#push-from-a-packages-ci).
+`INDEX_WEBHOOK_SECRET` must hold the docs site's secret. See [delivering docs](/docs/serving/delivering-docs#publish-from-a-packages-ci).
 
 ## index:pull
 

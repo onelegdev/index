@@ -4,7 +4,9 @@ description: Search every version of a project with ⌘K, with no service to run
 
 # Search
 
-Every page has a search dialog. Open it with ⌘K, or Ctrl K outside macOS, or with the search button above the sidebar. The shortcut stays out of the way of text editors on the page, such as a textarea or a rich text editor, and of keys a component has already handled. It searches the version the reader is on, so results from an older version link to that version's pages.
+Every page has a search dialog, with nothing to install or configure. In production, run `php artisan optimize` when you deploy, so the first search doesn't have to build the index.
+
+Open it with ⌘K, or Ctrl K outside macOS, or with the search button above the sidebar. The shortcut stays out of the way of text editors on the page, such as a textarea or a rich text editor, and of keys a component has already handled. It searches the version the reader is on, so results from an older version link to that version's pages.
 
 The arrow keys move through the results and Enter opens the selected one, while focus stays in the search field. The dialog follows the WAI-ARIA combobox pattern, so screen readers announce the selected result and how many results a query found, or that it found none.
 
@@ -35,7 +37,7 @@ The dialog asks the [`viewIndex` gate](/docs/getting-started/configuration#acces
 
 ## Your own driver
 
-The `local` driver searches on your server and needs no service. To search with something else, implement `Onelegdev\Index\Search\SearchDriver` and name your class as the driver:
+We recommend the `local` driver: it searches on your server and needs no service. It matches the beginnings of words, so it finds neither misspelled words nor synonyms. To search with something else, implement `Onelegdev\Index\Search\SearchDriver` and name your class as the driver:
 
 ```php title="config/index.php"
 'search' => [

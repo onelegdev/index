@@ -4,7 +4,19 @@ description: Serve several versions of a project, each with its own banner and U
 
 # Versions
 
+Skip this page if your docs have one version, as an app's or a handbook's do.
+
 A project is unversioned until it declares its versions. A folder never becomes a version from its name alone, so a section called `2024/` stays a section.
+
+## Choose where versions live
+
+| Way | Choose it when | Keep in mind |
+|---|---|---|
+| A folder per version, declared in `config/index.php` | The docs live in the app that serves them. **Recommended** for an app | You copy the folder when a new version starts |
+| A branch per version | A package has a branch for each version. **Recommended** for a package | Needs a [docs site](/docs/serving/delivering-docs). The docs folder holds no version folders |
+| A folder per version, declared in `docs.yaml` | A package keeps every version on `main` | A [docs site](/docs/serving/delivering-docs#version-folders-on-one-branch) receives all versions at once. You take snapshots of older versions yourself |
+
+With folders, only one version's examples run live. The others need [snapshots](/docs/writing-docs/live-code#versions-that-arent-installed), or show their source. With a branch per version, publishing takes the snapshots for you.
 
 ## Version folders
 
@@ -30,13 +42,22 @@ resources/docs/widgets/
 └── 3.0.0-beta.2/
 ```
 
-`'versions' => 'folders'` makes every top-level folder a version, and a list such as `['2.x', '1.x']` names them. Each folder is a docs folder of its own, with its own pages and `docs.yaml`.
+Each folder is a docs folder of its own, with its own pages and `docs.yaml`.
+
+There are two shorter ways to declare versions. Neither takes [options](#options), so you can't mark a version as unmaintained or give it an alias:
+
+- `'versions' => ['2.x', '1.x']` names the folders.
+- `'versions' => 'folders'` makes every top-level folder a version. Every folder must then be named after a version.
 
 A package that keeps its docs in its own repository declares the same thing in the `docs.yaml` at the root of its docs folder:
 
 ```yaml title="docs/docs.yaml"
-versions: folders
+versions:
+  2.x:
+  1.x: { status: maintained }
 ```
+
+`versions: folders` works here too, without options.
 
 The workbench preview and `index:snapshot` read version folders this way, and `index:publish` sends them all to a docs site in one bundle, as described under [delivering docs](/docs/serving/delivering-docs#version-folders-on-one-branch). `index:pull` takes one version per ref, so a pulled ref can't declare them.
 
@@ -76,11 +97,15 @@ Set `'default' => '2.x'` on a project to serve a version other than the highest 
 
 When 3.x becomes latest, 2.x URLs keep working and unversioned URLs move to 3.x.
 
+## Links between pages
+
 Link to another page in the reader's version with `{{version}}`. On latest the segment is dropped:
 
 ```markdown
 Start with [installation](/docs/widgets/{{version}}/getting-started/installation).
 ```
+
+We recommend it for every link in versioned docs. A link without it always leads to latest, so it takes readers of an older version away from the version they're reading.
 
 From code, pass the version to the facade:
 

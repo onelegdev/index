@@ -6,6 +6,8 @@ description: CommonMark, GitHub Flavored Markdown, containers, code groups and c
 
 Index renders [CommonMark](https://commonmark.org) with the GitHub Flavored Markdown additions: tables, task lists, strikethrough and autolinks. Level two to four headings get anchors, and level two and three headings are listed under "On this page".
 
+Everything on this page works in every project, trusted or not. [Components](/docs/writing-docs/components) such as cards and steps need a trusted project.
+
 ## Containers
 
 A container starts with three colons and a type, and ends with three colons:
@@ -22,8 +24,8 @@ Publish the config with `php artisan vendor:publish --tag=index-config`.
 
 The types are `note`, `info`, `tip`, `warning`, `danger`, `details` and `code-group`. Text after the type replaces the default title:
 
-::: warning Breaking change
-`Index::url()` now takes the project first.
+::: warning Back up first
+This command deletes the files in `storage/widgets`.
 :::
 
 ::: details Why containers instead of HTML?

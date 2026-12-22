@@ -4,7 +4,31 @@ description: Change how every component looks with a kit.
 
 # Kits
 
-Index's pages never call a UI library directly. They use semantic components with stable names, such as `<x-index::callout>` and `<x-index::sidebar>`, and a kit supplies their markup. Choose one per project:
+A kit is the set of Blade views that decides how sidebars, callouts and every other component look. The default kit works without any setup, so change only what you need to, and pick the smallest change that does it:
+
+| You want to | Do this | Keep in mind |
+|---|---|---|
+| Change colours | Change them in your Tailwind theme | Needs your [own layout](/docs/getting-started/installation#step-4-use-your-apps-design) |
+| Change one or a few components | [Override them](#override-a-component). **Recommended** | Applies to every project |
+| Match an app built with Flux | [The Flux kit](#the-flux-kit) | Needs `livewire/flux` and your own layout. Some components keep the default look |
+| Change most components, or give projects different looks | [Your own kit](#your-own-kit) | You maintain its views |
+| Change the page structure itself | Publish every view with `index-views` | Published views don't follow package updates, so we advise against it |
+
+## Override a component
+
+Create a view named after the component, and it replaces that component's markup everywhere. This changes the badge:
+
+```blade title="resources/views/vendor/index/overrides/badge.blade.php"
+<span {{ $attributes->class('rounded bg-indigo-600 px-1.5 text-xs text-white') }}>{{ $slot }}</span>
+```
+
+Your Tailwind build has to generate the classes you use, so do this in your [own layout](/docs/getting-started/installation#step-4-use-your-apps-design). The standalone layout's stylesheet holds only the classes the default kit uses.
+
+The [table below](#components-and-their-props) lists every component and the props it receives. If the site has cached pages, run `php artisan index:clear` to see the change.
+
+## Choose a kit
+
+Choose a kit per project:
 
 ```php title="config/index.php"
 'widgets' => [
@@ -13,7 +37,7 @@ Index's pages never call a UI library directly. They use semantic components wit
 ],
 ```
 
-## Resolution
+## Which view is used
 
 Each component renders the first of these views that exists:
 
@@ -49,7 +73,11 @@ Scaffold a kit with every component stubbed:
 php artisan index:kit mary
 ```
 
-This writes a view per component to `resources/views/vendor/index/kits/mary/`. Each stub lists the component's props and includes the default markup, so the kit works at once. Replace the stubs you want to change and delete the rest. Pass `--copy` to start from a copy of the default markup instead.
+This writes a view per component to `resources/views/vendor/index/kits/mary/`. Each stub lists the component's props and includes the default markup, so the kit works at once. Replace the stubs you want to change and delete the rest: deleted views fall back to the default kit, and stay up to date with the package. Pass `--copy` to start from a copy of the default markup instead.
+
+Then set `'kit' => 'mary'` on the project.
+
+## Components and their props
 
 | Component | Props |
 |---|---|

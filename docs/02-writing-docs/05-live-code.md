@@ -5,15 +5,17 @@ description: Examples that run, snippets from real files, and Blade components i
 
 # Live code
 
-Docs about Blade and Livewire are best shown running. Index offers three levels, each suited to a different amount of trust in the source:
+Docs about Blade and Livewire are best shown running. Choose how by what you want to show:
 
-| | |
-|---|---|
-| **Snippets** | Source only, imported from real files. Safe for any source. |
-| **Live examples** | Blade views and Livewire components rendered beside their highlighted source. |
-| **Components** | Blade and Livewire component tags written straight into Markdown. |
+| Way | Shows | Choose it when | Limits |
+|---|---|---|---|
+| [Example file](#live-examples) | The result above its source | You show a component in use. **Recommended** | Needs a trusted project |
+| [`+live` fence](#inline-blade) | The result above its source | The example is a few lines of Blade | Needs a trusted project. It can't define a Livewire component, and other pages can't reuse it |
+| [Playground](/docs/writing-docs/playgrounds) | A component with controls for its props | Readers should try the options | Needs a trusted project and a YAML file |
+| [Snippet](#snippets) | Source only | The code can't run on a page, or the project is untrusted | Nothing runs |
+| [Component tag](#components-in-markdown) | The result only | You want the component itself, not its code | Needs a trusted project, or shows as text |
 
-Live examples and components only run in trusted projects. Path sources are trusted unless the project sets `trusted` to `false`. Untrusted projects show examples as source and component tags as text.
+A project whose docs live in the app is trusted unless it sets `trusted` to `false`. Delivered docs must [opt in](/docs/getting-started/configuration#trust).
 
 ## Live examples
 
@@ -118,11 +120,11 @@ Other versions show static snapshots, labelled "Static preview". Take them while
 php artisan index:snapshot widgets 1.x
 ```
 
-The command renders every example and `+live` block of `1.x` against the current code and writes the HTML to `1.x/.snapshots/`. Commit that folder with the docs. Without snapshots, a version shows its examples as source. Snapshots are static, so Livewire interaction doesn't work in them.
+The command renders every example and `+live` block of `1.x` against the current code and writes the HTML to `1.x/.snapshots/`. Commit that folder with the docs. In a package, run it as `CACHE_STORE=array vendor/bin/testbench index:snapshot widgets 1.x`. Without snapshots, a version shows its examples as source. Snapshots are static, so Livewire interaction doesn't work in them.
 
 ## Checking docs
 
-`index:check` renders every page and example in every version and follows every internal link. It fails on invalid frontmatter, broken links and redirects, missing snippets and examples that throw, so a package's CI fails when its docs break:
+`index:check` renders every page and example in every version and follows every internal link. In a package's workbench, [run it with `CACHE_STORE=array`](/docs/getting-started/workbench-preview#step-5-check-the-docs-in-ci). It fails on invalid frontmatter, broken links and redirects, missing snippets and examples that throw, so a package's CI fails when its docs break:
 
 ```bash
 php artisan index:check

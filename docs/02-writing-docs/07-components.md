@@ -4,7 +4,15 @@ description: Tabs, code groups, cards, steps, file trees and tables in trusted d
 
 # Components
 
-Trusted docs can use Index's components on lines of their own, as [Components in Markdown](/docs/writing-docs/live-code#components-in-markdown) describes. Each renders through the project's kit. Leave a blank line after an opening tag and before a closing one, so the Markdown between them renders.
+Index's components are Blade tags you write on lines of their own in Markdown. They only render in [trusted projects](/docs/getting-started/configuration#trust); an untrusted project shows them as text. Where Markdown can do the same, prefer it, because it works everywhere:
+
+| You want | Use | Instead of |
+|---|---|---|
+| A callout | [`::: tip`](/docs/writing-docs/markdown#containers) | `<x-index::callout>` |
+| Code in tabs | [`::: code-group`](/docs/writing-docs/markdown#containers) | `<x-index::code-group>` |
+| A table | A Markdown table | `<x-index::table>` |
+
+Tabs, cards, steps and file trees have no Markdown counterpart. Each component renders through the project's kit. Leave a blank line after an opening tag and before a closing one, so the Markdown between them renders.
 
 ## Tabs
 
