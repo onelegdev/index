@@ -120,7 +120,7 @@ Without the `@source` line the pages work but look unstyled.
 'layout' => 'layouts::docs',
 ```
 
-Run `php artisan index:install` again. It now checks this layout and the stylesheet, and says what is missing. It keeps your config file.
+Run `php artisan index:install` again. It now checks this layout and the stylesheet, and says what is missing. It also warns when a layout that guests can see needs a signed-in user. It keeps your config file.
 
 ### Other layouts
 

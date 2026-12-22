@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\View;
 use Onelegdev\Index\Console\Commands\InstallCommand;
@@ -82,6 +83,68 @@ it('checks the layout a project names', function () {
         ->doesntExpectOutputToContain('standalone layout')
         ->assertSuccessful();
 });
+
+it('warns about a layout that fails for guests', function (string $layout) {
+    File::put($this->layouts.'/app.blade.php', $layout);
+
+    $this->artisan('index:install')
+        ->expectsOutputToContain('needs a signed-in user')
+        ->assertSuccessful();
+})->with([
+    'the auth helper' => '{{ $slot }} {{ auth()->user()->name }}',
+    'a guard' => "{{ \$slot }} {{ auth('admin')->user()->name }}",
+    'the facade' => '{{ $slot }} {{ Auth::user()->initials() }}',
+    'the request' => '{{ $slot }} {{ request()->user()->name }}',
+    'a component attribute' => '{{ $slot }} <x-menu :name="auth()->user()->name" />',
+]);
+
+it('says nothing about a layout that works for guests', function (string $layout) {
+    File::put($this->layouts.'/app.blade.php', $layout);
+
+    $this->artisan('index:install')
+        ->doesntExpectOutputToContain('needs a signed-in user')
+        ->assertSuccessful();
+})->with([
+    'no user' => '{{ $slot }}',
+    'a nullsafe call' => '{{ $slot }} {{ auth()->user()?->name }}',
+    'a fallback' => "{{ \$slot }} {{ auth()->user()->name ?? 'Guest' }}",
+    'an auth block' => '{{ $slot }} @auth {{ auth()->user()->name }} @endauth',
+    'a guest block with an else' => '{{ $slot }} @guest Sign in @else {{ auth()->user()->name }} @endguest',
+    'a comment' => '{{ $slot }} {{-- auth()->user()->name --}}',
+    'a missing component' => '{{ $slot }} <x-missing />',
+]);
+
+it('follows the views a layout is built from', function () {
+    // The shape of the Livewire starter kit's layout.
+    File::ensureDirectoryExists($this->layouts.'/app');
+    File::put($this->layouts.'/app.blade.php', '<x-layouts::app.sidebar>{{ $slot }}</x-layouts::app.sidebar>');
+    File::put($this->layouts.'/app/sidebar.blade.php', "@include('layouts::app') @include('layouts::user') {{ \$slot }}");
+    File::put($this->layouts.'/user.blade.php', '{{ auth()->user()->name }}');
+
+    $this->artisan('index:install')
+        ->expectsOutputToContain('user.blade.php reads one')
+        ->assertSuccessful();
+});
+
+it('lets a layout need a user when every project in it does', function (array $middleware) {
+    File::put($this->layouts.'/app.blade.php', '{{ $slot }} {{ auth()->user()->name }}');
+    config(['index.projects' => ['handbook' => ['middleware' => $middleware]]]);
+
+    $this->artisan('index:install')
+        ->doesntExpectOutputToContain('needs a signed-in user')
+        ->assertSuccessful();
+
+    config(['index.projects.guides' => ['middleware' => ['web']]]);
+
+    $this->artisan('index:install')
+        ->expectsOutputToContain('needs a signed-in user')
+        ->assertSuccessful();
+})->with([
+    'the alias' => [['web', 'auth']],
+    'a guard' => [['web', 'auth:admin']],
+    'the class' => [['web', Authenticate::class]],
+    'basic auth' => [['web', 'auth.basic']],
+]);
 
 it('prints the Tailwind source line relative to the app stylesheet', function () {
     File::ensureDirectoryExists(resource_path('css'));

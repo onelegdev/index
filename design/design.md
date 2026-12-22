@@ -540,7 +540,7 @@ This repository uses the same path: Index's own `docs/` folder is what `composer
 
 | Command | What it does |
 |---|---|
-| `index:install {--force}` | Publishes config, finds the layout each project renders in, warns when it misses `$slot`, `$title` or the description, canonical and noindex tags, and prints the Tailwind `@source` line relative to `resources/css/app.css`, warning when that file sets a Tailwind prefix |
+| `index:install {--force}` | Publishes config, finds the layout each project renders in, warns when it misses `$slot`, `$title` or the description, canonical and noindex tags or needs a signed-in user, and prints the Tailwind `@source` line relative to `resources/css/app.css`, warning when that file sets a Tailwind prefix |
 | `index:cache`, `index:clear` | Builds or clears manifests and search indexes; both drop rendered pages, and `index:clear` also drops delivered bundles. Runs as part of `optimize` and `optimize:clear` |
 | `index:publish {project} {--label=} {--url=} {--disk=}` | Runs in the package's CI. Builds a bundle — Markdown, assets, snapshots, manifest — labelled from the branch alias in `composer.json`, the branch or tag name, or `--label`. With `--url` it uploads the bundle to the docs site's webhook. With `--disk` it writes the bundle into a bucket, then calls the webhook. With `versions: folders` in `docs.yaml` it bundles every version folder instead |
 | `index:pull {project?} {--ref=}` | Runs on the docs site, from the scheduler, a deploy script or a queued webhook job. Fetches configured git refs, docs folder only, onto the storage disk |

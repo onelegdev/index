@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Onelegdev\Index\Console\Commands;
 
+use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Auth\Middleware\AuthenticateWithBasicAuth;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -26,10 +29,10 @@ final class InstallCommand extends Command
 
     protected $description = 'Publish the Index config, check the app layout and print the Tailwind @source line';
 
-    public function handle(Filesystem $files, Factory $views): int
+    public function handle(Filesystem $files, Factory $views, Router $router): int
     {
         $this->publishConfig($files);
-        $this->checkLayouts($files, $views);
+        $this->checkLayouts($files, $views, $router);
         $this->printTailwindSource($files);
 
         $this->newLine();
@@ -59,12 +62,12 @@ final class InstallCommand extends Command
      * Finds the layouts pages will render in and explains what each one
      * misses.
      */
-    private function checkLayouts(Filesystem $files, Factory $views): void
+    private function checkLayouts(Filesystem $files, Factory $views, Router $router): void
     {
         $this->newLine();
         $this->line('  <options=bold>Layout</>');
 
-        foreach ($this->layouts($views) as $name) {
+        foreach ($this->layouts($views, $router) as $name => $guests) {
             $path = $this->layoutPath($views, $name);
 
             if ($path === null) {
@@ -102,44 +105,127 @@ final class InstallCommand extends Command
             if (! $missing) {
                 $this->components->twoColumnDetail('Title, description and canonical tags', '<fg=green>found</>');
             }
+
+            $reader = $guests ? $this->readsUser($files, $views, $path) : null;
+
+            if ($reader !== null) {
+                $this->components->warn('It needs a signed-in user: '.$this->relative($reader).' reads one without checking that there is one, so guests get a server error. Give the docs a layout of their own, and name it in the project\'s [layout]. If only signed-in users may read them, add auth to the project\'s [middleware] instead.');
+            }
         }
     }
 
     /**
-     * The layouts configured projects render in: each one they name, and
-     * the app's layout or the standalone one for those that name none.
+     * The first file, of a layout and the app's views it is built from, that
+     * uses a property or method of the signed-in user when there may be none.
+     *
+     * @param  array<string, true>  $seen
+     */
+    private function readsUser(Filesystem $files, Factory $views, string $path, array &$seen = []): ?string
+    {
+        $seen[$path] = true;
+
+        // What stands in an @auth or @guest block has checked for a user.
+        $source = (string) preg_replace(['/\{\{--.*?--\}\}/s', '/@(auth|guest)\b.*?@end\1\b/s'], '', $files->get($path));
+
+        // auth()->user()->name, but neither user()?->name nor a value with
+        // a ?? fallback, which both survive a guest.
+        if (preg_match('/(?:\bauth\([^()]*\)->(?:guard\([^()]*\)->)?|\bAuth::(?:guard\([^()]*\)->)?|\brequest\(\)->)user\(\)\s*->(?!\w+(?:->\w+)*\s*\?\?)/', $source) === 1) {
+            return $path;
+        }
+
+        preg_match_all('/<x-([\w.:-]+)|@(?:include|extends)\(\s*[\'"]([\w.:-]+)[\'"]/', $source, $matches, PREG_SET_ORDER);
+
+        foreach ($matches as $match) {
+            $names = isset($match[2]) ? [$match[2]] : self::componentViews($match[1] ?? '');
+            $view = Arr::first($names, fn (string $name): bool => $views->exists($name));
+            $child = is_string($view) ? $this->layoutPath($views, $view) : null;
+
+            // Packages' components aren't the app's to fix.
+            if ($child === null || isset($seen[$child]) || str_starts_with($this->relative($child), 'vendor/')) {
+                continue;
+            }
+
+            $reader = $this->readsUser($files, $views, $child, $seen);
+
+            if ($reader !== null) {
+                return $reader;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The views an anonymous component's tag may stand for, in Blade's order.
      *
      * @return list<string>
      */
-    private function layouts(Factory $views): array
+    private static function componentViews(string $tag): array
+    {
+        $view = str_contains($tag, '::') ? $tag : 'components.'.$tag;
+
+        return [$view, $view.'.index', $view.'.'.Arr::last(explode('.', $tag))];
+    }
+
+    /**
+     * The layouts configured projects render in, and whether guests can see
+     * each: every one they name, and the app's layout or the standalone one
+     * for those that name none.
+     *
+     * @return array<string, bool>
+     */
+    private function layouts(Factory $views, Router $router): array
     {
         $projects = config('index.projects');
         $projects = is_array($projects) ? $projects : [];
         $layouts = [];
-        $default = $projects === [];
+        $default = $projects === [] ? true : null;
 
         foreach ($projects as $project) {
-            $layout = is_array($project) ? ($project['layout'] ?? null) : null;
+            $project = is_array($project) ? $project : [];
+            $layout = $project['layout'] ?? null;
+            $guests = ! self::requiresUser($router, $project['middleware'] ?? null);
 
             if (is_string($layout) && $layout !== '') {
-                $layouts[] = $layout;
+                $layouts[$layout] = $guests || ($layouts[$layout] ?? false);
             } else {
-                $default = true;
+                $default = $guests || $default === true;
             }
         }
 
-        if ($default) {
+        if ($default !== null) {
             $app = Arr::first(self::APP_LAYOUTS, fn (string $name): bool => $views->exists($name));
 
             if ($app === null) {
                 $this->components->twoColumnDetail('No <comment>layouts::app</comment> or <comment>components.layouts.app</comment>', 'standalone layout');
                 $this->line('  Pages render in Index\'s standalone layout, with its own stylesheet. Create resources/views/layouts/app.blade.php to use your own.');
             } else {
-                $layouts[] = $app;
+                $layouts[$app] = $default || ($layouts[$app] ?? false);
             }
         }
 
-        return array_values(array_unique(array_diff($layouts, ['index::layouts.standalone'])));
+        return Arr::except($layouts, ['index::layouts.standalone']);
+    }
+
+    /**
+     * Whether a project's middleware turns guests away before a page renders.
+     */
+    private static function requiresUser(Router $router, mixed $middleware): bool
+    {
+        $names = array_filter(is_array($middleware) ? $middleware : [], is_string(...));
+
+        foreach ($router->resolveMiddleware($names) as $name) {
+            $name = is_string($name) ? explode(':', $name)[0] : '';
+
+            // The names stay unresolved when the app has no such alias.
+            if (in_array($name, ['auth', 'auth.basic'], true)
+                || is_a($name, Authenticate::class, true)
+                || is_a($name, AuthenticateWithBasicAuth::class, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function layoutPath(Factory $views, string $name): ?string
