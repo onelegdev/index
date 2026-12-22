@@ -170,7 +170,7 @@ Manifests, search indexes and rendered pages always live in Laravel's cache stor
 
 | | Own server (VPS) | Laravel Forge | Laravel Cloud |
 |---|---|---|---|
-| **Filesystem** | Persists | Persists. With zero-downtime deployments, only if `storage` is one of the site's shared paths; Forge's docs name only `.env` as shared by default [1] | Resets on every deploy and isn't shared between instances |
+| **Filesystem** | Persists | Persists. With zero-downtime deployments, only if `storage` is one of the site's shared paths. Forge's docs name only `.env` as shared by default [1], but a new Laravel site appears to share `storage` too [7]. Not tested | Resets on every deploy and isn't shared between instances |
 | **`INDEX_DISK`** | `local` | `local`, or a bucket when several servers sit behind a load balancer | The disk name chosen for a Laravel Cloud object storage bucket attached to the app. Cloud configures the disk itself; the app needs `league/flysystem-aws-s3-v3` and a redeploy after attaching [2] |
 | **Push** | CI uploads to the webhook | CI uploads to the webhook | CI uploads to the webhook, or writes into the bucket and then calls it |
 | **Pull** | Cron, deploy script or webhook runs `index:pull` | The Forge scheduler, deploy script or webhook runs `index:pull`, queued on a Forge queue worker | A scheduled job or the webhook runs `index:pull` into the bucket. Or run it as a build command, then trigger the deploy hook on every docs change, at the cost of a full redeploy |
@@ -186,6 +186,7 @@ Sources, read on 22 December 2026:
 4. [nginx: `client_max_body_size`](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size)
 5. [PHP: `post_max_size`](https://www.php.net/manual/en/ini.core.php#ini.post-max-size)
 6. [Forge: PHP settings](https://laravel.com/forge/docs/servers/php)
+7. Laracasts, Learn Laravel Forge, November 2025: a site [created with the default settings](https://laracasts.com/series/laravel-forge/episodes/6) has [`storage` symlinked into each release](https://laracasts.com/series/laravel-forge/episodes/8) (read as transcripts). A [post on SQLite and Forge](https://laracraft.tech/en/blog/sqlite-on-laravel-forge-with-zero-downtime-deployments) says outright that `.env` and `storage` are the defaults
 
 Tested on Laravel Cloud on 22 December 2026, with a small app on PHP 8.6 and nginx, `memory_limit` 256 MB and a private bucket. `index:publish --url` delivered bundles of 0.5, 5 and 20 MB, the largest in 9 seconds. Larger bodies got `413`: from Index at 40 and 99 MB, and from Laravel's `post_max_size` check at 110 MB. `index:pull` wrote into the bucket, and both the published and the pulled docs were still served after a new deploy.
 
