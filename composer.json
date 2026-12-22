@@ -99,6 +99,9 @@
     ]
   },
   "extra": {
+    "branch-alias": {
+      "dev-main": "0.x-dev"
+    },
     "laravel": {
       "providers": [
         "Onelegdev\\Index\\IndexServiceProvider"
