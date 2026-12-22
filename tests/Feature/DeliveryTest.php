@@ -7,6 +7,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
@@ -826,13 +827,12 @@ it('names the limits to raise when the web server or PHP refuses a large bundle'
 
     Http::fake(['docs.test/*' => Http::response($answer, 413)]);
 
-    $this->artisan('index:publish', ['project' => 'widgets', '--label' => '2.x', '--url' => 'https://docs.test/index/webhook'])
-        ->expectsOutputToContain('The docs site answered 413')
-        ->expectsOutputToContain('client_max_body_size')
-        ->expectsOutputToContain('post_max_size')
-        ->expectsOutputToContain('upload_max_filesize')
-        ->expectsOutputToContain('--disk')
-        ->assertFailed();
+    // The error is one write, and Laravel 12 matches each write with only one
+    // expected string, so the test reads the whole output.
+    $this->withoutMockingConsoleOutput();
+
+    expect($this->artisan('index:publish', ['project' => 'widgets', '--label' => '2.x', '--url' => 'https://docs.test/index/webhook']))->toBe(1)
+        ->and(Artisan::output())->toContain('The docs site answered 413', 'client_max_body_size', 'post_max_size', 'upload_max_filesize', '--disk');
 
     Http::assertSentCount(1);
 })->with([
