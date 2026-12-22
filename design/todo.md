@@ -2,7 +2,7 @@
 
 What the code doesn't yet do that [design.md](design.md) describes, and what still needs checking. Tick an item when it lands and remove it at the next clean-up; the PR that closed it keeps the details. Bigger choices go in [decisions.md](decisions.md).
 
-Last checked against the code on 21 December 2026 (open work first listed on 16 December, after M7).
+Last checked against the code on 22 December 2026 (open work first listed on 16 December, after M7).
 
 ## Release
 
@@ -24,10 +24,9 @@ Last checked against the code on 21 December 2026 (open work first listed on 16 
 
 ## Risks and checks
 
-- [ ] Hosting details, which M6 didn't check against current documentation:
-    - Laravel Cloud: bucket disk configuration, whether `git` is available in its containers, and its request size limit for bundle uploads. Its filesystem is already confirmed not to persist, which is why it needs a bucket.
-    - Forge: that zero-downtime deployments share `storage/` between releases.
-    - Own servers: the web server's upload limits.
+- [x] Hosting details, checked against current documentation on 22 December 2026; the facts and sources are in [design.md](design.md#hosting-the-docs-site). `index:publish` names the web server's and PHP's limits when one of them answers `413`.
+- [x] Laravel Cloud, tested in a real environment on 22 December 2026: bundles up to 20 MB with `index:publish --url`, `git`, `index:pull` into the bucket and a redeploy ([results](design.md#hosting-the-docs-site)).
+- [ ] Forge: whether a new Laravel site gets `storage` as a shared path, which the documentation doesn't say. Deliver a bundle to the `local` disk, deploy twice with zero downtime, and check that `storage/app/private/index` (or the disk's own root) still holds it.
 - [ ] Phiki 2.2.1 calls `mb_ereg_*`, which PHP 8.6 deprecates. Highlighting works, but each call raises deprecation notices that Laravel logs. [tests/Unit/PhikiDeprecationsTest.php](../tests/Unit/PhikiDeprecationsTest.php) fails on PHP 8.6 once a Phiki release drops `mb_ereg`. Then raise `phiki/phiki` to it and delete the test.
 - [x] App layouts vary. Some have no `title` slot or `head` stack; `index:install` now detects that and explains the fix.
 - [x] Tailwind in host apps. `npm test` ([tests/tailwind.test.mjs](../tests/tailwind.test.mjs)) builds the kit's views as a host app does, and CI runs it. A prefix leaves the kit unstyled, so `index:install` warns about one; the docs on kits list the colour families a theme must keep.

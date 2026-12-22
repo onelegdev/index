@@ -68,11 +68,17 @@ On a `trusted` project the secret is as good as access to your server: anyone ho
 |---|---|
 | Your own server, or one Forge server | `local` |
 | Several Forge servers behind a load balancer | A bucket, such as `s3` |
-| Laravel Cloud, whose filesystem resets on every deploy | An object storage bucket attached to the app |
+| Laravel Cloud, whose filesystem resets on every deploy | The disk name of an object storage bucket attached to the app |
+
+On a Forge site with zero-downtime deployments, check that `storage` is one of the site's shared paths before you use `local`. Otherwise each release has its own `storage` folder, and a deploy leaves the delivered docs behind.
+
+On Laravel Cloud you choose the disk name when you create the bucket, and Cloud configures the disk. Install `league/flysystem-aws-s3-v3` in the app, and redeploy after you attach the bucket.
 
 Each version is stored as one bundle file next to a `versions.json` that names its current revision. Bundles, manifests and rendered pages are kept in the cache store (`INDEX_CACHE_STORE`), so the disk is read once per revision, not on every request. Use a cache store that every server shares, such as Redis or the database, when there is more than one. Any store works, also one that limits the size of an entry, as memcached does: Index caches each file of a bundle on its own and splits anything larger than 256 KB into chunks, and a request reads only the files it needs. So does a store that keeps entries as text, as the database store and DynamoDB do: chunks end between characters, and files that aren't text, such as images, are cached as base64.
 
-A bundle is read into memory whole, so the docs site takes bundles up to 32 MiB once unpacked. The webhook answers larger uploads with `413` before checking their signature, stops unpacking a bundle as soon as it passes the limit, and never reads a larger bundle from the disk. Docs rarely come near it; if yours do, raise `INDEX_MAX_BUNDLE_SIZE` (in bytes) together with PHP's `memory_limit`, which needs about three times the bundle's size. Your web server and PHP's `post_max_size` limit uploads too.
+A bundle is read into memory whole, so the docs site takes bundles up to 32 MiB once unpacked. The webhook answers larger uploads with `413` before checking their signature, stops unpacking a bundle as soon as it passes the limit, and never reads a larger bundle from the disk. Docs rarely come near it; if yours do, raise `INDEX_MAX_BUNDLE_SIZE` (in bytes) together with PHP's `memory_limit`, which needs about three times the bundle's size.
+
+The web server and PHP limit uploads too, often lower than Index does. nginx takes 1 MB unless `client_max_body_size` says otherwise, and PHP takes 8 MB unless `post_max_size` does. Either one answers a larger bundle with `413`, and `index:publish` then names the settings to raise. PHP's `upload_max_filesize` doesn't limit bundles, but keep `post_max_size` larger than it. On a host whose limit you can't raise, [write into a bucket](#writing-into-a-bucket) instead.
 
 ## Push from a package's CI
 
