@@ -13,6 +13,7 @@ description: Every Artisan command Index adds.
 | `index:snapshot {project} {version}` | Before a version folder stops being installed | Stores static previews of a version's examples in its `.snapshots/` folder |
 | `index:publish {project}` | A package's CI | Bundles a version's docs and snapshots, or every version folder, and delivers them to a docs site |
 | `index:pull {project?}` | The docs site | Fetches the docs folder of each configured git ref |
+| `index:secret {project?}` | The docs site | Generates a webhook secret and adds it to `.env` |
 | `index:kit {name}` | Once, in your app | Scaffolds a kit with every component stubbed |
 
 Most apps need three of them: `index:install` once, `index:check` in CI and Laravel's own `optimize` on deploy, which runs `index:cache`.
@@ -79,6 +80,18 @@ php artisan index:pull gadgets --ref=main
 ```
 
 Shallow-clones each ref of every `git` project, or of one project, and keeps only its docs folder. Refs whose commit hasn't moved are skipped. `--ref` pulls only the versions on that branch or tag. See [pull from git](/docs/serving/delivering-docs#pull-from-git).
+
+## index:secret
+
+```bash
+php artisan index:secret
+php artisan index:secret widgets
+php artisan index:secret --show
+```
+
+Generates a random secret, adds it to `.env` and prints it, so you can save the same one in the package's CI. Without a project it sets `INDEX_WEBHOOK_SECRET`, which signs for every project without a secret of its own. With one it sets a variable named after the project's handle, such as `INDEX_WIDGETS_SECRET`, and prints the line for `config/index.php` when the project has no secret there.
+
+A secret that is already set is kept unless you pass `--force`. `--show` prints a new secret and changes no file, for a host that keeps environment variables in its dashboard. See [delivering docs](/docs/serving/delivering-docs#step-1-prepare-the-docs-site).
 
 ## index:kit
 

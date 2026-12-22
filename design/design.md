@@ -546,6 +546,7 @@ This repository uses the same path: Index's own `docs/` folder is what `composer
 | `index:pull {project?} {--ref=}` | Runs on the docs site, from the scheduler, a deploy script or a queued webhook job. Fetches configured git refs, docs folder only, onto the storage disk |
 | `index:snapshot {project} {version}` | Renders every example in a version folder against the installed code and writes the snapshots to that folder's `.snapshots/`, to be committed. Then forgets that version's cached pages. Run it just before a newer version takes over |
 | `index:check` | Fails on invalid config, broken links, invalid frontmatter, missing redirects and examples that throw. Warns when a version that isn't installed has examples but no snapshots, and when no version matches the installed `package` |
+| `index:secret {project?} {--show} {--force}` | Generates a webhook secret, writes it to `.env` as `INDEX_WEBHOOK_SECRET` or `INDEX_{PROJECT}_SECRET` and prints it for the package's CI. Keeps one that is set without `--force`; `--show` only prints |
 | `index:kit {name}` | Scaffolds a kit with every semantic component stubbed |
 
 `php artisan about` has an Index section, read from config alone: the cache store, storage disk, queue, search driver, whether pages are cached and the webhook is on, and each project's driver, URL, kit and trust, with invalid projects marked. It never reads docs, the disk or the cache store, so it works when those are what's broken; secrets are never shown.

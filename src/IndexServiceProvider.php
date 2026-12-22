@@ -18,6 +18,7 @@ use Onelegdev\Index\Console\Commands\InstallCommand;
 use Onelegdev\Index\Console\Commands\KitCommand;
 use Onelegdev\Index\Console\Commands\PublishCommand;
 use Onelegdev\Index\Console\Commands\PullCommand;
+use Onelegdev\Index\Console\Commands\SecretCommand;
 use Onelegdev\Index\Console\Commands\SnapshotCommand;
 use Onelegdev\Index\Examples\ExampleResolver;
 use Onelegdev\Index\Http\RateLimits;
@@ -114,6 +115,7 @@ class IndexServiceProvider extends ServiceProvider
             KitCommand::class,
             PublishCommand::class,
             PullCommand::class,
+            SecretCommand::class,
             SnapshotCommand::class,
         ]);
 

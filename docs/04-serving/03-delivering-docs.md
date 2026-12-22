@@ -27,10 +27,17 @@ You need two repositories: the docs site, a Laravel app with [Index installed](/
 
 ### Step 1: Prepare the docs site
 
-Create a long random secret, for example with `openssl rand -hex 32`, and add it to the docs site:
+On the server that runs the docs site, generate a secret for the package:
+
+```bash
+php artisan index:secret widgets
+```
+
+This adds `INDEX_WIDGETS_SECRET` to the site's `.env` and prints it. Copy it, because the package's CI needs the same one in step 3. If your host keeps environment variables in its dashboard, as Laravel Cloud does, run `php artisan index:secret --show` anywhere and add the secret there yourself.
+
+Set the disk that keeps the docs too:
 
 ```dotenv title=".env"
-INDEX_WIDGETS_SECRET=a-long-random-string
 INDEX_DISK=local
 ```
 
@@ -68,7 +75,7 @@ Without the alias, publishing `main` fails. [Which version a branch publishes](#
 
 ### Step 3: Add the workflow
 
-Save the same secret in the package's repository on GitHub, as an Actions secret named `INDEX_WEBHOOK_SECRET`. Then add this workflow:
+Save the same secret in the package's repository on GitHub, as an Actions secret named `INDEX_WEBHOOK_SECRET`. With the GitHub CLI, run `gh secret set INDEX_WEBHOOK_SECRET` in the package and paste the secret. Then add this workflow:
 
 ```yaml title=".github/workflows/docs.yml"
 name: docs
@@ -116,7 +123,7 @@ Push to `main`. When the workflow is done, the docs are live at `/docs/widgets`.
 
 ## A secret per project
 
-One secret for all projects is the quickest start, but we recommend one per project. `INDEX_WEBHOOK_SECRET` signs for every project, so a secret that leaks from one package's CI could publish to all of them. Give a project its own secret to keep it apart:
+One secret for all projects is the quickest start, but we recommend one per project. `INDEX_WEBHOOK_SECRET` signs for every project, so a secret that leaks from one package's CI could publish to all of them. Give a project its own secret with `php artisan index:secret widgets` to keep it apart:
 
 ```php title="config/index.php"
 'widgets' => [
