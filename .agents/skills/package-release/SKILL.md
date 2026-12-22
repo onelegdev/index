@@ -19,6 +19,7 @@ Prepare a safe package release checklist and implementation without tagging, pus
 3. Confirm whether version metadata needs to change; many Laravel packages rely on Git tags rather than a hardcoded package version.
 4. Review tag naming, release branch, and GitHub release workflow behavior before any release command.
 5. Do not tag, push, or publish without explicit user approval.
+6. After a release, `update-changelog` opens a pull request with the release notes. Its checks start once someone selects "Approve workflows to run"; merge it when they pass.
 
 ## References
 
