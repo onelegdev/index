@@ -90,3 +90,4 @@ CACHE_STORE=array vendor/bin/testbench index:check
 
 - [Show running examples](/docs/writing-docs/live-code) of the package's components.
 - [Publish the docs](/docs/serving/delivering-docs) to a docs site from CI.
+- [Plan branches and releases](/docs/serving/package-workflow) so the docs match what readers install.

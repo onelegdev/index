@@ -62,7 +62,7 @@ vendor/bin/testbench index:publish widgets --url=https://docs.example.com/index/
 
 | Option | What it does |
 |---|---|
-| `--label=1.x` | The version to publish as. Read from the branch alias in `composer.json`, the branch or the tag when left out. Refused for a project that keeps its versions as folders, whose folders name them |
+| `--label=1.x` | The version to publish as. Read from the branch alias in `composer.json`, the branch or the tag when left out, so `v1.4.0` becomes `1.4.0` unless you pass `1.x`. Refused for a project that keeps its versions as folders, whose folders name them |
 | `--url=` | The docs site's webhook. The bundle is uploaded to it, or with `--disk` the webhook is told to clear its cache |
 | `--disk=s3` | Writes the bundle straight into a disk the docs site reads, such as a bucket |
 
