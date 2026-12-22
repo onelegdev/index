@@ -15,7 +15,7 @@ A package keeps its docs next to its code. A **docs site** is a separate Laravel
 | | **Recommended** | When the host refuses large uploads | When you can't change the package's CI |
 | How it works | The package's CI uploads its docs to the docs site | The package's CI writes them into the site's bucket | The docs site clones the repository |
 | Examples show as | Static previews, taken for you | Static previews, taken for you | Source, unless the package commits snapshots |
-| Versions | One per branch, or [folders on one branch](#version-folders-on-one-branch) | The same | One per branch or tag, no version folders |
+| Versions | One per major version, or [folders on one branch](#version-folders-on-one-branch) | The same | One per branch or tag, no version folders |
 | Set up in the package | A workflow and a secret | A workflow, a secret and bucket credentials | Nothing |
 | Set up on the docs site | A secret | A secret and a bucket | A queue worker or the scheduler |
 
@@ -59,19 +59,16 @@ Add a project for the package:
 
 Deploy the site. It now accepts docs at `https://docs.example.com/index/webhook`, and `/docs/widgets` has no pages until the first ones arrive.
 
-### Step 2: Name the version
+### Step 2: Choose when to publish
 
-Each branch publishes one version. A branch such as `1.x` names its own version. For `main`, say which version it holds with a branch alias in the package:
+Publish when you release the package, not when you push to `main`. `composer require` installs the latest release, so docs published from `main` would describe features that readers can't install yet.
 
-```json title="composer.json"
-"extra": {
-    "branch-alias": {
-        "dev-main": "2.x-dev"
-    }
-}
-```
+| Publish | Readers see | Choose it when |
+|---|---|---|
+| On each release | What they install. **Recommended** | The package has releases |
+| On each push | What is on the branch, released or not | You want to [show an upcoming version](/docs/serving/package-workflow#show-an-upcoming-version), or the package has no releases |
 
-Without the alias, publishing `main` fails. [Which version a branch publishes](#which-version-a-branch-publishes) has the details.
+The next step sets up publishing on each release. [Package workflow](/docs/serving/package-workflow) shows how branches, releases and docs fit together over time.
 
 ### Step 3: Add the workflow
 
@@ -81,8 +78,8 @@ Save the same secret in the package's repository on GitHub, as an Actions secret
 name: docs
 
 on:
-  push:
-    branches: [main, '*.x']
+  release:
+    types: [released]
 
 jobs:
   publish:
@@ -96,18 +93,23 @@ jobs:
       - run: vendor/bin/testbench index:check
         env:
           CACHE_STORE: array
-      - run: vendor/bin/testbench index:publish widgets --url=https://docs.example.com/index/webhook
+      - name: Publish the docs as the release's major version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          vendor/bin/testbench index:publish widgets --label="${version%%.*}.x" --url=https://docs.example.com/index/webhook
         env:
           INDEX_WEBHOOK_SECRET: ${{ secrets.INDEX_WEBHOOK_SECRET }}
 ```
 
-GitHub runs the workflow of the branch that was pushed, so add it, and the dev dependency on Index, to every version branch you want to publish.
+The label is made from the tag: `v1.4.0` and `v1.4.1` both publish as `1.x`, and `v2.0.0` as `2.x`. GitHub leaves pre-releases out of `released`, so a beta doesn't replace the docs of a stable version.
+
+GitHub runs the workflow as it is in the tagged commit, so add it, and the dev dependency on Index, to every branch you release from. Run `index:check` in the workflow that tests your pull requests too, so broken docs are found before the release.
 
 `widgets` is the project's handle, which must be the same in the workbench and on the docs site. In the workbench it's the package's name without its vendor, unless you [configure the project yourself](/docs/getting-started/workbench-preview#step-4-use-the-docs-sites-url).
 
-### Step 4: Push
+### Step 4: Release
 
-Push to `main`. When the workflow is done, the docs are live at `/docs/widgets`.
+Merge the workflow, then publish a release on GitHub. A tag alone doesn't start the workflow, and neither does a release that another workflow creates with the default `GITHUB_TOKEN`. When the workflow is done, the docs are live at `/docs/widgets`.
 
 `index:publish` renders every example and `+live` block against the code that is installed, so readers of this version see static previews of them on the docs site, even after newer versions are released.
 
@@ -115,7 +117,7 @@ Push to `main`. When the workflow is done, the docs are live at `/docs/widgets`.
 
 | Message | What to do |
 |---|---|
-| `Can't tell which version branch [main] publishes` | Add the [branch alias](#step-2-name-the-version) |
+| `Can't tell which version branch [main] publishes` | Pass `--label`, or add a [branch alias](#which-version-is-published) |
 | `Index project [widgets] is not configured` | Use the handle the workbench has: the package's name without its vendor |
 | `The docs site answered 401` or `403` | Check that both sides have the same secret |
 | `The docs site answered 404` | Check the URL, and that the secret is set on the docs site. The webhook doesn't exist without one |
@@ -160,20 +162,22 @@ A bundle is read into memory whole, so the docs site takes bundles up to 32 MiB 
 
 The web server and PHP limit uploads too, often lower than Index does. nginx takes 1 MB unless `client_max_body_size` says otherwise, and PHP takes 8 MB unless `post_max_size` does. Either one answers a larger bundle with `413`, and `index:publish` then names the settings to raise. PHP's `upload_max_filesize` doesn't limit bundles, but keep `post_max_size` larger than it. On a host whose limit you can't raise, [write into a bucket](#writing-into-a-bucket) instead.
 
-## Which version a branch publishes
+## Which version is published
 
-The label comes from where Composer keeps it:
+The workflow above passes `--label`. Without it, the label comes from where Composer keeps it:
 
 1. `--label=1.x`, when given;
 2. the branch alias in the package's `composer.json`, so `"dev-main": "1.x-dev"` publishes `main` as `1.x`;
 3. a branch named like a version, such as `1.x` or `1.3.x`;
 4. a tag, such as `v3.0.0-beta.2`, which publishes as `3.0.0-beta.2`.
 
+A tag without `--label` therefore becomes a version of its own: `v1.4.0` publishes as `1.4.0`, not as `1.x`.
+
 On GitHub Actions the branch or tag comes from `GITHUB_REF_TYPE` and `GITHUB_REF_NAME`, so detached checkouts work too.
 
 ## Version folders on one branch
 
-We recommend a branch per version, because publishing then takes snapshots of each version's examples. A package that maintains only `main` can instead keep every version as a folder there, declared in `docs/docs.yaml`:
+We recommend [publishing each release](/docs/serving/package-workflow) under its major version, because publishing then takes snapshots of each version's examples. A package can instead keep every version as a folder on `main`, declared in `docs/docs.yaml`:
 
 ```yaml title="docs/docs.yaml"
 versions:
@@ -181,7 +185,7 @@ versions:
   1.x: { status: maintained }
 ```
 
-`index:publish widgets` then sends every folder in one bundle, so it takes no `--label`: the folders name the versions. Their options, `status`, `security_until` and `aliases`, travel with them, and the docs site's config overrides them. The bundle replaces the project's versions on the docs site, so deleting a folder removes its version. A version whose files didn't change keeps its revision.
+`index:publish widgets` then sends every folder in one bundle, so it takes no `--label`: the folders name the versions. Leave it out of the [workflow](#step-3-add-the-workflow) too. Their options, `status`, `security_until` and `aliases`, travel with them, and the docs site's config overrides them. The bundle replaces the project's versions on the docs site, so deleting a folder removes its version. A version whose files didn't change keeps its revision.
 
 Only the folder that matches the installed version, or latest when the project sets no `package`, gets fresh snapshots. The others keep the snapshots committed with [`index:snapshot`](/docs/writing-docs/live-code), or show their examples as source, because their code isn't installed.
 
@@ -216,6 +220,8 @@ A `git` project maps each version to a branch or tag:
 ],
 ```
 
+A ref that is a branch shows what is on that branch, released or not. To show only what is released, name a tag, such as `'ref' => 'v2.1.0'`, and change it with each release.
+
 Add `'trusted' => true` if you control the repository. Without it, components, snapshots and raw HTML [don't show](/docs/getting-started/configuration#trust).
 
 Then fetch the docs:
@@ -246,7 +252,7 @@ For a private repository, give the server read access with an SSH key or a token
 
 A `disk` project serves the versions it receives, so its config needs no `versions` list. Add one only for options such as `'1.x' => ['status' => 'unmaintained']`.
 
-A bundle from a version branch, or a pulled ref, is one version. A bundle from a package that keeps [version folders](/docs/writing-docs/versions) holds them all, and replaces every version of the project (see [version folders on one branch](#version-folders-on-one-branch)). A project receives its versions in one of these ways only: once it has received them one way, the docs site refuses them the other way. The docs site also refuses a bundle of one version or a pulled ref whose `docs.yaml` declares `versions`, instead of serving its folders as sections of one version. The config of a `disk` or `git` project can't declare version folders, because they come with the delivery.
+A bundle published under one label, or a pulled ref, is one version. A bundle from a package that keeps [version folders](/docs/writing-docs/versions) holds them all, and replaces every version of the project (see [version folders on one branch](#version-folders-on-one-branch)). A project receives its versions in one of these ways only: once it has received them one way, the docs site refuses them the other way. The docs site also refuses a bundle of one version or a pulled ref whose `docs.yaml` declares `versions`, instead of serving its folders as sections of one version. The config of a `disk` or `git` project can't declare version folders, because they come with the delivery.
 
 ## Live examples
 

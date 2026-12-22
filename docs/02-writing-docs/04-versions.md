@@ -13,10 +13,10 @@ A project is unversioned until it declares its versions. A folder never becomes 
 | Way | Choose it when | Keep in mind |
 |---|---|---|
 | A folder per version, declared in `config/index.php` | The docs live in the app that serves them. **Recommended** for an app | You copy the folder when a new version starts |
-| A branch per version | A package has a branch for each version. **Recommended** for a package | Needs a [docs site](/docs/serving/delivering-docs). The docs folder holds no version folders |
+| In git, with the code | A package publishes its docs with [each release](/docs/serving/package-workflow). **Recommended** for a package | Needs a [docs site](/docs/serving/delivering-docs). The docs folder holds no version folders |
 | A folder per version, declared in `docs.yaml` | A package keeps every version on `main` | A [docs site](/docs/serving/delivering-docs#version-folders-on-one-branch) receives all versions at once. You take snapshots of older versions yourself |
 
-With folders, only one version's examples run live. The others need [snapshots](/docs/writing-docs/live-code#versions-that-arent-installed), or show their source. With a branch per version, publishing takes the snapshots for you.
+With folders, only one version's examples run live. The others need [snapshots](/docs/writing-docs/live-code#versions-that-arent-installed), or show their source. When versions live in git, publishing takes the snapshots for you.
 
 ## Version folders
 

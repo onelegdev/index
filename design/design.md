@@ -99,11 +99,11 @@ A package keeps `docs/` and `examples/` beside its code on each version branch, 
 2. **Deliver.** Get that branch's docs to the docs site by push (the default) or pull.
 3. **Serve.** The docs site rebuilds that version's manifest, navigation and search index, and the new pages are live.
 
-**Push — the default.** On every push to a version branch, the package's CI installs that version and runs `php artisan index:publish widgets`. That builds a bundle — Markdown, assets, example snapshots and a manifest — and delivers it in one of two ways. It can upload the bundle to the docs site's webhook, which needs nothing but a URL and a secret. On a docs site that uses a bucket, it can instead write the bundle straight into the bucket and then call the webhook. Either way the docs site keeps the bundle on its storage disk and clears its cache for that version.
+**Push — the default.** When the package is released, its CI installs that version and runs `php artisan index:publish widgets --label=2.x`. That builds a bundle — Markdown, assets, example snapshots and a manifest — and delivers it in one of two ways. It can upload the bundle to the docs site's webhook, which needs nothing but a URL and a secret. On a docs site that uses a bucket, it can instead write the bundle straight into the bucket and then call the webhook. Either way the docs site keeps the bundle on its storage disk and clears its cache for that version. Publishing on release makes the docs describe what `composer require` installs; publishing on every push to a branch also works, but shows features before they are released.
 
 ```
-acme/widgets CI, push to 2.x              Docs site
-────────────────────────────              ─────────
+acme/widgets CI, release v2.1.0           Docs site
+───────────────────────────────           ─────────
 composer install    2.x is installed
 index:publish widgets ──bundle──▶ webhook ──▶ storage disk ──▶ cache cleared for widgets 2.x
                      └──or straight into a bucket──┘

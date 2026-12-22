@@ -90,7 +90,7 @@ Index's documentation is written with Index, in [`docs/`](docs). Run `composer s
 - [Pages and navigation](docs/02-writing-docs/01-pages-and-navigation.md), [frontmatter](docs/02-writing-docs/02-frontmatter.md), [Markdown](docs/02-writing-docs/03-markdown.md) and [versions](docs/02-writing-docs/04-versions.md)
 - [Live code](docs/02-writing-docs/05-live-code.md), [playgrounds](docs/02-writing-docs/06-playgrounds.md) and [components](docs/02-writing-docs/07-components.md)
 - [Kits](docs/03-customizing/01-kits.md)
-- [Search](docs/04-serving/01-search.md), [agents and SEO](docs/04-serving/02-agents-and-seo.md) and [delivering docs](docs/04-serving/03-delivering-docs.md)
+- [Search](docs/04-serving/01-search.md), [agents and SEO](docs/04-serving/02-agents-and-seo.md), [delivering docs](docs/04-serving/03-delivering-docs.md) and the [package workflow](docs/04-serving/04-package-workflow.md)
 - [Commands](docs/05-reference/01-commands.md)
 
 ## Testing
