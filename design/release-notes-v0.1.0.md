@@ -46,6 +46,7 @@ Delivered projects are untrusted by default: their HTML is escaped and their exa
 
 ### Known issues
 
+- Index uses your app's `layouts::app` unless a project sets `layout`. In the Livewire starter kit that layout needs a signed-in user, so guests get a 500 error. Give the docs [a layout of their own](https://github.com/onelegdev/index/blob/v0.1.0/docs/01-getting-started/01-installation.md#step-4-use-your-apps-design).
 - On PHP 8.6, highlighting code logs deprecation notices from Phiki. The highlighting itself works.
 - With zero-downtime deployments, `storage` must be shared between releases if you keep delivered docs on the `local` disk.
 
