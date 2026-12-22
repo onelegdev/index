@@ -28,6 +28,6 @@ Last checked against the code on 21 December 2026 (open work first listed on 16 
     - Laravel Cloud: bucket disk configuration, whether `git` is available in its containers, and its request size limit for bundle uploads. Its filesystem is already confirmed not to persist, which is why it needs a bucket.
     - Forge: that zero-downtime deployments share `storage/` between releases.
     - Own servers: the web server's upload limits.
-- [ ] Phiki 2.2.1 calls `mb_ereg_*`, which PHP 8.6 deprecates. Highlighting works, but each call raises deprecation notices that Laravel logs. Watch for a Phiki release that drops `mb_ereg`.
+- [ ] Phiki 2.2.1 calls `mb_ereg_*`, which PHP 8.6 deprecates. Highlighting works, but each call raises deprecation notices that Laravel logs. [tests/Unit/PhikiDeprecationsTest.php](../tests/Unit/PhikiDeprecationsTest.php) fails on PHP 8.6 once a Phiki release drops `mb_ereg`. Then raise `phiki/phiki` to it and delete the test.
 - [x] App layouts vary. Some have no `title` slot or `head` stack; `index:install` now detects that and explains the fix.
 - [x] Tailwind in host apps. `npm test` ([tests/tailwind.test.mjs](../tests/tailwind.test.mjs)) builds the kit's views as a host app does, and CI runs it. A prefix leaves the kit unstyled, so `index:install` warns about one; the docs on kits list the colour families a theme must keep.
