@@ -24,39 +24,39 @@ Index is a Livewire-native documentation engine. It renders Markdown docs inside
 
 Index requires PHP 8.3+, Laravel 12 or 13 and Livewire 4.
 
-## Installation
+## Quick start
 
-You can install the package via Composer:
+These steps give a Laravel app a page of docs at `/handbook`. Documenting a package instead? See [previewing a package's docs](#previewing-a-packages-docs).
+
+**1. Install Index**
 
 ```bash
 composer require onelegdev/index
-```
-
-Run the installer:
-
-```bash
 php artisan index:install
 ```
 
-It publishes `config/index.php`, checks the layout your pages will render in and prints the Tailwind `@source` line for your stylesheet.
-
-The views, translations and prebuilt stylesheet can be published with the `index-views`, `index-lang` and `index-assets` tags, or all at once with `index`.
-
-## Usage
-
-Add a project to `config/index.php` and point it at a folder of Markdown files:
+**2. Add a project** to `config/index.php`:
 
 ```php
 'projects' => [
     'handbook' => [
         'title' => 'Handbook',
         'prefix' => 'handbook',
+        'layout' => 'index::layouts.standalone',
         'source' => ['driver' => 'path', 'path' => resource_path('docs/handbook')],
     ],
 ],
 ```
 
-Create `resources/docs/handbook/index.md`, and `/handbook` renders it inside your app's layout. Every other `.md` file in the folder becomes a page:
+**3. Write a page** in `resources/docs/handbook/index.md`:
+
+```markdown
+# Handbook
+
+Welcome.
+```
+
+Open `/handbook`. Every other `.md` file in the folder becomes a page too:
 
 ```text
 resources/docs/handbook/
@@ -66,33 +66,29 @@ resources/docs/handbook/
     └── 02-configuration.md      /handbook/getting-started/configuration
 ```
 
-Inside your own layout, your Tailwind build must scan Index's views. `index:install` prints this line, relative to `resources/css/app.css`:
+**4. Use your own design.** The standalone layout above works without a Node build, but has none of your app's header, footer or theme. For docs that match your site, which we recommend, [create a docs layout](docs/01-getting-started/01-installation.md#step-4-use-your-apps-design) and let your Tailwind build scan Index's views.
 
-```css
-@source "../../vendor/onelegdev/index/resources/views";
-```
+**5. Check and deploy.** Run `php artisan index:check` in CI to fail the build on broken links, invalid frontmatter and examples that throw. Run `php artisan optimize` on every deploy to build Index's caches.
 
-Link to a page from anywhere in your app:
+The [installation guide](docs/01-getting-started/01-installation.md) explains each step and what to do when something looks wrong.
 
-```php
-use Onelegdev\Index\Facades\Index;
+## Previewing a package's docs
 
-Index::url('handbook', 'getting-started/installation');
-```
+A package's docs live in its `docs/` folder and are previewed in its Testbench workbench:
 
-Run `php artisan index:check` in CI to fail the build on broken links, invalid frontmatter and examples that throw. `php artisan optimize` builds Index's caches.
+1. Run `composer require --dev onelegdev/index orchestra/testbench`, and `vendor/bin/testbench workbench:install` if the package has no workbench.
+2. Write `docs/index.md`.
+3. Set `workbench.start` to `/docs` in `testbench.yaml` and run `composer serve`.
 
-### Previewing a package's docs
-
-Add `onelegdev/index` as a dev dependency of your package, keep your docs in `docs/`, set `workbench.start` to `/docs` in `testbench.yaml` and run `composer serve`. Index registers the folder at `/docs` and reloads the page when you save.
+The page reloads when you save. The [workbench guide](docs/01-getting-started/03-workbench-preview.md) covers the details, and [delivering docs](docs/04-serving/03-delivering-docs.md) shows how to publish them to a docs site.
 
 ## Documentation
 
 Index's documentation is written with Index, in [`docs/`](docs). Run `composer serve` in this repository to read it rendered, with its live examples.
 
-- [Installation](docs/01-getting-started/01-installation.md) and [configuration](docs/01-getting-started/02-configuration.md)
-- [Pages and navigation](docs/02-writing-docs/01-pages-and-navigation.md), [Markdown](docs/02-writing-docs/03-markdown.md) and [versions](docs/02-writing-docs/04-versions.md)
-- [Live code](docs/02-writing-docs/05-live-code.md) and [playgrounds](docs/02-writing-docs/06-playgrounds.md)
+- [Installation](docs/01-getting-started/01-installation.md), [configuration](docs/01-getting-started/02-configuration.md) and [workbench preview](docs/01-getting-started/03-workbench-preview.md)
+- [Pages and navigation](docs/02-writing-docs/01-pages-and-navigation.md), [frontmatter](docs/02-writing-docs/02-frontmatter.md), [Markdown](docs/02-writing-docs/03-markdown.md) and [versions](docs/02-writing-docs/04-versions.md)
+- [Live code](docs/02-writing-docs/05-live-code.md), [playgrounds](docs/02-writing-docs/06-playgrounds.md) and [components](docs/02-writing-docs/07-components.md)
 - [Kits](docs/03-customizing/01-kits.md)
 - [Search](docs/04-serving/01-search.md), [agents and SEO](docs/04-serving/02-agents-and-seo.md) and [delivering docs](docs/04-serving/03-delivering-docs.md)
 - [Commands](docs/05-reference/01-commands.md)
@@ -111,7 +107,7 @@ composer test:coverage
 
 ## Changelog
 
-Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.
+Please see [CHANGELOG](CHANGELOG.md) for the release notes.
 
 ## Contributing
 

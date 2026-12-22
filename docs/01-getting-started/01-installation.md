@@ -1,73 +1,173 @@
 ---
-description: Install Index and render your first page.
+description: Install Index, render your first page and put it in your app's layout.
 ---
 
 # Installation
 
-Index needs PHP 8.3 or later, Laravel 12 or 13 and Livewire 4.
+This guide adds docs to a Laravel app: you install Index, write a page, move it into your app's design and prepare it for production. Follow the steps in order; you have a working page after step 3.
+
+Documenting a package instead? Start with the [workbench preview](/docs/getting-started/workbench-preview).
+
+## Requirements
+
+- PHP 8.3 or later
+- Laravel 12 or 13
+- Livewire 4, which Composer installs with Index if your app doesn't have it
+
+## Step 1: Install Index
 
 ```bash
 composer require onelegdev/index
-```
-
-Run the installer:
-
-```bash
 php artisan index:install
 ```
 
-It publishes `config/index.php`, finds the layout your pages will render in and prints the Tailwind line described [below](#styling-inside-your-layout). Run it again after you add a project or change a layout, to check them; it keeps a config file that exists unless you pass `--force`.
+The installer publishes `config/index.php`, tells you which layout your pages will render in and prints a line for your Tailwind stylesheet. You need the last two in step 4, so ignore any warnings for now.
 
-## Your layout
+## Step 2: Add a project
 
-A project without its own `layout` renders in your app's `layouts::app`, then `components.layouts.app`, and falls back to Index's standalone layout when neither exists. Index passes the layout the page as `$slot` and its browser title as `$title`, along with `$description`, `$canonical` and `$noindex`. `index:install` warns when your layout echoes none of them. A layout that leaves out the title shows the same browser title on every page. A layout without the description, canonical and noindex tags still gets canonical and noindex as response headers, but the page description is lost. Add these lines to the layout's `<head>`:
+A project is one set of docs with its own URL. Add one under `projects` in `config/index.php`:
 
-```blade title="resources/views/layouts/app.blade.php"
-<title>{{ $title ?? config('app.name') }}</title>
-@isset($description) <meta name="description" content="{{ $description }}"> @endisset
-@isset($canonical) <link rel="canonical" href="{{ $canonical }}"> @endisset
-@if ($noindex ?? false) <meta name="robots" content="noindex"> @endif
-```
-
-## Your first project
-
-Add a project to `config/index.php` and point its source at a folder of Markdown files:
-
-```php title="config/index.php" {3-8}
-return [
-    'projects' => [
-        'handbook' => [
-            'title' => 'Handbook',
-            'prefix' => 'handbook',
-            'source' => ['driver' => 'path', 'path' => resource_path('docs/handbook')],
-        ],
+```php title="config/index.php" {2-7}
+'projects' => [
+    'handbook' => [
+        'title' => 'Handbook',
+        'prefix' => 'handbook',
+        'layout' => 'index::layouts.standalone',
+        'source' => ['driver' => 'path', 'path' => resource_path('docs/handbook')],
     ],
-];
+],
 ```
 
-Create `resources/docs/handbook/index.md`, and `/handbook` renders it.
+- `handbook` is the project's handle, which commands and links use.
+- `prefix` is its URL, here `/handbook`.
+- `layout` starts you off in Index's own layout, which needs no Node build. You replace it in step 4.
+- `source` is the folder that holds the Markdown files.
 
-## Styling inside your layout
+## Step 3: Write your first pages
 
-Inside your app's layout, Index's views are styled by your own Tailwind build. Add Index's views to the files Tailwind scans. `index:install` prints this line with the right relative path, or tells you it's already there:
+Create two files:
+
+```markdown title="resources/docs/handbook/index.md"
+# Handbook
+
+Welcome. Start with your [first day](/handbook/getting-started/first-day).
+```
+
+```markdown title="resources/docs/handbook/01-getting-started/01-first-day.md"
+# First day
+
+::: tip
+Ask for your laptop at the front desk.
+:::
+```
+
+Open `/handbook` in your browser. You see the page with a sidebar, a search button and a link to the second page. Folder names became the sidebar and the URL, and the `01-` prefixes only set the order.
+
+While your app runs in the `local` environment, an open page reloads itself when you save its file.
+
+## Step 4: Use your app's design
+
+Docs look best inside a layout of your app, with your header, footer and theme. We recommend a layout made for docs, because an app's main layout is often a dashboard that only works for signed-in users.
+
+### Create the layout
+
+```blade title="resources/views/layouts/docs.blade.php"
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <title>{{ $title ?? config('app.name') }}</title>
+        @isset($description) <meta name="description" content="{{ $description }}"> @endisset
+        @isset($canonical) <link rel="canonical" href="{{ $canonical }}"> @endisset
+        @if ($noindex ?? false) <meta name="robots" content="noindex"> @endif
+
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+    </head>
+    <body class="min-h-screen bg-white text-zinc-700 antialiased dark:bg-zinc-950 dark:text-zinc-300">
+        {{-- Your site's header --}}
+
+        <main>
+            {{ $slot }}
+        </main>
+
+        {{-- Your site's footer --}}
+    </body>
+</html>
+```
+
+Index fills in `$slot`, `$title`, `$description`, `$canonical` and `$noindex`.
+
+### Let Tailwind style Index's views
+
+Inside your layout, your own Tailwind build styles the docs. Add the line that `index:install` printed below the `tailwindcss` import, then build:
 
 ```css title="resources/css/app.css"
+@import "tailwindcss";
 @source "../../vendor/onelegdev/index/resources/views";
 ```
 
-Index's views use Tailwind's default colours and no prefix. If your theme replaces the palette or sets a prefix, see [the default kit](/docs/customizing/kits#the-default-kit).
-
-::: tip
-The standalone layout ships a prebuilt stylesheet, so it works without a Node build.
-:::
-
-## Publishing resources
-
-Index works without publishing anything else. To change its views or translations, publish them:
-
 ```bash
-php artisan vendor:publish --tag=index-views
-php artisan vendor:publish --tag=index-lang
+npm run build
 ```
 
-To change how a single component looks, prefer an override or a [kit](/docs/customizing/kits) over publishing every view. The standalone layout's stylesheet is served by Index at `/vendor/index/index.css`. Publishing `index-assets` puts the file at that path in `public/`, so your web server serves it without booting Laravel.
+Without the `@source` line the pages work but look unstyled.
+
+### Choose the layout
+
+```php title="config/index.php"
+'layout' => 'layouts::docs',
+```
+
+Run `php artisan index:install` again. It now checks this layout and the stylesheet, and says what is missing. It keeps your config file.
+
+### Other layouts
+
+| `layout` | Choose it when | What you give up |
+|---|---|---|
+| `'layouts::docs'`, a layout of your own | You want docs that match your site. **Recommended.** | Nothing, but you maintain the layout |
+| `null`, your app's main layout | That layout works for everyone who may read the docs, signed in or not | Pages fail with a server error for guests if the layout reads `auth()->user()`, as the sidebar of Laravel's Livewire starter kit does |
+| `'index::layouts.standalone'` | You want docs without a Node build, or your Tailwind classes have a prefix | Your header, footer and theme, and the [Flux kit](/docs/customizing/kits#the-flux-kit) |
+
+With `null`, Index uses `layouts::app` or `components.layouts.app`, and the standalone layout when the app has neither. See [configuration](/docs/getting-started/configuration#layout) for the details.
+
+## Step 5: Check the docs
+
+```bash
+php artisan index:check
+```
+
+This renders every page and fails on broken links, invalid frontmatter and mistakes in the config. Run it in CI too, so broken docs never reach production. It doesn't render your layout, so also open a page once while signed out.
+
+## Step 6: Deploy
+
+Run Laravel's `optimize` command when you deploy, after building your assets:
+
+```bash
+php artisan optimize
+```
+
+Index hooks into it and builds its page list and search index. Run it on every deploy: once it has run, Index looks for changed docs only the next time it runs.
+
+::: warning Docs are public
+Anyone can read them unless you say otherwise. To limit who can, add `auth` to the project's `middleware` or define a [`viewIndex` gate](/docs/getting-started/configuration#access).
+:::
+
+## When something looks wrong
+
+| You see | Do this |
+|---|---|
+| A server error only when signed out | The layout expects a signed-in user. Use a [layout of your own](#create-the-layout) |
+| "Vite manifest not found" | Run `npm run build`, or keep `npm run dev` running |
+| Pages without styling | Add the [`@source` line](#let-tailwind-style-indexs-views) and build again |
+| The same browser title on every page | Echo `$title` in the layout's `<head>` |
+| A `404` on a page that exists | Check that no folder or file in its path starts with `_` or `.`, and run `php artisan route:clear` if you changed `prefix` with cached routes |
+| Old content in production | Run `php artisan optimize` |
+
+## Next steps
+
+- [Organize your pages](/docs/writing-docs/pages-and-navigation) into groups and tabs.
+- [Write callouts and code blocks](/docs/writing-docs/markdown).
+- [Show running examples](/docs/writing-docs/live-code) of your components.
+- [Change how the docs look](/docs/customizing/kits).

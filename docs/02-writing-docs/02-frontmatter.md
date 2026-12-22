@@ -4,7 +4,7 @@ description: The keys a page's frontmatter accepts.
 
 # Frontmatter
 
-A page can start with YAML frontmatter:
+Frontmatter is a block of settings at the top of a page. It's optional, but we recommend a `description` on every page: search engines and `llms.txt` show it.
 
 ```yaml
 ---

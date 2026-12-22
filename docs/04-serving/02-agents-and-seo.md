@@ -6,6 +6,8 @@ description: Markdown pages, llms.txt and canonical URLs for agents and search e
 
 Each page is also available as Markdown, and each version has an `llms.txt`. Agents and LLM tools can then read the docs without parsing HTML. In this Markdown, examples, snippets and playgrounds appear as their source, so nothing runs.
 
+All of this works without configuration, except the [MCP server](#mcp-server), which you add yourself. Give every page a `description` in its frontmatter: `llms.txt` and search engines show it.
+
 ## Markdown pages
 
 Add `.md` to any page URL to get its Markdown. A home page uses `index.md`:

@@ -34,6 +34,7 @@ Use this skill when a Laravel app or package documents itself with `onelegdev/in
 ],
 ```
 
+- Prefer a layout made for docs, `resources/views/layouts/docs.blade.php` with `'layout' => 'layouts::docs'`. With `null`, a starter kit's `layouts::app` is used, whose sidebar reads `auth()->user()` and fails for guests; `index:check` doesn't render layouts, so open a page signed out. `'layout' => 'index::layouts.standalone'` needs no Node build but has none of the app's header, footer or theme, and doesn't support the Flux kit.
 - Inside the app's layout, add `@source "../../vendor/onelegdev/index/resources/views";` to the app's Tailwind CSS. The standalone layout needs no build. The default kit's classes are unprefixed and use Tailwind's `amber`, `black`, `emerald`, `indigo`, `red`, `sky`, `white` and `zinc` colours: an app with a Tailwind prefix needs the standalone layout or its own kit, and a theme that replaces the palette must define those families.
 - Link to pages with `Onelegdev\Index\Facades\Index::url('handbook', 'getting-started/installation', '1.x')`; the version is optional. Routes are named `index.{project}.*`.
 - Restrict access with a `viewIndex` gate: `Gate::define('viewIndex', fn (?User $user, Project $project, ?Version $version) => ...)`. Keep `$user` nullable.
@@ -46,6 +47,8 @@ Use this skill when a Laravel app or package documents itself with `onelegdev/in
 - Frontmatter keys: `title`, `description`, `badge`, `sidebar_label` (shorter sidebar label), `hidden` (`true` keeps a served page out of the sidebar, pager and `llms.txt`), `since` (quote it: `"1.10"`), `redirect_from`. Unknown keys fail.
 - Optional `docs.yaml` at the docs root: `groups` (folder → label, or `{ label, style: heading|collapsible, collapsed }`), `pinned` (`title`, `url`), `redirects` (old path → new path or URL), `tabs` (tab label → list of top-level folders; root pages and unnamed folders join the first tab), `versions`.
 - Markdown extras: `::: tip` containers (`note`, `info`, `tip`, `warning`, `danger`, `details`), `::: code-group` around code fences (each tab named by the fence's title, the choice synced across the page), code fences with `title="…"` and `{2-4}` line highlights, `<<< examples/file.blade.php#region {2}` snippet imports, and `[link](/docs/{{version}}/page)` links that stay in the reader's version.
+- Link between pages with the full path from the site's root, including the project's prefix and without numbers or `.md`: `/handbook/getting-started/installation`. `index:check` checks only such links, and not their `#anchors`.
+- Images in the docs folder aren't served: put them in `public/` and use a root path, or a full URL for delivered docs.
 - Text is never compiled as Blade, so `{{ }}` and `@` in prose and code render as written.
 
 ### 3. Version the docs
@@ -75,7 +78,9 @@ Use this skill when a Laravel app or package documents itself with `onelegdev/in
 
 ### 7. Preview and deliver a package's docs
 
-- In a package: require `onelegdev/index` as a dev dependency, keep docs in `docs/`, set `workbench.start: '/docs'` in `testbench.yaml` and run `composer serve`.
+- In a package: require `onelegdev/index` as a dev dependency, keep docs in `docs/`, set `workbench.start: '/docs'` in `testbench.yaml` and run `composer serve`. If the docs site uses another prefix, such as `docs/widgets`, set `index.projects` in the workbench's service provider with that prefix, or root links break on one side.
+- In a fresh checkout, prefix `vendor/bin/testbench index:check`, `index:snapshot` and `index:publish --disk` with `CACHE_STORE=array`, because the workbench's cache table doesn't exist.
+- Publishing from CI is the recommended delivery: it takes static previews of the examples. Pulled docs show examples as source unless snapshots are committed, and an untrusted project never shows snapshots.
 - On the docs site: set `INDEX_DISK` (`local`, or a bucket on Laravel Cloud or behind a load balancer) and `INDEX_WEBHOOK_SECRET`, and add a project with `'source' => ['driver' => 'disk']`. The webhook listens at `POST /index/webhook`.
 - In the package's CI, with the same secret: `vendor/bin/testbench index:publish {project} --url=https://docs.example.com/index/webhook`. The label comes from `--label`, the `branch-alias` in `composer.json`, a version-named branch or a tag. `--disk=s3` writes into the site's bucket instead of uploading. A package that keeps `versions: folders` (or a map of labels to options) in `docs/docs.yaml` publishes every folder in one bundle, without `--label`; it replaces the project's versions on the docs site, and only the installed version gets fresh snapshots.
 - Or pull: a project with `'source' => ['driver' => 'git', 'url' => '…', 'path' => 'docs']` and `versions` mapping labels to `ref`s, fetched by `php artisan index:pull {project?} --ref=`. GitHub push webhooks to the same URL queue a pull, on `index.queue.connection` and `index.queue.queue` (`INDEX_QUEUE_CONNECTION`, `INDEX_QUEUE`) when set; that connection's `retry_after` should exceed the job's 600-second timeout.
@@ -96,6 +101,7 @@ Use this skill when a Laravel app or package documents itself with `onelegdev/in
 
 - Writing routes, controllers or Blade views to render docs; Index registers routes for every configured project.
 - Putting Blade directives in Markdown prose and expecting them to run; only component tags, examples and `+live` fences run.
+- Publishing every view with `index-views` to change one component; use an override, so the rest follows package updates.
 - Naming a folder like a version and expecting it to become one without declaring `versions`.
 - Using `main` or other branch names as version labels; map them with `ref` or a Composer `branch-alias`.
 - Setting `trusted` on docs whose authors you don't trust; trusted docs run PHP on the server.

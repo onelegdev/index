@@ -23,6 +23,31 @@ Write Markdown files in a folder, point Index at the folder, and every file beco
 - **Many projects.** One docs site can serve many packages, published from their own repositories or pulled from git.
 - **Live reload.** In local development a page reloads itself when you save a docs file.
 
-## Next steps
+## Where to start
 
-Start with [installation](/docs/getting-started/installation), then read how [pages and navigation](/docs/writing-docs/pages-and-navigation) are generated. Package authors can [preview their docs in the workbench](/docs/getting-started/workbench-preview) and [deliver them to a docs site](/docs/serving/delivering-docs). Every command is listed under [commands](/docs/reference/commands).
+Pick the row that matches what you're documenting:
+
+| You have | Do this | Guide |
+|---|---|---|
+| An app, with docs in the same repository | Point a project at a folder in the app. This is the simplest setup, and the one to start with if you're unsure. | [Installation](/docs/getting-started/installation) |
+| A package, with docs next to its code | Preview the docs in the package's workbench while you write | [Workbench preview](/docs/getting-started/workbench-preview) |
+| Packages whose docs belong on one site | Build a docs site that the packages publish to | [Delivering docs](/docs/serving/delivering-docs) |
+
+If you're new to Index, read in this order:
+
+1. [Installation](/docs/getting-started/installation) takes you from an empty app to a published page.
+2. [Pages and navigation](/docs/writing-docs/pages-and-navigation) shows how folders become a sidebar, and how to link pages.
+3. [Markdown](/docs/writing-docs/markdown) covers callouts and code blocks.
+
+Add the rest when you need it: [versions](/docs/writing-docs/versions), [live code](/docs/writing-docs/live-code), [kits](/docs/customizing/kits) and the [command reference](/docs/reference/commands).
+
+## Words used in these docs
+
+| Word | What it means |
+|---|---|
+| Project | One set of docs with its own URL, such as a handbook or a package. An app can have many. |
+| Handle | A project's key in `config/index.php`, such as `handbook`. Commands and `Index::url()` take it. |
+| Source | Where a project's docs come from: a folder in the app, a package's CI, or git. |
+| Kit | The set of Blade views that decides how sidebars, callouts and other components look. |
+| Trusted | Whether a project's docs may run Blade and PHP on your server. |
+| Docs site | A Laravel app that serves the docs of several packages. |

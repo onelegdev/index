@@ -8,6 +8,8 @@ A playground renders one of your Blade components with controls for the props yo
 
 <x-index::playground file="callout" />
 
+Use a playground when a component has options worth trying. To show one particular use of it, write a [live example](/docs/writing-docs/live-code#live-examples) instead. Playgrounds need a [trusted project](/docs/getting-started/configuration#trust).
+
 ## Declaring a playground
 
 Add a YAML file to the version's `examples/` folder:
