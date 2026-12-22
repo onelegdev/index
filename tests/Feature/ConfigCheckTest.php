@@ -38,8 +38,8 @@ it('marks a project with an unknown or mistyped key as invalid', function (array
     'prefix as a number' => [checkedHandbook(['prefix' => 5]), 'The [prefix] option of Index project [handbook] must be a string.'],
     'git project without a url' => [['handbook' => ['source' => ['driver' => 'git']]], 'Index project [handbook] needs the [url] of its git repository.'],
     'source as a string' => [checkedHandbook(['source' => 'docs']), 'The [source] of Index project [handbook] must be an array with a [driver].'],
-    'version folders in a disk project' => [['handbook' => ['source' => ['driver' => 'disk'], 'versions' => 'folders']], 'Index project [handbook] receives one version at a time, so its [versions] must map labels to options.'],
-    'a list of version folders in a git project' => [['handbook' => ['source' => ['driver' => 'git', 'url' => 'https://github.com/acme/handbook.git'], 'versions' => ['2.x', '1.x']]], 'Index project [handbook] receives one version at a time, so its [versions] must map labels to options.'],
+    'version folders in a disk project' => [['handbook' => ['source' => ['driver' => 'disk'], 'versions' => 'folders']], 'The [versions] of Index project [handbook] must map labels to options, because its versions come with the delivery.'],
+    'a list of version folders in a git project' => [['handbook' => ['source' => ['driver' => 'git', 'url' => 'https://github.com/acme/handbook.git'], 'versions' => ['2.x', '1.x']]], 'The [versions] of Index project [handbook] must map labels to options, because its versions come with the delivery.'],
 ]);
 
 it('still reads empty strings as unset, as unset environment variables leave them', function () {
