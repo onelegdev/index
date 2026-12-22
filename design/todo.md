@@ -6,7 +6,7 @@ Last checked against the code on 22 December 2026 (open work first listed on 16 
 
 ## Release
 
-- [ ] Tag `v0.1.0` and publish a GitHub release named after the tag, so `update-changelog` writes the first heading (M7). The repository has no tags yet.
+- [x] Tag `v0.1.0` and publish a GitHub release named after the tag, so `update-changelog` writes the first heading (M7). Released on 22 December 2026.
 
 ## Promised but not built
 
