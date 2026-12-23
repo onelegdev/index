@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Examples;
+namespace Onelegdev\Rubric\Examples;
 
 /**
  * One file in a version's `examples/` folder: a Blade view, or a Livewire

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Http\Controllers;
+namespace Onelegdev\Rubric\Http\Controllers;
 
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -12,17 +12,17 @@ use Illuminate\Support\HtmlString;
 use Illuminate\View\ComponentAttributeBag;
 use Illuminate\View\Factory;
 use Livewire\Livewire;
-use Onelegdev\Index\Content\Loader;
-use Onelegdev\Index\Content\Navigation;
-use Onelegdev\Index\Content\NavigationTab;
-use Onelegdev\Index\Content\Page;
-use Onelegdev\Index\Content\PageRenderer;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Kits\KitResolver;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Versions\Version;
-use Onelegdev\Index\Versions\VersionSet;
-use Onelegdev\Index\Versions\VersionStatus;
+use Onelegdev\Rubric\Content\Loader;
+use Onelegdev\Rubric\Content\Navigation;
+use Onelegdev\Rubric\Content\NavigationTab;
+use Onelegdev\Rubric\Content\Page;
+use Onelegdev\Rubric\Content\PageRenderer;
+use Onelegdev\Rubric\Kits\KitResolver;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Versions\Version;
+use Onelegdev\Rubric\Versions\VersionSet;
+use Onelegdev\Rubric\Versions\VersionStatus;
 
 final class PageController
 {
@@ -30,18 +30,18 @@ final class PageController
 
     public function __invoke(Request $request, Factory $views): Response|RedirectResponse
     {
-        $project = $this->index()->project((string) $request->route('project'));
-        $versions = $this->index()->versions($project);
-        $location = $this->index()->locate($project, (string) $request->route('path'));
+        $project = $this->rubric()->project((string) $request->route('project'));
+        $versions = $this->rubric()->versions($project);
+        $location = $this->rubric()->locate($project, (string) $request->route('path'));
         $version = $location->version;
 
         if ($location->aliased) {
-            return redirect($this->index()->url($project->handle, $location->slug, $version));
+            return redirect($this->rubric()->url($project->handle, $location->slug, $version));
         }
 
-        abort_unless($this->index()->allows($project, $version), 403);
+        abort_unless($this->rubric()->allows($project, $version), 403);
 
-        $manifest = $this->index()->manifest($project, $version);
+        $manifest = $this->rubric()->manifest($project, $version);
         $url = $this->urls($project, $versions, $version);
         $page = $manifest->page($location->slug);
 
@@ -62,7 +62,7 @@ final class PageController
             return MarkdownController::response($request, $this->pages()->markdown($project, $version, $page), $status);
         }
 
-        $markdown = $this->index()->markdownUrl($project->handle, $page->slug, $version);
+        $markdown = $this->rubric()->markdownUrl($project->handle, $page->slug, $version);
         $rendered = $this->pages()->render($project, $version, $page);
         $menu = $version === null ? [] : $this->menu($project, $versions, $version, $page);
         $canonical = $this->canonical($project, $versions, $version, $page, $url);
@@ -74,7 +74,7 @@ final class PageController
         // Links between pages use wire:navigate, which needs Livewire's scripts.
         Livewire::forceAssetInjection();
 
-        $content = $this->kits->using($project->kit, fn (): string => $views->make('index::page', [
+        $content = $this->kits->using($project->kit, fn (): string => $views->make('rubric::page', [
             'project' => $project,
             'version' => $version,
             'status' => $status,
@@ -90,7 +90,7 @@ final class PageController
             'markdown' => $markdown,
             'previous' => $this->link($manifest->previous($page), $url),
             'next' => $this->link($manifest->next($page), $url),
-            'liveReload' => $this->index()->liveReloads($project),
+            'liveReload' => $this->rubric()->liveReloads($project),
         ])->render());
 
         $title = $page->slug === '' ? $project->title : $page->title.' · '.$project->title;
@@ -102,7 +102,7 @@ final class PageController
         // The project's layout, else the app's layout, else the standalone one.
         $layouts = $project->layout !== null
             ? [$project->layout]
-            : ['layouts::app', 'components.layouts.app', 'index::layouts.standalone'];
+            : ['layouts::app', 'components.layouts.app', 'rubric::layouts.standalone'];
 
         $response = response($views->first($layouts, [
             'title' => $title,
@@ -136,13 +136,13 @@ final class PageController
     {
         $latest = $versions->latest();
 
-        if ($version === null || $latest === null || $versions->isLatest($version) || ! $this->index()->allows($project, $latest)) {
+        if ($version === null || $latest === null || $versions->isLatest($version) || ! $this->rubric()->allows($project, $latest)) {
             return $url($page->slug);
         }
 
-        $slug = $this->index()->manifest($project, $latest)->counterpart($page);
+        $slug = $this->rubric()->manifest($project, $latest)->counterpart($page);
 
-        return $slug === null ? $url($page->slug) : $this->index()->url($project->handle, $slug);
+        return $slug === null ? $url($page->slug) : $this->rubric()->url($project->handle, $slug);
     }
 
     /**
@@ -187,7 +187,7 @@ final class PageController
      */
     private function persistKey(Project $project, ?Version $version, Navigation $navigation, ?NavigationTab $tab): string
     {
-        $key = 'index-sidebar-'.$project->handle;
+        $key = 'rubric-sidebar-'.$project->handle;
 
         if ($version !== null) {
             $key .= '-'.$version->label;
@@ -221,7 +221,7 @@ final class PageController
     {
         $prefix = $version === null || $versions->isLatest($version) ? '' : $version->label.'/';
 
-        return fn (string $slug): string => $this->index()->url($project->handle, $prefix.$slug);
+        return fn (string $slug): string => $this->rubric()->url($project->handle, $prefix.$slug);
     }
 
     /**
@@ -236,13 +236,13 @@ final class PageController
         $menu = [];
 
         foreach ($versions as $version) {
-            if (! $this->index()->allows($project, $version)) {
+            if (! $this->rubric()->allows($project, $version)) {
                 continue;
             }
 
             $slug = $version->label === $current->label
                 ? $page->slug
-                : $this->index()->manifest($project, $version)->counterpart($page) ?? '';
+                : $this->rubric()->manifest($project, $version)->counterpart($page) ?? '';
 
             $menu[] = [
                 'label' => $version->label,
@@ -273,9 +273,9 @@ final class PageController
      * Resolved on use: a route keeps its controller, and Octane keeps routes
      * for many requests, while the registry is scoped to one request.
      */
-    private function index(): Index
+    private function rubric(): Rubric
     {
-        return app(Index::class);
+        return app(Rubric::class);
     }
 
     private function pages(): PageRenderer

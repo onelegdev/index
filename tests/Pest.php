@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\File;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Search\SearchDriver;
-use Onelegdev\Index\Search\SearchResult;
-use Onelegdev\Index\Tests\TestCase;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Search\SearchDriver;
+use Onelegdev\Rubric\Search\SearchResult;
+use Onelegdev\Rubric\Tests\TestCase;
 
 uses(TestCase::class)
     ->afterEach(function () {
@@ -45,7 +45,7 @@ function docsFolders(?string $add = null, bool $clear = false): array
  */
 function docsFolder(array $files): string
 {
-    $root = sys_get_temp_dir().'/index-docs-'.bin2hex(random_bytes(6));
+    $root = sys_get_temp_dir().'/rubric-docs-'.bin2hex(random_bytes(6));
     docsFolders(add: $root);
 
     foreach ($files as $path => $contents) {
@@ -66,7 +66,7 @@ function docsFolder(array $files): string
  */
 function searchDocs(string $project, ?string $version, string $query, int $limit = 10): array
 {
-    $registry = app(Index::class);
+    $registry = app(Rubric::class);
     $project = $registry->project($project);
 
     return app(SearchDriver::class)->search($project, $registry->version($project, $version), $query, $limit);

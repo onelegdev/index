@@ -1,7 +1,7 @@
 laravel: '@testbench'
 
 providers:
-  - Onelegdev\Index\IndexServiceProvider
+  - Onelegdev\Rubric\RubricServiceProvider
   # - Workbench\App\Providers\WorkbenchServiceProvider
 
 migrations:

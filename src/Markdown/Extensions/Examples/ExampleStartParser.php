@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown\Extensions\Examples;
+namespace Onelegdev\Rubric\Markdown\Extensions\Examples;
 
 use League\CommonMark\Parser\Block\BlockStart;
 use League\CommonMark\Parser\Block\BlockStartParserInterface;
 use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\MarkdownParserStateInterface;
-use Onelegdev\Index\Content\InvalidContent;
+use Onelegdev\Rubric\Content\InvalidContent;
 
 /**
- * Starts an example on a line holding only `<x-index::example … />`, a
- * playground on one holding only `<x-index::playground … />`, and a
+ * Starts an example on a line holding only `<x-rubric::example … />`, a
+ * playground on one holding only `<x-rubric::playground … />`, and a
  * snippet on a line such as `<<< examples/counter.blade.php#usage {2}`.
  */
 final class ExampleStartParser implements BlockStartParserInterface
@@ -30,10 +30,10 @@ final class ExampleStartParser implements BlockStartParserInterface
 
         $line = $cursor->getRemainder();
 
-        if (preg_match('/^\s*<x-index::(example|playground)(\s[^>]*?)?\s*\/?>\s*$/', $line, $match) === 1) {
+        if (preg_match('/^\s*<x-rubric::(example|playground)(\s[^>]*?)?\s*\/?>\s*$/', $line, $match) === 1) {
             $tag = $match[1];
             $attributes = self::attributes($tag, $match[2] ?? '');
-            $file = $attributes['file'] ?? throw new InvalidContent("<x-index::{$tag}> needs a [file] attribute naming a file in the examples folder.");
+            $file = $attributes['file'] ?? throw new InvalidContent("<x-rubric::{$tag}> needs a [file] attribute naming a file in the examples folder.");
 
             $cursor->advanceToEnd();
 
@@ -69,7 +69,7 @@ final class ExampleStartParser implements BlockStartParserInterface
 
         foreach ($matches as $match) {
             if (! in_array($match[1], $known, true)) {
-                throw new InvalidContent("Unknown attribute [{$match[1]}] on <x-index::{$tag}>. Known attributes: ".implode(', ', $known).'.');
+                throw new InvalidContent("Unknown attribute [{$match[1]}] on <x-rubric::{$tag}>. Known attributes: ".implode(', ', $known).'.');
             }
 
             $attributes[$match[1]] = ($match[2] ?? '') !== '' ? $match[2] : ($match[3] ?? '');

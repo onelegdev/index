@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown\Extensions\Components;
+namespace Onelegdev\Rubric\Markdown\Extensions\Components;
 
 /**
  * Matches the Blade component tags that stay live in trusted docs:

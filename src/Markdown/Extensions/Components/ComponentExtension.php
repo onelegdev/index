@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown\Extensions\Components;
+namespace Onelegdev\Rubric\Markdown\Extensions\Components;
 
 use League\CommonMark\Environment\EnvironmentBuilderInterface;
 use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
 use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
 use League\CommonMark\Extension\DisallowedRawHtml\DisallowedRawHtmlRenderer;
 use League\CommonMark\Extension\ExtensionInterface;
-use Onelegdev\Index\Markdown\RenderContext;
+use Onelegdev\Rubric\Markdown\RenderContext;
 
 /**
  * Blade and Livewire component tags written in Markdown. In trusted docs

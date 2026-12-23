@@ -6,12 +6,12 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
-use Onelegdev\Index\Content\InvalidContent;
-use Onelegdev\Index\Facades\Index;
-use Onelegdev\Index\Livewire\LiveReload;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Tests\TestCase;
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Content\InvalidContent;
+use Onelegdev\Rubric\Facades\Rubric;
+use Onelegdev\Rubric\Livewire\LiveReload;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Tests\TestCase;
+use Onelegdev\Rubric\Versions\Version;
 
 beforeEach(function () {
     $this->withProjects([
@@ -50,7 +50,7 @@ it('serves latest at unversioned URLs', function () {
         ->assertOk()
         ->assertSee('<title>Widgets</title>', false)
         ->assertSee('<h1>Widgets 2.x</h1>', false)
-        ->assertSee('data-index-version="2.x"', false)
+        ->assertSee('data-rubric-version="2.x"', false)
         ->assertDontSee('data-status=', false)
         ->assertHeaderMissing('X-Robots-Tag');
 });
@@ -59,7 +59,7 @@ it('serves every version at its label', function (string $label) {
     $this->get("/docs/widgets/{$label}")
         ->assertOk()
         ->assertSee("<h1>Widgets {$label}</h1>", false)
-        ->assertSee("data-index-version=\"{$label}\"", false);
+        ->assertSee("data-rubric-version=\"{$label}\"", false);
 
     $this->get("/docs/widgets/{$label}/getting-started/installation")
         ->assertOk()
@@ -137,7 +137,7 @@ it('links the sidebar and pager within the reader\'s version', function () {
     expect($html)
         ->toMatch('#href="http://localhost/docs/widgets/1.3.x/getting-started/installation"\s+wire:navigate\s+data-current#')
         ->toContain('href="http://localhost/docs/widgets/1.3.x/getting-started/configuration" wire:navigate rel="next"')
-        ->toContain('x-persist="index-sidebar-widgets-1.3.x"');
+        ->toContain('x-persist="rubric-sidebar-widgets-1.3.x"');
 });
 
 it('redirects moved pages within a version', function () {
@@ -155,20 +155,20 @@ it('returns 404 for pages missing from a version', function (string $uri) {
 ]);
 
 it('builds versioned URLs with the facade', function () {
-    expect(Index::url('widgets', 'components/button', '1.3.x'))->toBe('http://localhost/docs/widgets/1.3.x/components/button')
-        ->and(Index::url('widgets', 'components/button', '2.x'))->toBe('http://localhost/docs/widgets/components/button')
-        ->and(Index::url('widgets', 'components/button'))->toBe('http://localhost/docs/widgets/components/button')
-        ->and(fn () => Index::url('widgets', '', '9.x'))->toThrow(InvalidArgumentException::class, 'Index project [widgets] has no version [9.x].');
+    expect(Rubric::url('widgets', 'components/button', '1.3.x'))->toBe('http://localhost/docs/widgets/1.3.x/components/button')
+        ->and(Rubric::url('widgets', 'components/button', '2.x'))->toBe('http://localhost/docs/widgets/components/button')
+        ->and(Rubric::url('widgets', 'components/button'))->toBe('http://localhost/docs/widgets/components/button')
+        ->and(fn () => Rubric::url('widgets', '', '9.x'))->toThrow(InvalidArgumentException::class, 'Rubric project [widgets] has no version [9.x].');
 });
 
 it('keeps an unversioned project unversioned', function () {
-    expect(Index::versions('handbook')->isVersioned())->toBeFalse();
+    expect(Rubric::versions('handbook')->isVersioned())->toBeFalse();
 
-    $this->get('/handbook/2024/retro')->assertOk()->assertDontSee('data-index-version', false)->assertDontSee('data-version=', false);
+    $this->get('/handbook/2024/retro')->assertOk()->assertDontSee('data-rubric-version', false)->assertDontSee('data-version=', false);
 });
 
-it('asks the viewIndex gate for each project and version', function () {
-    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.2');
+it('asks the viewRubric gate for each project and version', function () {
+    Gate::define('viewRubric', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.2');
 
     $this->get('/docs/widgets/3.0.0-beta.2')->assertForbidden();
     $this->get('/handbook')->assertOk();
@@ -178,7 +178,7 @@ it('asks the viewIndex gate for each project and version', function () {
 });
 
 it('lets the gate require sign-in', function () {
-    Gate::define('viewIndex', fn (Authenticatable $user): bool => true);
+    Gate::define('viewRubric', fn (Authenticatable $user): bool => true);
 
     $this->get('/handbook')->assertForbidden();
 });
@@ -244,18 +244,18 @@ it('reads a project\'s versions once per request', function () {
     $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
 
     $this->get('/docs/guide/1.x')->assertOk();
-    $versions = Index::versions('guide');
+    $versions = Rubric::versions('guide');
 
     File::put($this->docs.'/docs.yaml', "versions: folders\n");
 
-    expect(Index::versions('guide'))->toBe($versions)
-        ->and(Index::versions(Index::project('guide')))->toBe($versions);
+    expect(Rubric::versions('guide'))->toBe($versions)
+        ->and(Rubric::versions(Rubric::project('guide')))->toBe($versions);
 
     // Octane and the queue worker forget scoped instances between requests and jobs.
     $this->app->forgetScopedInstances();
 
-    expect(Index::versions('guide'))->not->toBe($versions)
-        ->and(Index::versions('guide')->latest()?->label)->toBe('3.x');
+    expect(Rubric::versions('guide'))->not->toBe($versions)
+        ->and(Rubric::versions('guide')->latest()?->label)->toBe('3.x');
 });
 
 it('reads a project\'s versions again when its caches are forgotten', function () {
@@ -266,13 +266,13 @@ it('reads a project\'s versions again when its caches are forgotten', function (
         'versions' => 'folders',
     ]]);
 
-    expect(Index::versions('guide')->latest()?->label)->toBe('1.x');
+    expect(Rubric::versions('guide')->latest()?->label)->toBe('1.x');
 
     File::ensureDirectoryExists($this->docs.'/2.x');
     File::put($this->docs.'/2.x/index.md', '# Two');
-    Index::forget('guide');
+    Rubric::forget('guide');
 
-    expect(Index::versions('guide')->latest()?->label)->toBe('2.x');
+    expect(Rubric::versions('guide')->latest()?->label)->toBe('2.x');
 });
 
 it('doesn\'t remember docs.yaml that fails', function () {
@@ -283,9 +283,9 @@ it('doesn\'t remember docs.yaml that fails', function () {
 
     $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
 
-    expect(fn () => Index::versions('guide'))->toThrow(InvalidContent::class);
+    expect(fn () => Rubric::versions('guide'))->toThrow(InvalidContent::class);
 
     File::put($this->docs.'/docs.yaml', "versions: [1.x]\n");
 
-    expect(Index::versions('guide')->latest()?->label)->toBe('1.x');
+    expect(Rubric::versions('guide')->latest()?->label)->toBe('1.x');
 });

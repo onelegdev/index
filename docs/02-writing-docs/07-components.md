@@ -4,39 +4,39 @@ description: Tabs, code groups, cards, steps, file trees and tables in trusted d
 
 # Components
 
-Trusted docs can use Index's components on lines of their own, as [Components in Markdown](/docs/writing-docs/live-code#components-in-markdown) describes. Each renders through the project's kit. Leave a blank line after an opening tag and before a closing one, so the Markdown between them renders.
+Trusted docs can use Rubric's components on lines of their own, as [Components in Markdown](/docs/writing-docs/live-code#components-in-markdown) describes. Each renders through the project's kit. Leave a blank line after an opening tag and before a closing one, so the Markdown between them renders.
 
 ## Tabs
 
-Wrap each panel in `<x-index::tab>`; its `label` names the tab:
+Wrap each panel in `<x-rubric::tab>`; its `label` names the tab:
 
 ```markdown
-<x-index::tabs>
-<x-index::tab label="Composer">
+<x-rubric::tabs>
+<x-rubric::tab label="Composer">
 
-Run `composer require onelegdev/index`.
+Run `composer require onelegdev/rubric`.
 
-</x-index::tab>
-<x-index::tab label="Path repository">
+</x-rubric::tab>
+<x-rubric::tab label="Path repository">
 
 Add the package folder to `repositories` in `composer.json`.
 
-</x-index::tab>
-</x-index::tabs>
+</x-rubric::tab>
+</x-rubric::tabs>
 ```
 
-<x-index::tabs>
-<x-index::tab label="Composer">
+<x-rubric::tabs>
+<x-rubric::tab label="Composer">
 
-Run `composer require onelegdev/index`.
+Run `composer require onelegdev/rubric`.
 
-</x-index::tab>
-<x-index::tab label="Path repository">
+</x-rubric::tab>
+<x-rubric::tab label="Path repository">
 
 Add the package folder to `repositories` in `composer.json`.
 
-</x-index::tab>
-</x-index::tabs>
+</x-rubric::tab>
+</x-rubric::tabs>
 
 Tabs with the same `sync` value follow each other: picking a tab in one picks the tab with the same label in the others.
 
@@ -45,58 +45,58 @@ Tabs with the same `sync` value follow each other: picking a tab in one picks th
 A code group is tabs over code blocks. When a reader picks a tab, every code group on the page that has a tab with that label switches to it. The [`::: code-group` container](/docs/writing-docs/markdown#containers) is shorter and works in untrusted docs too; the component lets a panel hold more than code.
 
 ````markdown
-<x-index::code-group>
-<x-index::tab label="npm">
+<x-rubric::code-group>
+<x-rubric::tab label="npm">
 
 ```bash
 npm install
 ```
 
-</x-index::tab>
-<x-index::tab label="pnpm">
+</x-rubric::tab>
+<x-rubric::tab label="pnpm">
 
 ```bash
 pnpm install
 ```
 
-</x-index::tab>
-</x-index::code-group>
+</x-rubric::tab>
+</x-rubric::code-group>
 ````
 
-<x-index::code-group>
-<x-index::tab label="npm">
+<x-rubric::code-group>
+<x-rubric::tab label="npm">
 
 ```bash
 npm install
 ```
 
-</x-index::tab>
-<x-index::tab label="pnpm">
+</x-rubric::tab>
+<x-rubric::tab label="pnpm">
 
 ```bash
 pnpm install
 ```
 
-</x-index::tab>
-</x-index::code-group>
+</x-rubric::tab>
+</x-rubric::code-group>
 
 ## Cards
 
 A card frames a short block, with an optional `title`. A link card leads to another page:
 
 ```markdown
-<x-index::card title="Versions">
+<x-rubric::card title="Versions">
 Branches or folders, each with its own sidebar.
-</x-index::card>
+</x-rubric::card>
 
-<x-index::link-card title="Kits" href="/docs/customizing/kits" description="Change how every component looks." />
+<x-rubric::link-card title="Kits" href="/docs/customizing/kits" description="Change how every component looks." />
 ```
 
-<x-index::card title="Versions">
+<x-rubric::card title="Versions">
 Branches or folders, each with its own sidebar.
-</x-index::card>
+</x-rubric::card>
 
-<x-index::link-card title="Kits" href="/docs/customizing/kits" description="Change how every component looks." />
+<x-rubric::link-card title="Kits" href="/docs/customizing/kits" description="Change how every component looks." />
 
 Links to pages on the same site open with `wire:navigate`; links to other sites open normally.
 
@@ -105,29 +105,29 @@ Links to pages on the same site open with `wire:navigate`; links to other sites 
 Steps number an ordered list and draw a line from each step to the next:
 
 ```markdown
-<x-index::steps>
+<x-rubric::steps>
 
 1. Install the package.
 2. Publish the config.
 3. Open `/docs`.
 
-</x-index::steps>
+</x-rubric::steps>
 ```
 
-<x-index::steps>
+<x-rubric::steps>
 
 1. Install the package.
 2. Publish the config.
 3. Open `/docs`.
 
-</x-index::steps>
+</x-rubric::steps>
 
 ## File trees
 
 A file tree draws a nested list as folders and files. A name ending with `/`, or an item with a nested list, is a folder. Text after the name is a comment, and a bold name is highlighted:
 
 ```markdown
-<x-index::file-tree>
+<x-rubric::file-tree>
 
 - docs/
   - **index.md** the home page
@@ -135,10 +135,10 @@ A file tree draws a nested list as folders and files. A name ending with `/`, or
     - 01-installation.md
 - composer.json
 
-</x-index::file-tree>
+</x-rubric::file-tree>
 ```
 
-<x-index::file-tree>
+<x-rubric::file-tree>
 
 - docs/
   - **index.md** the home page
@@ -146,24 +146,24 @@ A file tree draws a nested list as folders and files. A name ending with `/`, or
     - 01-installation.md
 - composer.json
 
-</x-index::file-tree>
+</x-rubric::file-tree>
 
 ## Tables
 
-Markdown tables cover most needs. `<x-index::table>` draws one through the kit from data, such as rows a view builds:
+Markdown tables cover most needs. `<x-rubric::table>` draws one through the kit from data, such as rows a view builds:
 
 ```blade
-<x-index::table :columns="['Command', 'Does']" :rows="[['index:check', 'Validates every project'], ['index:cache', 'Warms the caches']]" />
+<x-rubric::table :columns="['Command', 'Does']" :rows="[['rubric:check', 'Validates every project'], ['rubric:cache', 'Warms the caches']]" />
 ```
 
-<x-index::table :columns="['Command', 'Does']" :rows="[['index:check', 'Validates every project'], ['index:cache', 'Warms the caches']]" />
+<x-rubric::table :columns="['Command', 'Does']" :rows="[['rubric:check', 'Validates every project'], ['rubric:cache', 'Warms the caches']]" />
 
 ## Breadcrumbs
 
 Pages inside a group or tab show breadcrumbs above the content, from the sidebar's groups, as on this page. Override `breadcrumbs` in a kit to change or hide them. Each item has a `label` and an optional `href`; the last item is the current page:
 
 ```blade
-<x-index::breadcrumbs :items="[['label' => 'Customizing', 'href' => '/docs/customizing/kits'], ['label' => 'Kits']]" />
+<x-rubric::breadcrumbs :items="[['label' => 'Customizing', 'href' => '/docs/customizing/kits'], ['label' => 'Kits']]" />
 ```
 
-<x-index::breadcrumbs :items="[['label' => 'Customizing', 'href' => '/docs/customizing/kits'], ['label' => 'Kits']]" />
+<x-rubric::breadcrumbs :items="[['label' => 'Customizing', 'href' => '/docs/customizing/kits'], ['label' => 'Kits']]" />

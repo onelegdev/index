@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Onelegdev\Index\Versions\Version;
-use Onelegdev\Index\Versions\VersionSet;
-use Onelegdev\Index\Versions\VersionStatus;
+use Onelegdev\Rubric\Versions\Version;
+use Onelegdev\Rubric\Versions\VersionSet;
+use Onelegdev\Rubric\Versions\VersionStatus;
 
 /**
  * @return array<string, string>

@@ -14,14 +14,14 @@ use Illuminate\Support\Once;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
-use Onelegdev\Index\Cache\Chunked;
-use Onelegdev\Index\Http\RateLimits;
-use Onelegdev\Index\Livewire\Search;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Search\SearchDriver;
-use Onelegdev\Index\Search\SearchResult;
-use Onelegdev\Index\Tests\TestCase;
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Cache\Chunked;
+use Onelegdev\Rubric\Http\RateLimits;
+use Onelegdev\Rubric\Livewire\Search;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Search\SearchDriver;
+use Onelegdev\Rubric\Search\SearchResult;
+use Onelegdev\Rubric\Tests\TestCase;
+use Onelegdev\Rubric\Versions\Version;
 
 function searchWidgets(): array
 {
@@ -99,7 +99,7 @@ it('caches the index and rebuilds it when a page changes', function () {
     $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
 
     expect(searchDocs('guide', null, 'alpha'))->toHaveCount(1)
-        ->and(Cache::get('index:search:guide'))->toBeArray();
+        ->and(Cache::get('rubric:search:guide'))->toBeArray();
 
     File::put($this->docs.'/index.md', "# Home\n\nBravo, a longer text.");
     touch($this->docs.'/index.md', time() + 5);
@@ -116,7 +116,7 @@ it('normalizes the words of each section when it builds the index, not on every 
     $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
 
     searchDocs('guide', null, 'cafe');
-    $cached = Chunked::get(Cache::store(), 'index:search:guide');
+    $cached = Chunked::get(Cache::store(), 'rubric:search:guide');
 
     expect($cached['sections'][1])->toMatchArray([
         'heading' => 'Über alles',
@@ -127,7 +127,7 @@ it('normalizes the words of each section when it builds the index, not on every 
 
     // A search matches the stored words and never normalizes the text again.
     $cached['sections'][1]['textWords'] = ' stored words ';
-    Chunked::put(Cache::store(), 'index:search:guide', $cached);
+    Chunked::put(Cache::store(), 'rubric:search:guide', $cached);
 
     expect(searchDocs('guide', null, 'naive'))->toBe([])
         ->and(searchDocs('guide', null, 'stored'))->toHaveCount(1)
@@ -139,54 +139,54 @@ it('builds an index again when it was cached without its words', function () {
     $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $this->docs]]]);
 
     searchDocs('guide', null, 'alpha');
-    $cached = Chunked::get(Cache::store(), 'index:search:guide');
+    $cached = Chunked::get(Cache::store(), 'rubric:search:guide');
     $cached['sections'] = array_map(fn (array $section): array => array_diff_key($section, array_flip(['titleWords', 'headingWords', 'textWords'])), $cached['sections']);
-    Chunked::put(Cache::store(), 'index:search:guide', $cached);
+    Chunked::put(Cache::store(), 'rubric:search:guide', $cached);
 
     expect(searchDocs('guide', null, 'alpha'))->toHaveCount(1)
-        ->and(Chunked::get(Cache::store(), 'index:search:guide')['sections'][0]['textWords'])->toBe(' alpha ');
+        ->and(Chunked::get(Cache::store(), 'rubric:search:guide')['sections'][0]['textWords'])->toBe(' alpha ');
 });
 
-it('builds and clears search indexes with index:cache and index:clear', function () {
+it('builds and clears search indexes with rubric:cache and rubric:clear', function () {
     $this->withProjects(searchWidgets());
 
-    $this->artisan('index:cache')->expectsOutputToContain('Cached the manifest and search index of 4 versions.')->assertSuccessful();
+    $this->artisan('rubric:cache')->expectsOutputToContain('Cached the manifest and search index of 4 versions.')->assertSuccessful();
 
-    expect(Cache::get('index:search:widgets:1.3.x'))->toBeArray()
-        ->and(Cache::get('index:search:widgets:0.x'))->toBeArray();
+    expect(Cache::get('rubric:search:widgets:1.3.x'))->toBeArray()
+        ->and(Cache::get('rubric:search:widgets:0.x'))->toBeArray();
 
-    $this->artisan('index:clear')->assertSuccessful();
+    $this->artisan('rubric:clear')->assertSuccessful();
 
-    expect(Cache::get('index:search:widgets:1.3.x'))->toBeNull();
+    expect(Cache::get('rubric:search:widgets:1.3.x'))->toBeNull();
 });
 
-it('runs index:cache and index:clear with optimize', function () {
+it('runs rubric:cache and rubric:clear with optimize', function () {
     // Running optimize itself would cache the shared Testbench app's config.
-    expect(ServiceProvider::$optimizeCommands['index'] ?? null)->toBe('index:cache')
-        ->and(ServiceProvider::$optimizeClearCommands['index'] ?? null)->toBe('index:clear');
+    expect(ServiceProvider::$optimizeCommands['rubric'] ?? null)->toBe('rubric:cache')
+        ->and(ServiceProvider::$optimizeClearCommands['rubric'] ?? null)->toBe('rubric:clear');
 });
 
-it('compiles every view in the index namespace without Flux Pro, as view:cache does', function () {
+it('compiles every view in the rubric namespace without Flux Pro, as view:cache does', function () {
     foreach (File::allFiles(__DIR__.'/../../resources/views') as $file) {
         expect(Blade::compileString($file->getContents()))->toBeString();
     }
 });
 
 it('uses the configured cache store', function () {
-    config(['cache.stores.docs' => ['driver' => 'array'], 'index.cache.store' => 'docs']);
+    config(['cache.stores.docs' => ['driver' => 'array'], 'rubric.cache.store' => 'docs']);
     $this->withProjects(searchWidgets());
 
-    $this->artisan('index:cache')->assertSuccessful();
+    $this->artisan('rubric:cache')->assertSuccessful();
 
-    expect(Cache::store('docs')->get('index:search:widgets:2.x'))->toBeArray()
-        ->and(Cache::get('index:search:widgets:2.x'))->toBeNull();
+    expect(Cache::store('docs')->get('rubric:search:widgets:2.x'))->toBeArray()
+        ->and(Cache::get('rubric:search:widgets:2.x'))->toBeNull();
 });
 
 it('searches from the dialog in the reader\'s version', function () {
     $this->withProjects(searchWidgets());
 
     Livewire::test(Search::class, ['project' => 'widgets', 'version' => '1.3.x'])
-        ->assertDontSee('data-index-search-result', false)
+        ->assertDontSee('data-rubric-search-result', false)
         ->set('query', 'legacy')
         ->assertSee('Legacy themes')
         ->assertSee('href="http://localhost/docs/widgets/1.3.x/getting-started/configuration#legacy-themes"', false)
@@ -209,18 +209,18 @@ it('marks the dialog up as a combobox whose input names the selected option', fu
 
     $search = Livewire::test(Search::class, ['project' => 'widgets', 'version' => '1.3.x']);
 
-    expect($search->html())->toContain('role="combobox"', 'aria-controls="index-search-results"', 'aria-expanded="false"', 'id="index-search-results"', 'role="listbox"')
+    expect($search->html())->toContain('role="combobox"', 'aria-controls="rubric-search-results"', 'aria-expanded="false"', 'id="rubric-search-results"', 'role="listbox"')
         ->not->toContain('aria-activedescendant=', 'role="option"');
 
     $html = $search->set('query', 'widgets')->html();
     $options = substr_count($html, 'role="option"');
 
     expect($options)->toBeGreaterThan(1)
-        ->and($html)->toContain('aria-expanded="true"', 'aria-activedescendant="index-search-result-0"', 'id="index-search-result-0"')
+        ->and($html)->toContain('aria-expanded="true"', 'aria-activedescendant="rubric-search-result-0"', 'id="rubric-search-result-0"')
         ->and(substr_count($html, '<li role="none"'))->toBe($options)
         ->and(substr_count($html, 'aria-selected="true"'))->toBe(1)
         ->and(substr_count($html, 'aria-selected="false"'))->toBe($options - 1)
-        ->and(strpos($html, 'aria-selected="true"'))->toBeGreaterThan(strpos($html, 'id="index-search-result-0"'))
+        ->and(strpos($html, 'aria-selected="true"'))->toBeGreaterThan(strpos($html, 'id="rubric-search-result-0"'))
         ->and($html)->toMatch('/<div role="status"[^>]*>\s*<span class="sr-only">'.$options.' results<\/span>/');
 });
 
@@ -242,13 +242,13 @@ it('renders the search dialog and its triggers on every page', function () {
 
     $html = $this->get('/docs/widgets/1.3.x')->assertOk()->getContent();
 
-    expect(substr_count($html, 'data-index-search-trigger'))->toBe(2)
-        ->and(substr_count($html, 'data-index-search>'))->toBe(1)
+    expect(substr_count($html, 'data-rubric-search-trigger'))->toBe(2)
+        ->and(substr_count($html, 'data-rubric-search>'))->toBe(1)
         ->and($html)->toContain('x-on:keydown.window="shortcut($event)"');
 });
 
-it('asks the viewIndex gate before searching', function () {
-    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.2');
+it('asks the viewRubric gate before searching', function () {
+    Gate::define('viewRubric', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.2');
     $this->withProjects(searchWidgets());
 
     Livewire::test(Search::class, ['project' => 'widgets', 'version' => '3.0.0-beta.2'])
@@ -286,12 +286,12 @@ it('takes a search rate limit the app defines', function () {
 });
 
 it('uses a search driver of your own', function () {
-    config(['index.search.driver' => FakeSearchDriver::class]);
+    config(['rubric.search.driver' => FakeSearchDriver::class]);
     $this->withProjects(searchWidgets());
 
     expect(searchDocs('widgets', '1.3.x', 'anything')[0]->title)->toBe('widgets 1.3.x anything');
 
-    config(['index.search.driver' => stdClass::class]);
+    config(['rubric.search.driver' => stdClass::class]);
 
     expect(fn () => searchDocs('widgets', null, 'x'))->toThrow(InvalidArgumentException::class, 'must be [local] or the class of a');
 });

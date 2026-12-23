@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Versions;
+namespace Onelegdev\Rubric\Versions;
 
 /**
  * The role a version plays within its project, which decides its banner,

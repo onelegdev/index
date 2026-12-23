@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Content;
+namespace Onelegdev\Rubric\Content;
 
 /**
  * A section of the docs above the sidebar: the sidebar shows the links of

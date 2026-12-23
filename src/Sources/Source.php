@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Sources;
+namespace Onelegdev\Rubric\Sources;
 
 /**
  * Where a project's docs are read from. Paths are relative to the docs

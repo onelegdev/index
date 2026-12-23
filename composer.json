@@ -1,13 +1,13 @@
 {
   "$schema": "https://getcomposer.org/schema.json",
-  "name": "onelegdev/index",
+  "name": "onelegdev/rubric",
   "description": "Beautiful documentation for Livewire/Laravel.",
   "keywords": [
     "laravel",
     "onelegdev",
-    "index"
+    "rubric"
   ],
-  "homepage": "https://github.com/onelegdev/index",
+  "homepage": "https://github.com/onelegdev/rubric",
   "license": "MIT",
   "authors": [
     {
@@ -43,12 +43,12 @@
   },
   "autoload": {
     "psr-4": {
-      "Onelegdev\\Index\\": "src/"
+      "Onelegdev\\Rubric\\": "src/"
     }
   },
   "autoload-dev": {
     "psr-4": {
-      "Onelegdev\\Index\\Tests\\": "tests/",
+      "Onelegdev\\Rubric\\Tests\\": "tests/",
       "Workbench\\App\\": "workbench/app/",
       "Workbench\\Database\\Factories\\": "workbench/database/factories/",
       "Workbench\\Database\\Seeders\\": "workbench/database/seeders/"
@@ -101,10 +101,10 @@
   "extra": {
     "laravel": {
       "providers": [
-        "Onelegdev\\Index\\IndexServiceProvider"
+        "Onelegdev\\Rubric\\RubricServiceProvider"
       ],
       "aliases": {
-        "Index": "Onelegdev\\Index\\Facades\\Index"
+        "Rubric": "Onelegdev\\Rubric\\Facades\\Rubric"
       }
     }
   },

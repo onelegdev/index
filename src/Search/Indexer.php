@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Search;
+namespace Onelegdev\Rubric\Search;
 
-use Onelegdev\Index\Cache\Chunked;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Markdown\Renderer;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Cache\Chunked;
+use Onelegdev\Rubric\Markdown\Renderer;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Versions\Version;
 
 /**
  * Builds the search index of one version: every page split at its
  * headings. Indexes are kept in Laravel's cache store with a fingerprint
  * of the docs folder, so an edited page is indexed again on the next
- * search. `index:cache` builds them ahead of time.
+ * search. `rubric:cache` builds them ahead of time.
  */
 final readonly class Indexer
 {
     public function __construct(
-        private Index $index,
+        private Rubric $rubric,
         private Renderer $renderer,
     ) {}
 
@@ -28,8 +28,8 @@ final readonly class Indexer
      */
     public function sections(Project $project, ?Version $version): array
     {
-        $fingerprint = $this->index->fingerprint($project, $version);
-        $cached = Chunked::get($this->index->store(), Index::searchKey($project, $version));
+        $fingerprint = $this->rubric->fingerprint($project, $version);
+        $cached = Chunked::get($this->rubric->store(), Rubric::searchKey($project, $version));
 
         if (! is_array($cached) || ($cached['fingerprint'] ?? null) !== $fingerprint || ! is_array($cached['sections'] ?? null)) {
             return $this->build($project, $version, $fingerprint);
@@ -58,10 +58,10 @@ final readonly class Indexer
      */
     public function build(Project $project, ?Version $version, ?string $fingerprint = null): array
     {
-        $fingerprint ??= $this->index->fingerprint($project, $version);
+        $fingerprint ??= $this->rubric->fingerprint($project, $version);
         $sections = [];
 
-        foreach ($this->index->manifest($project, $version)->pages as $page) {
+        foreach ($this->rubric->manifest($project, $version)->pages as $page) {
             $intro = $page->frontMatter->description;
 
             foreach ($this->renderer->sections($page->body()) as [$heading, $anchor, $text]) {
@@ -74,7 +74,7 @@ final readonly class Indexer
         }
 
         // Plain arrays, because the cache store may refuse to unserialize objects.
-        Chunked::put($this->index->store(), Index::searchKey($project, $version), [
+        Chunked::put($this->rubric->store(), Rubric::searchKey($project, $version), [
             'fingerprint' => $fingerprint,
             'sections' => array_map(fn (Section $section): array => (array) $section, $sections),
         ]);

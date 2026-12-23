@@ -1,4 +1,4 @@
-component: index::callout
+component: rubric::callout
 props:
   variant:
     type: select

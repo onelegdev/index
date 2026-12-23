@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index;
+namespace Onelegdev\Rubric;
 
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\Application;
@@ -10,40 +10,40 @@ use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 use Livewire\Livewire;
-use Onelegdev\Index\Console\AboutSection;
-use Onelegdev\Index\Console\Commands\CacheCommand;
-use Onelegdev\Index\Console\Commands\CheckCommand;
-use Onelegdev\Index\Console\Commands\ClearCommand;
-use Onelegdev\Index\Console\Commands\InstallCommand;
-use Onelegdev\Index\Console\Commands\KitCommand;
-use Onelegdev\Index\Console\Commands\PublishCommand;
-use Onelegdev\Index\Console\Commands\PullCommand;
-use Onelegdev\Index\Console\Commands\SnapshotCommand;
-use Onelegdev\Index\Examples\ExampleResolver;
-use Onelegdev\Index\Http\RateLimits;
-use Onelegdev\Index\Kits\KitResolver;
-use Onelegdev\Index\Kits\Tabs;
-use Onelegdev\Index\Livewire\LiveReload;
-use Onelegdev\Index\Livewire\Playground;
-use Onelegdev\Index\Livewire\Search;
-use Onelegdev\Index\Markdown\Renderer;
-use Onelegdev\Index\Search\LocalDriver;
-use Onelegdev\Index\Search\SearchDriver;
-use Onelegdev\Index\Sources\BundleStore;
+use Onelegdev\Rubric\Console\AboutSection;
+use Onelegdev\Rubric\Console\Commands\CacheCommand;
+use Onelegdev\Rubric\Console\Commands\CheckCommand;
+use Onelegdev\Rubric\Console\Commands\ClearCommand;
+use Onelegdev\Rubric\Console\Commands\InstallCommand;
+use Onelegdev\Rubric\Console\Commands\KitCommand;
+use Onelegdev\Rubric\Console\Commands\PublishCommand;
+use Onelegdev\Rubric\Console\Commands\PullCommand;
+use Onelegdev\Rubric\Console\Commands\SnapshotCommand;
+use Onelegdev\Rubric\Examples\ExampleResolver;
+use Onelegdev\Rubric\Http\RateLimits;
+use Onelegdev\Rubric\Kits\KitResolver;
+use Onelegdev\Rubric\Kits\Tabs;
+use Onelegdev\Rubric\Livewire\LiveReload;
+use Onelegdev\Rubric\Livewire\Playground;
+use Onelegdev\Rubric\Livewire\Search;
+use Onelegdev\Rubric\Markdown\Renderer;
+use Onelegdev\Rubric\Search\LocalDriver;
+use Onelegdev\Rubric\Search\SearchDriver;
+use Onelegdev\Rubric\Sources\BundleStore;
 
-class IndexServiceProvider extends ServiceProvider
+class RubricServiceProvider extends ServiceProvider
 {
     /**
      * Register any application services.
      */
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__.'/../config/index.php', 'index');
+        $this->mergeConfigFrom(__DIR__.'/../config/rubric.php', 'rubric');
 
         // Remembers what it read for one request, and reads config, the gate
         // and the container of that request: Octane and the queue worker
         // forget scoped instances between requests and jobs.
-        $this->app->scoped(Index::class);
+        $this->app->scoped(Rubric::class);
 
         // Built once, because their Markdown environments and kit lookups are
         // costly. Both hold only the shared view factory, and restore what a
@@ -58,11 +58,11 @@ class IndexServiceProvider extends ServiceProvider
         $this->app->scoped(BundleStore::class);
 
         $this->app->bind(SearchDriver::class, function (Application $app): SearchDriver {
-            $driver = $app->make(Repository::class)->get('index.search.driver', 'local');
+            $driver = $app->make(Repository::class)->get('rubric.search.driver', 'local');
             $driver = $driver === 'local' || $driver === null ? LocalDriver::class : $driver;
 
             if (! is_string($driver) || ! is_subclass_of($driver, SearchDriver::class)) {
-                throw new InvalidArgumentException('The Index search driver must be [local] or the class of a '.SearchDriver::class.'.');
+                throw new InvalidArgumentException('The Rubric search driver must be [local] or the class of a '.SearchDriver::class.'.');
             }
 
             return $app->make($driver);
@@ -74,15 +74,15 @@ class IndexServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        $this->loadRoutesFrom(__DIR__.'/../routes/index.php');
+        $this->loadRoutesFrom(__DIR__.'/../routes/rubric.php');
 
-        $this->loadViewsFrom(__DIR__.'/../resources/views', 'index');
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'rubric');
 
-        $this->loadTranslationsFrom(__DIR__.'/../lang', 'index');
+        $this->loadTranslationsFrom(__DIR__.'/../lang', 'rubric');
 
-        Livewire::component('index-live-reload', LiveReload::class);
-        Livewire::component('index-playground', Playground::class);
-        Livewire::component('index-search', Search::class);
+        Livewire::component('rubric-live-reload', LiveReload::class);
+        Livewire::component('rubric-playground', Playground::class);
+        Livewire::component('rubric-search', Search::class);
 
         // Search and the webhook are out of reach of an app's route middleware.
         $this->app->make(RateLimits::class)->define();
@@ -101,10 +101,10 @@ class IndexServiceProvider extends ServiceProvider
             return;
         }
 
-        $this->optimizes(optimize: 'index:cache', clear: 'index:clear', key: 'index');
+        $this->optimizes(optimize: 'rubric:cache', clear: 'rubric:clear', key: 'rubric');
 
         // Resolved only when `about` runs, from config alone.
-        AboutCommand::add('Index', AboutSection::class);
+        AboutCommand::add('Rubric', AboutSection::class);
 
         $this->commands([
             CacheCommand::class,
@@ -118,19 +118,19 @@ class IndexServiceProvider extends ServiceProvider
         ]);
 
         $this->publishes([
-            __DIR__.'/../config/index.php' => config_path('index.php'),
-        ], ['index', 'index-config']);
+            __DIR__.'/../config/rubric.php' => config_path('rubric.php'),
+        ], ['rubric', 'rubric-config']);
 
         $this->publishes([
-            __DIR__.'/../resources/views' => resource_path('views/vendor/index'),
-        ], ['index', 'index-views']);
+            __DIR__.'/../resources/views' => resource_path('views/vendor/rubric'),
+        ], ['rubric', 'rubric-views']);
 
         $this->publishes([
-            __DIR__.'/../lang' => $this->app->langPath('vendor/index'),
-        ], ['index', 'index-lang']);
+            __DIR__.'/../lang' => $this->app->langPath('vendor/rubric'),
+        ], ['rubric', 'rubric-lang']);
 
         $this->publishes([
-            __DIR__.'/../public' => public_path('vendor/index'),
-        ], ['index', 'index-assets']);
+            __DIR__.'/../public' => public_path('vendor/rubric'),
+        ], ['rubric', 'rubric-assets']);
     }
 }

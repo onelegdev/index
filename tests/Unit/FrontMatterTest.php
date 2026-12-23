@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Onelegdev\Index\Content\FrontMatter;
-use Onelegdev\Index\Content\InvalidContent;
+use Onelegdev\Rubric\Content\FrontMatter;
+use Onelegdev\Rubric\Content\InvalidContent;
 
 it('reads every documented key into typed properties', function () {
     $frontMatter = FrontMatter::fromArray([

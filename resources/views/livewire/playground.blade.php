@@ -1,1 +1,1 @@
-<div data-index-playground>{{ $html }}</div>
+<div data-rubric-playground>{{ $html }}</div>

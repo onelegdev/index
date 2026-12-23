@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Http\Controllers;
+namespace Onelegdev\Rubric\Http\Controllers;
 
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * Serves the prebuilt stylesheet at the path `index-assets` publishes it
+ * Serves the prebuilt stylesheet at the path `rubric-assets` publishes it
  * to, so the standalone layout works before anything is published.
  */
 final class StylesheetController
 {
-    public const string PATH = __DIR__.'/../../../public/index.css';
+    public const string PATH = __DIR__.'/../../../public/rubric.css';
 
     public function __invoke(): BinaryFileResponse
     {

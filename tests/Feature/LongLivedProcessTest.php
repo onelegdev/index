@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\File;
-use Onelegdev\Index\Facades\Index;
-use Onelegdev\Index\Index as IndexRegistry;
-use Onelegdev\Index\Tests\TestCase;
+use Onelegdev\Rubric\Facades\Rubric;
+use Onelegdev\Rubric\Rubric as RubricRegistry;
+use Onelegdev\Rubric\Tests\TestCase;
 
 /*
  * Octane and the queue worker keep one app for many requests and jobs, and
@@ -14,31 +14,31 @@ use Onelegdev\Index\Tests\TestCase;
  */
 
 it('gives every request its own registry, also through the facade', function () {
-    $index = app(IndexRegistry::class);
+    $rubric = app(RubricRegistry::class);
 
-    expect(app(IndexRegistry::class))->toBe($index)
-        ->and(Index::getFacadeRoot())->toBe($index);
+    expect(app(RubricRegistry::class))->toBe($rubric)
+        ->and(Rubric::getFacadeRoot())->toBe($rubric);
 
     $this->app->forgetScopedInstances();
 
-    expect(app(IndexRegistry::class))->not->toBe($index)
-        ->and(Index::getFacadeRoot())->toBe(app(IndexRegistry::class));
+    expect(app(RubricRegistry::class))->not->toBe($rubric)
+        ->and(Rubric::getFacadeRoot())->toBe(app(RubricRegistry::class));
 });
 
 it('builds the projects once per request, and again when their config changes', function () {
     $this->withProjects(['handbook' => [
         'source' => ['driver' => 'path', 'path' => TestCase::fixture('handbook')],
     ]]);
-    $index = app(IndexRegistry::class);
-    $project = $index->project('handbook');
+    $rubric = app(RubricRegistry::class);
+    $project = $rubric->project('handbook');
 
-    expect($index->project('handbook'))->toBe($project)
-        ->and($index->projects()['handbook'])->toBe($project);
+    expect($rubric->project('handbook'))->toBe($project)
+        ->and($rubric->projects()['handbook'])->toBe($project);
 
-    config(['index.projects.handbook.title' => 'Manual']);
+    config(['rubric.projects.handbook.title' => 'Manual']);
 
-    expect($index->project('handbook'))->not->toBe($project)
-        ->and($index->project('handbook')->title)->toBe('Manual');
+    expect($rubric->project('handbook'))->not->toBe($project)
+        ->and($rubric->project('handbook')->title)->toBe('Manual');
 });
 
 it('registers a version\'s examples once, however many requests render them', function () {
@@ -52,7 +52,7 @@ it('registers a version\'s examples once, however many requests render them', fu
         $this->app->forgetScopedInstances();
     }
 
-    expect(app('view')->getFinder()->getHints()['index-widgets-2-x'])->toHaveCount(1);
+    expect(app('view')->getFinder()->getHints()['rubric-widgets-2-x'])->toHaveCount(1);
 });
 
 it('serves a version that arrives after a route first ran, though the route keeps its controller', function () {

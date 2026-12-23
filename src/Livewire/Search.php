@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Livewire;
+namespace Onelegdev\Rubric\Livewire;
 
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
@@ -10,16 +10,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
-use Onelegdev\Index\Http\RateLimits;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Kits\KitResolver;
-use Onelegdev\Index\Search\SearchDriver;
-use Onelegdev\Index\Search\SearchResult;
+use Onelegdev\Rubric\Http\RateLimits;
+use Onelegdev\Rubric\Kits\KitResolver;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Search\SearchDriver;
+use Onelegdev\Rubric\Search\SearchResult;
 
 /**
  * The search dialog of one version. Queries run on the server through the
- * configured driver, and every query asks the `viewIndex` gate again.
- * Queries count against the `index-search` rate limiter, because Livewire's
+ * configured driver, and every query asks the `viewRubric` gate again.
+ * Queries count against the `rubric-search` rate limiter, because Livewire's
  * update endpoint runs none of the project's route middleware.
  */
 final class Search extends Component
@@ -43,25 +43,25 @@ final class Search extends Component
         $this->version = $version;
     }
 
-    public function render(Index $index, SearchDriver $driver, KitResolver $kits, Factory $views, RateLimits $limits, Request $request): View
+    public function render(Rubric $rubric, SearchDriver $driver, KitResolver $kits, Factory $views, RateLimits $limits, Request $request): View
     {
-        $project = $index->project($this->project);
-        $results = $this->results($index, $driver, $limits, $request);
+        $project = $rubric->project($this->project);
+        $results = $this->results($rubric, $driver, $limits, $request);
 
-        $html = $kits->using($project->kit, fn (): string => $views->make('index::markdown.search', [
+        $html = $kits->using($project->kit, fn (): string => $views->make('rubric::markdown.search', [
             'project' => $project,
             'query' => $this->query,
             'results' => $results,
             'retryAfter' => $this->retryAfter,
         ])->render());
 
-        return view('index::livewire.search', ['html' => new HtmlString($html)]);
+        return view('rubric::livewire.search', ['html' => new HtmlString($html)]);
     }
 
     /**
      * @return list<SearchResult>
      */
-    private function results(Index $index, SearchDriver $driver, RateLimits $limits, Request $request): array
+    private function results(Rubric $rubric, SearchDriver $driver, RateLimits $limits, Request $request): array
     {
         $query = trim($this->query);
 
@@ -69,14 +69,14 @@ final class Search extends Component
             return [];
         }
 
-        $project = $index->project($this->project);
-        $version = $this->version === null ? null : $index->versions($project)->find($this->version);
+        $project = $rubric->project($this->project);
+        $version = $this->version === null ? null : $rubric->versions($project)->find($this->version);
 
         if ($this->version !== null && $version === null) {
             return [];
         }
 
-        abort_unless($index->allows($project, $version), 403);
+        abort_unless($rubric->allows($project, $version), 403);
 
         if (($this->retryAfter = $limits->availableIn(RateLimits::SEARCH, $request)) !== null) {
             return [];
@@ -84,6 +84,6 @@ final class Search extends Component
 
         $limits->hit(RateLimits::SEARCH, $request);
 
-        return $driver->search($project, $index->version($project, $version), mb_substr($query, 0, 100), self::LIMIT);
+        return $driver->search($project, $rubric->version($project, $version), mb_substr($query, 0, 100), self::LIMIT);
     }
 }

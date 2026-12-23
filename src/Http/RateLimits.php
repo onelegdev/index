@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Http;
+namespace Onelegdev\Rubric\Http;
 
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 
 /**
- * Index's named rate limiters, for the endpoints an app's own middleware
+ * Rubric's named rate limiters, for the endpoints an app's own middleware
  * can't reach: search updates go through Livewire's endpoint, and the
- * webhook is Index's own route. Pages, Markdown, llms.txt and sitemaps
+ * webhook is Rubric's own route. Pages, Markdown, llms.txt and sitemaps
  * run the project's `middleware`, where an app adds `throttle` itself.
  *
  * An app redefines a limiter with `RateLimiter::for()` under the same name.
@@ -19,10 +19,10 @@ use Illuminate\Http\Request;
 final class RateLimits
 {
     /** Searches from the ⌘K dialog, per user or, for guests, per IP. */
-    public const string SEARCH = 'index-search';
+    public const string SEARCH = 'rubric-search';
 
     /** Webhook requests refused before their signature was accepted, per IP. */
-    public const string WEBHOOK = 'index-webhook';
+    public const string WEBHOOK = 'rubric-webhook';
 
     public function __construct(private readonly RateLimiter $limiter) {}
 
@@ -80,7 +80,7 @@ final class RateLimits
 
         foreach (is_array($limits) ? $limits : [$limits] as $limit) {
             if ($limit instanceof Limit) {
-                $keyed['index:throttle:'.hash('sha256', $name.'|'.$limit->key)] = $limit;
+                $keyed['rubric:throttle:'.hash('sha256', $name.'|'.$limit->key)] = $limit;
             }
         }
 

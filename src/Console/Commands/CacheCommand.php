@@ -2,42 +2,42 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Console\Commands;
+namespace Onelegdev\Rubric\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Search\Indexer;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Search\Indexer;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Throwable;
 
-#[AsCommand(name: 'index:cache')]
+#[AsCommand(name: 'rubric:cache')]
 final class CacheCommand extends Command
 {
-    protected $signature = 'index:cache';
+    protected $signature = 'rubric:cache';
 
     protected $description = 'Build the manifest and search index of every version of every project and drop rendered pages; runs as part of optimize';
 
-    public function handle(Index $index, Indexer $indexer): int
+    public function handle(Rubric $rubric, Indexer $indexer): int
     {
         $failed = false;
         $built = 0;
 
-        foreach ($index->invalidProjects() as $invalid) {
+        foreach ($rubric->invalidProjects() as $invalid) {
             $this->components->error("[{$invalid->handle}] {$invalid->getMessage()}");
             $failed = true;
         }
 
         // A deploy may change views, kits or config, which rendered pages depend on.
-        $index->flushPages();
+        $rubric->flushPages();
 
-        foreach ($index->projects() as $project) {
+        foreach ($rubric->projects() as $project) {
             try {
-                $versions = $index->versions($project);
+                $versions = $rubric->versions($project);
 
                 foreach ($versions->isVersioned() ? $versions->all() : [null] as $version) {
-                    $index->recordFingerprint($project, $version);
-                    $index->manifest($project, $version);
+                    $rubric->recordFingerprint($project, $version);
+                    $rubric->manifest($project, $version);
                     $indexer->build($project, $version);
                     $built++;
                 }

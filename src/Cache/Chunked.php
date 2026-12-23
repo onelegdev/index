@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Cache;
+namespace Onelegdev\Rubric\Cache;
 
 use DateTimeInterface;
 use Illuminate\Contracts\Cache\Repository;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Kits;
+namespace Onelegdev\Rubric\Kits;
 
 use Closure;
 use Illuminate\Contracts\View\Factory;
@@ -11,13 +11,13 @@ use Illuminate\View\FileViewFinder;
 use InvalidArgumentException;
 
 /**
- * Resolves Index's semantic components to the markup of a kit.
+ * Resolves Rubric's semantic components to the markup of a kit.
  *
- * `<x-index::callout>` renders the first of these views that exists:
- * `index::overrides.callout` (an app's own markup for every kit), then
- * `index::kits.{kit}.callout`, then `index::kits.default.callout`. A kit
+ * `<x-rubric::callout>` renders the first of these views that exists:
+ * `rubric::overrides.callout` (an app's own markup for every kit), then
+ * `rubric::kits.{kit}.callout`, then `rubric::kits.default.callout`. A kit
  * is a folder of Blade views under `kits/`, in this package or in the
- * app's `resources/views/vendor/index/kits/`, so a kit only needs the
+ * app's `resources/views/vendor/rubric/kits/`, so a kit only needs the
  * views it changes.
  *
  * The kit is chosen per project: rendering a page runs inside `using()`.
@@ -134,11 +134,11 @@ final class KitResolver
     public function ensureExists(string $kit): void
     {
         if ($kit === 'flux' && ! self::fluxInstalled()) {
-            throw new InvalidArgumentException('The [flux] kit of Index needs livewire/flux: run `composer require livewire/flux`.');
+            throw new InvalidArgumentException('The [flux] kit of Rubric needs livewire/flux: run `composer require livewire/flux`.');
         }
 
         if (! $this->exists($kit)) {
-            throw new InvalidArgumentException("The Index kit [{$kit}] does not exist. Run `php artisan index:kit {$kit}` to scaffold it.");
+            throw new InvalidArgumentException("The Rubric kit [{$kit}] does not exist. Run `php artisan rubric:kit {$kit}` to scaffold it.");
         }
     }
 
@@ -190,7 +190,7 @@ final class KitResolver
     /**
      * A view that only compiles with Flux Pro, such as the accordion behind
      * `details`, or null without Flux Pro. These views live outside the
-     * `index` view namespace, so `php artisan view:cache` never compiles
+     * `rubric` view namespace, so `php artisan view:cache` never compiles
      * them in an app that doesn't have Flux Pro.
      */
     public static function fluxProView(string $component): ?string
@@ -204,19 +204,19 @@ final class KitResolver
         $views = app(Factory::class);
         $finder = $views->getFinder();
 
-        if (! $finder instanceof FileViewFinder || ! isset($finder->getHints()['index-flux-pro'])) {
-            $views->addNamespace('index-flux-pro', __DIR__.'/../../resources/flux-pro');
+        if (! $finder instanceof FileViewFinder || ! isset($finder->getHints()['rubric-flux-pro'])) {
+            $views->addNamespace('rubric-flux-pro', __DIR__.'/../../resources/flux-pro');
         }
 
-        return "index-flux-pro::{$component}";
+        return "rubric-flux-pro::{$component}";
     }
 
     private function resolve(string $component, string $kit): string
     {
         $candidates = array_unique([
-            "index::overrides.{$component}",
-            "index::kits.{$kit}.{$component}",
-            'index::kits.'.self::DEFAULT.".{$component}",
+            "rubric::overrides.{$component}",
+            "rubric::kits.{$kit}.{$component}",
+            'rubric::kits.'.self::DEFAULT.".{$component}",
         ]);
 
         foreach ($candidates as $view) {
@@ -225,7 +225,7 @@ final class KitResolver
             }
         }
 
-        throw new InvalidArgumentException("Index has no [{$component}] component.");
+        throw new InvalidArgumentException("Rubric has no [{$component}] component.");
     }
 
     /**
@@ -247,7 +247,7 @@ final class KitResolver
     }
 
     /**
-     * The view paths of the `index` namespace: the app's published views,
+     * The view paths of the `rubric` namespace: the app's published views,
      * then this package's.
      *
      * @return list<string>
@@ -256,7 +256,7 @@ final class KitResolver
     {
         $finder = $this->views->getFinder();
 
-        return $finder instanceof FileViewFinder ? array_values($finder->getHints()['index'] ?? []) : [];
+        return $finder instanceof FileViewFinder ? array_values($finder->getHints()['rubric'] ?? []) : [];
     }
 
     /**

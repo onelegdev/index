@@ -7,13 +7,13 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Mcp\Facades\Mcp;
-use Onelegdev\Index\Http\RateLimits;
-use Onelegdev\Index\Mcp\DocsServer;
-use Onelegdev\Index\Mcp\Tools\ReadPage;
-use Onelegdev\Index\Mcp\Tools\SearchDocs;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Tests\TestCase;
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Http\RateLimits;
+use Onelegdev\Rubric\Mcp\DocsServer;
+use Onelegdev\Rubric\Mcp\Tools\ReadPage;
+use Onelegdev\Rubric\Mcp\Tools\SearchDocs;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Tests\TestCase;
+use Onelegdev\Rubric\Versions\Version;
 
 beforeEach(function () {
     $this->withProjects([
@@ -77,7 +77,7 @@ it('needs a project when there is more than one, and a version the project has',
 });
 
 it('uses the only project the reader may see when none is named', function () {
-    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $project->handle === 'widgets');
+    Gate::define('viewRubric', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $project->handle === 'widgets');
 
     DocsServer::tool(SearchDocs::class, ['query' => 'modal'])
         ->assertHasNoErrors()
@@ -87,8 +87,8 @@ it('uses the only project the reader may see when none is named', function () {
         ->assertHasErrors(['There is no project [handbook].']);
 });
 
-it('asks the viewIndex gate for the version', function () {
-    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.2');
+it('asks the viewRubric gate for the version', function () {
+    Gate::define('viewRubric', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.2');
 
     DocsServer::tool(SearchDocs::class, ['query' => 'modal', 'project' => 'widgets', 'version' => '3.0.0-beta.2'])
         ->assertHasErrors(['You may not read Widgets 3.0.0-beta.2.']);
@@ -100,7 +100,7 @@ it('asks the viewIndex gate for the version', function () {
         ->assertHasNoErrors();
 });
 
-it('counts searches against the index-search rate limiter', function () {
+it('counts searches against the rubric-search rate limiter', function () {
     RateLimiter::for(RateLimits::SEARCH, fn (): Limit => Limit::perMinute(1)->by('reader'));
 
     DocsServer::tool(SearchDocs::class, ['query' => 'modal', 'project' => 'widgets'])->assertHasNoErrors();
@@ -116,7 +116,7 @@ it('reads a page by its URL as Markdown, with its source', function () {
             "# Button\nSource: http://localhost/docs/widgets/1.3.x/components/button\n",
             '```blade',
         ])
-        ->assertDontSee('<x-index::example');
+        ->assertDontSee('<x-rubric::example');
 });
 
 it('reads a page by its path, its Markdown URL or an old slug', function () {
@@ -148,7 +148,7 @@ it('says when a page or project is not there', function () {
 });
 
 it('lists the projects the reader may see in the tool schemas', function () {
-    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $project->handle === 'widgets');
+    Gate::define('viewRubric', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $project->handle === 'widgets');
 
     $tools = collect((new SearchDocs)->toArray()['inputSchema']['properties']);
 

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Content;
+namespace Onelegdev\Rubric\Content;
 
 use InvalidArgumentException;
 
 /**
- * Thrown when frontmatter or docs.yaml contains a key or value Index does
+ * Thrown when frontmatter or docs.yaml contains a key or value Rubric does
  * not understand, so a typo fails loudly instead of doing nothing.
  */
 final class InvalidContent extends InvalidArgumentException

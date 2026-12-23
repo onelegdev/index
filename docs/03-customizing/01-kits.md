@@ -4,9 +4,9 @@ description: Change how every component looks with a kit.
 
 # Kits
 
-Index's pages never call a UI library directly. They use semantic components with stable names, such as `<x-index::callout>` and `<x-index::sidebar>`, and a kit supplies their markup. Choose one per project:
+Rubric's pages never call a UI library directly. They use semantic components with stable names, such as `<x-rubric::callout>` and `<x-rubric::sidebar>`, and a kit supplies their markup. Choose one per project:
 
-```php title="config/index.php"
+```php title="config/rubric.php"
 'widgets' => [
     // ...
     'kit' => 'flux',
@@ -17,7 +17,7 @@ Index's pages never call a UI library directly. They use semantic components wit
 
 Each component renders the first of these views that exists:
 
-1. `resources/views/vendor/index/overrides/{component}.blade.php`, your markup for every project and kit
+1. `resources/views/vendor/rubric/overrides/{component}.blade.php`, your markup for every project and kit
 2. the project's kit
 3. the default kit
 
@@ -25,15 +25,15 @@ A kit therefore only needs the views it changes. Components with dots, such as `
 
 ## The default kit
 
-The default kit uses Tailwind and Alpine and needs nothing else. The standalone layout ships a prebuilt stylesheet for it. Inside your own layout, let your Tailwind build scan Index's views:
+The default kit uses Tailwind and Alpine and needs nothing else. The standalone layout ships a prebuilt stylesheet for it. Inside your own layout, let your Tailwind build scan Rubric's views:
 
 ```css title="resources/css/app.css"
-@source "../../vendor/onelegdev/index/resources/views";
+@source "../../vendor/onelegdev/rubric/resources/views";
 ```
 
 The default kit's classes use these colours from Tailwind's palette: `amber`, `black`, `emerald`, `indigo`, `red`, `sky`, `white` and `zinc`. Your theme can change their values, and the kit follows. A theme that drops one, for example with `--color-*: initial`, leaves the kit without the classes that use it, so define every family above when you replace the palette.
 
-The kit's classes have no prefix. If your stylesheet sets one, such as `@import "tailwindcss" prefix(tw)`, your build skips them and Index's views render unstyled. Use the standalone layout, which ships its own stylesheet, or a kit written with your prefix. `index:install` warns when it finds a prefix.
+The kit's classes have no prefix. If your stylesheet sets one, such as `@import "tailwindcss" prefix(tw)`, your build skips them and Rubric's views render unstyled. Use the standalone layout, which ships its own stylesheet, or a kit written with your prefix. `rubric:install` warns when it finds a prefix.
 
 ## The Flux kit
 
@@ -46,10 +46,10 @@ Accordions are part of Flux Pro, so `::: details` uses Flux's accordion only whe
 Scaffold a kit with every component stubbed:
 
 ```bash
-php artisan index:kit mary
+php artisan rubric:kit mary
 ```
 
-This writes a view per component to `resources/views/vendor/index/kits/mary/`. Each stub lists the component's props and includes the default markup, so the kit works at once. Replace the stubs you want to change and delete the rest. Pass `--copy` to start from a copy of the default markup instead.
+This writes a view per component to `resources/views/vendor/rubric/kits/mary/`. Each stub lists the component's props and includes the default markup, so the kit works at once. Replace the stubs you want to change and delete the rest. Pass `--copy` to start from a copy of the default markup instead.
 
 | Component | Props |
 |---|---|
@@ -82,4 +82,4 @@ This writes a view per component to `resources/views/vendor/index/kits/mary/`. E
 | `toc` | `headings` |
 | `version-switcher` | `versions`, `current` |
 
-Keep the `data-` attributes the default views set, such as `data-variant` on callouts and `data-current` on the current page: tests and styles rely on them. A kit's `tab` must register its panel with `app(\Onelegdev\Index\Kits\Tabs::class)->add($label)`, and its `tabs` must take them with `take()`, as the default views do. `index:check` fails when a project names a kit that doesn't exist.
+Keep the `data-` attributes the default views set, such as `data-variant` on callouts and `data-current` on the current page: tests and styles rely on them. A kit's `tab` must register its panel with `app(\Onelegdev\Rubric\Kits\Tabs::class)->add($label)`, and its `tabs` must take them with `take()`, as the default views do. `rubric:check` fails when a project names a kit that doesn't exist.

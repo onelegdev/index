@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Console\Commands;
+namespace Onelegdev\Rubric\Console\Commands;
 
 use DateTimeImmutable;
 use Illuminate\Console\Command;
@@ -13,24 +13,24 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Process\Factory as Process;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use Onelegdev\Index\Delivery\Signature;
-use Onelegdev\Index\Delivery\VersionLabel;
-use Onelegdev\Index\Examples\ExampleRepository;
-use Onelegdev\Index\Examples\ExampleResolver;
-use Onelegdev\Index\Examples\Snapshotter;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Sources\Bundle;
-use Onelegdev\Index\Sources\BundleStore;
-use Onelegdev\Index\Versions\VersionSet;
+use Onelegdev\Rubric\Delivery\Signature;
+use Onelegdev\Rubric\Delivery\VersionLabel;
+use Onelegdev\Rubric\Examples\ExampleRepository;
+use Onelegdev\Rubric\Examples\ExampleResolver;
+use Onelegdev\Rubric\Examples\Snapshotter;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Sources\Bundle;
+use Onelegdev\Rubric\Sources\BundleStore;
+use Onelegdev\Rubric\Versions\VersionSet;
 use Psr\Http\Message\RequestInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Throwable;
 
-#[AsCommand(name: 'index:publish')]
+#[AsCommand(name: 'rubric:publish')]
 final class PublishCommand extends Command
 {
-    protected $signature = 'index:publish
+    protected $signature = 'rubric:publish
         {project : The project handle, on this app and on the docs site}
         {--label= : The version to publish as, such as 1.x; read from composer.json\'s branch alias, the branch or the tag when left out. Not for a project that keeps its versions as folders}
         {--url= : The docs site\'s webhook URL, to upload the bundle to or, with --disk, to call afterwards}
@@ -38,11 +38,11 @@ final class PublishCommand extends Command
 
     protected $description = 'Bundle this version\'s docs and example snapshots, or every version folder, and deliver them to a docs site';
 
-    public function handle(Index $index, Snapshotter $snapshotter, ExampleResolver $examples, BundleStore $store, Http $http, Process $process): int
+    public function handle(Rubric $rubric, Snapshotter $snapshotter, ExampleResolver $examples, BundleStore $store, Http $http, Process $process): int
     {
         $url = $this->stringOption('url');
         $disk = $this->stringOption('disk');
-        $secret = config('index.webhook.secret');
+        $secret = config('rubric.webhook.secret');
         $secret = is_string($secret) && $secret !== '' ? $secret : null;
 
         if ($url === null && $disk === null) {
@@ -52,25 +52,25 @@ final class PublishCommand extends Command
         }
 
         if ($url !== null && $secret === null) {
-            $this->components->error('Set INDEX_WEBHOOK_SECRET to the docs site\'s secret, so the webhook accepts the request.');
+            $this->components->error('Set RUBRIC_WEBHOOK_SECRET to the docs site\'s secret, so the webhook accepts the request.');
 
             return self::FAILURE;
         }
 
         try {
-            $project = $index->project((string) $this->argument('project'));
+            $project = $rubric->project((string) $this->argument('project'));
 
-            $versions = $index->versions($project);
+            $versions = $rubric->versions($project);
 
             if ($versions->isVersioned()) {
                 if ($this->stringOption('label') !== null) {
-                    throw new InvalidArgumentException("Index project [{$project->handle}] keeps its versions as folders, which name them: leave out --label.");
+                    throw new InvalidArgumentException("Rubric project [{$project->handle}] keeps its versions as folders, which name them: leave out --label.");
                 }
 
-                $bundle = $this->folders($index, $snapshotter, $examples, $project, $versions);
+                $bundle = $this->folders($rubric, $snapshotter, $examples, $project, $versions);
             } else {
                 $label = $this->stringOption('label') ?? VersionLabel::resolve($this->composer(), $this->branch($process), $this->tag($process));
-                $bundle = $this->bundle($index, $snapshotter, $project, $label);
+                $bundle = $this->bundle($rubric, $snapshotter, $project, $label);
             }
         } catch (Throwable $e) {
             $this->components->error($e->getMessage());
@@ -113,9 +113,9 @@ final class PublishCommand extends Command
      * Every file of the docs folder, with fresh snapshots of its examples in
      * place of any committed ones.
      */
-    private function bundle(Index $index, Snapshotter $snapshotter, Project $project, string $label): Bundle
+    private function bundle(Rubric $rubric, Snapshotter $snapshotter, Project $project, string $label): Bundle
     {
-        $source = $index->source($project);
+        $source = $rubric->source($project);
         $files = [];
 
         foreach ($source->files() as $file) {
@@ -125,7 +125,7 @@ final class PublishCommand extends Command
         }
 
         if ($files === []) {
-            throw new InvalidArgumentException("Index project [{$project->handle}] has no docs to publish.");
+            throw new InvalidArgumentException("Rubric project [{$project->handle}] has no docs to publish.");
         }
 
         $snapshots = $project->trusted ? $snapshotter->capture($project, null) : [];
@@ -146,7 +146,7 @@ final class PublishCommand extends Command
      * ones; the others keep the snapshots committed with them, because
      * their code isn't installed.
      */
-    private function folders(Index $index, Snapshotter $snapshotter, ExampleResolver $examples, Project $project, VersionSet $versions): Bundle
+    private function folders(Rubric $rubric, Snapshotter $snapshotter, ExampleResolver $examples, Project $project, VersionSet $versions): Bundle
     {
         $live = $project->trusted ? $examples->liveVersion($project) : null;
 
@@ -158,7 +158,7 @@ final class PublishCommand extends Command
         $options = [];
 
         foreach ($versions->all() as $version) {
-            $source = $index->source($project, $version);
+            $source = $rubric->source($project, $version);
             $fresh = $live?->label === $version->label;
             $own = [];
 
@@ -169,7 +169,7 @@ final class PublishCommand extends Command
             }
 
             if ($own === []) {
-                throw new InvalidArgumentException("Index project [{$project->handle}] has no docs to publish in its version folder [{$version->path}].");
+                throw new InvalidArgumentException("Rubric project [{$project->handle}] has no docs to publish in its version folder [{$version->path}].");
             }
 
             if ($fresh) {
@@ -205,7 +205,7 @@ final class PublishCommand extends Command
         $response = $http->timeout(120)
             ->retry([1_000, 5_000], when: fn (Throwable $e): bool => $e instanceof ConnectionException
                 || ($e instanceof RequestException && ($e->response->serverError() || $e->response->status() === 429)), throw: false)
-            ->withHeaders(['X-Index-Event' => $event, 'Accept' => 'application/json'])
+            ->withHeaders(['X-Rubric-Event' => $event, 'Accept' => 'application/json'])
             ->withRequestMiddleware(fn (RequestInterface $request): RequestInterface => $request->withHeader(Signature::HEADER, Signature::sign($body, $secret)))
             ->withBody($body, $type)
             ->post($url);

@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Content;
+namespace Onelegdev\Rubric\Content;
 
 use Illuminate\Contracts\Translation\Translator;
-use Onelegdev\Index\Cache\Chunked;
-use Onelegdev\Index\Examples\ExampleMode;
-use Onelegdev\Index\Examples\ExampleRepository;
-use Onelegdev\Index\Examples\ExampleResolver;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Kits\KitResolver;
-use Onelegdev\Index\Markdown\RenderedMarkdown;
-use Onelegdev\Index\Markdown\Renderer;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Sources\BundleSource;
-use Onelegdev\Index\Sources\PathSource;
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Cache\Chunked;
+use Onelegdev\Rubric\Examples\ExampleMode;
+use Onelegdev\Rubric\Examples\ExampleRepository;
+use Onelegdev\Rubric\Examples\ExampleResolver;
+use Onelegdev\Rubric\Kits\KitResolver;
+use Onelegdev\Rubric\Markdown\RenderedMarkdown;
+use Onelegdev\Rubric\Markdown\Renderer;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Sources\BundleSource;
+use Onelegdev\Rubric\Sources\PathSource;
+use Onelegdev\Rubric\Versions\Version;
 
 /**
  * Renders a page of a version as HTML or as Markdown, and caches the result
@@ -27,7 +27,7 @@ use Onelegdev\Index\Versions\Version;
 final readonly class PageRenderer
 {
     public function __construct(
-        private Index $index,
+        private Rubric $rubric,
         private ExampleResolver $examples,
         private Renderer $renderer,
         private KitResolver $kits,
@@ -40,8 +40,8 @@ final readonly class PageRenderer
      */
     public function render(Project|string $project, Version|string|null $version, Page $page): RenderedMarkdown
     {
-        $project = $this->index->project($project);
-        $version = $this->index->version($project, $version);
+        $project = $this->rubric->project($project);
+        $version = $this->rubric->version($project, $version);
 
         $examples = $this->examples->resolve($project, $version);
         $linkVersion = $this->linkVersion($project, $version);
@@ -60,7 +60,7 @@ final readonly class PageRenderer
             return $render();
         }
 
-        $cached = Chunked::get($this->index->store(), $key);
+        $cached = Chunked::get($this->rubric->store(), $key);
 
         if (is_array($cached) && ($rendered = RenderedMarkdown::fromArray($cached)) !== null) {
             return $rendered;
@@ -69,7 +69,7 @@ final readonly class PageRenderer
         $rendered = $render();
 
         if (! $rendered->live) {
-            Chunked::put($this->index->store(), $key, $rendered->toArray(), now()->addWeek());
+            Chunked::put($this->rubric->store(), $key, $rendered->toArray(), now()->addWeek());
         }
 
         return $rendered;
@@ -82,8 +82,8 @@ final readonly class PageRenderer
      */
     public function markdown(Project|string $project, Version|string|null $version, Page $page): string
     {
-        $project = $this->index->project($project);
-        $version = $this->index->version($project, $version);
+        $project = $this->rubric->project($project);
+        $version = $this->rubric->version($project, $version);
         $examples = $this->examples->resolve($project, $version, ExampleMode::Source);
         $linkVersion = $this->linkVersion($project, $version);
 
@@ -96,28 +96,28 @@ final readonly class PageRenderer
             return $export();
         }
 
-        $cached = Chunked::get($this->index->store(), $key);
+        $cached = Chunked::get($this->rubric->store(), $key);
 
         if (is_string($cached)) {
             return $cached;
         }
 
         $markdown = $export();
-        Chunked::put($this->index->store(), $key, $markdown, now()->addWeek());
+        Chunked::put($this->rubric->store(), $key, $markdown, now()->addWeek());
 
         return $markdown;
     }
 
     private function linkVersion(Project $project, ?Version $version): ?string
     {
-        return $version !== null && ! $this->index->versions($project)->isLatest($version) ? $version->label : null;
+        return $version !== null && ! $this->rubric->versions($project)->isLatest($version) ? $version->label : null;
     }
 
     /**
      * Where one page's HTML or Markdown is cached: under the fingerprint of
      * its version's docs, as manifests are (a delivered revision, or a
-     * folder's files), and under the generation `index:cache` and
-     * `index:clear` replace. A page's HTML also under the reader's locale,
+     * folder's files), and under the generation `rubric:cache` and
+     * `rubric:clear` replace. A page's HTML also under the reader's locale,
      * since kit views translate callout titles, props tables and the static
      * preview label while it renders; Markdown translates nothing. Null in
      * local development, which renders every request.
@@ -126,18 +126,18 @@ final readonly class PageRenderer
     {
         $source = $examples->source;
 
-        if (! $source instanceof BundleSource && ! ($source instanceof PathSource && ! $this->index->isLocal())) {
+        if (! $source instanceof BundleSource && ! ($source instanceof PathSource && ! $this->rubric->isLocal())) {
             return null;
         }
 
-        $generation = $this->index->store()->get(Index::PAGE_GENERATION_KEY);
+        $generation = $this->rubric->store()->get(Rubric::PAGE_GENERATION_KEY);
 
-        return 'index:'.$kind.':'.hash('xxh128', implode('|', [
+        return 'rubric:'.$kind.':'.hash('xxh128', implode('|', [
             is_string($generation) ? $generation : '',
             $project->handle,
             // A folder's root too, so a release deployed to its own folder renders afresh.
             $source instanceof PathSource ? $source->root : '',
-            $this->index->fingerprint($project, $version),
+            $this->rubric->fingerprint($project, $version),
             $project->kit,
             $project->trusted ? 'trusted' : 'untrusted',
             $examples->mode->name,

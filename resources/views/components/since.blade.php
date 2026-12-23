@@ -1,3 +1,3 @@
 @props(['version'])
 
-<x-index::badge {{ $attributes->merge(['data-index-since' => $version]) }}>{{ __('index::index.since', ['version' => $version]) }}</x-index::badge>
+<x-rubric::badge {{ $attributes->merge(['data-rubric-since' => $version]) }}>{{ __('rubric::rubric.since', ['version' => $version]) }}</x-rubric::badge>

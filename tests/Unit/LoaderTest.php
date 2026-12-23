@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-use Onelegdev\Index\Content\InvalidContent;
-use Onelegdev\Index\Content\Loader;
-use Onelegdev\Index\Content\Manifest;
-use Onelegdev\Index\Content\NavigationGroup;
-use Onelegdev\Index\Content\NavigationItem;
-use Onelegdev\Index\Content\NavigationTab;
-use Onelegdev\Index\Content\Page;
-use Onelegdev\Index\Sources\PathSource;
-use Onelegdev\Index\Tests\TestCase;
+use Onelegdev\Rubric\Content\InvalidContent;
+use Onelegdev\Rubric\Content\Loader;
+use Onelegdev\Rubric\Content\Manifest;
+use Onelegdev\Rubric\Content\NavigationGroup;
+use Onelegdev\Rubric\Content\NavigationItem;
+use Onelegdev\Rubric\Content\NavigationTab;
+use Onelegdev\Rubric\Content\Page;
+use Onelegdev\Rubric\Sources\PathSource;
+use Onelegdev\Rubric\Tests\TestCase;
 
 function load(string $fixture): Manifest
 {

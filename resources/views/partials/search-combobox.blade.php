@@ -42,7 +42,7 @@
         shortcut leaves editors and keys a component has already handled alone.
     --}}
     x-on:keydown.window="shortcut($event)"
-    x-on:index-search.window="open()"
+    x-on:rubric-search.window="open()"
 >
     <div class="flex items-center gap-3 border-b border-zinc-200 px-4 dark:border-zinc-700/75">
         <svg class="size-4 shrink-0 text-zinc-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="m13 13 4 4" stroke-linecap="round" /></svg>
@@ -53,13 +53,13 @@
             x-on:keydown.down.prevent="move(1)"
             x-on:keydown.up.prevent="move(-1)"
             x-on:keydown.enter.prevent="go()"
-            placeholder="{{ __('index::index.search.placeholder') }}"
-            aria-label="{{ __('index::index.search.label', ['project' => $project->title]) }}"
+            placeholder="{{ __('rubric::rubric.search.placeholder') }}"
+            aria-label="{{ __('rubric::rubric.search.label', ['project' => $project->title]) }}"
             role="combobox"
             aria-autocomplete="list"
-            aria-controls="index-search-results"
+            aria-controls="rubric-search-results"
             aria-expanded="{{ $results !== [] ? 'true' : 'false' }}"
-            @if ($results !== []) aria-activedescendant="index-search-result-0" @endif
+            @if ($results !== []) aria-activedescendant="rubric-search-result-0" @endif
             autocomplete="off"
             spellcheck="false"
             class="h-12 w-full bg-transparent text-sm text-zinc-950 outline-none placeholder:text-zinc-400 dark:text-white [&::-webkit-search-cancel-button]:hidden"
@@ -68,15 +68,15 @@
     </div>
 
     <ul
-        id="index-search-results"
+        id="rubric-search-results"
         role="listbox"
-        aria-label="{{ __('index::index.search.label', ['project' => $project->title]) }}"
+        aria-label="{{ __('rubric::rubric.search.label', ['project' => $project->title]) }}"
         @class(['max-h-[60vh] overflow-y-auto p-2', 'hidden' => $results === []])
     >
         @foreach ($results as $i => $result)
             <li role="none" wire:key="{{ $result->url }}">
                 <a
-                    id="index-search-result-{{ $i }}"
+                    id="rubric-search-result-{{ $i }}"
                     href="{{ $result->url }}"
                     role="option"
                     aria-selected="{{ $i === 0 ? 'true' : 'false' }}"
@@ -84,7 +84,7 @@
                     wire:navigate
                     x-on:click="close()"
                     x-on:mouseenter="select({{ $i }})"
-                    data-index-search-result
+                    data-rubric-search-result
                     class="block rounded-md px-3 py-2 aria-selected:bg-zinc-100 dark:aria-selected:bg-white/5"
                 >
                     <span class="block text-sm font-medium text-zinc-950 dark:text-white">
@@ -99,13 +99,13 @@
     </ul>
 
     {{-- Always in the dialog, so screen readers announce what each query found. --}}
-    <div role="status" data-index-search-status>
+    <div role="status" data-rubric-search-status>
         @if ($results !== [])
-            <span class="sr-only">{{ trans_choice('index::index.search.results', count($results), ['count' => count($results)]) }}</span>
+            <span class="sr-only">{{ trans_choice('rubric::rubric.search.results', count($results), ['count' => count($results)]) }}</span>
         @elseif ($retryAfter !== null)
-            <p class="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ trans_choice('index::index.search.throttled', $retryAfter, ['seconds' => $retryAfter]) }}</p>
+            <p class="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ trans_choice('rubric::rubric.search.throttled', $retryAfter, ['seconds' => $retryAfter]) }}</p>
         @elseif (mb_strlen(trim($query)) >= 2)
-            <p class="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('index::index.search.empty', ['query' => trim($query)]) }}</p>
+            <p class="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('rubric::rubric.search.empty', ['query' => trim($query)]) }}</p>
         @endif
     </div>
 </div>

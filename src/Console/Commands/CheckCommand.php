@@ -2,35 +2,35 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Console\Commands;
+namespace Onelegdev\Rubric\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Str;
 use Illuminate\View\ViewException;
-use Onelegdev\Index\Content\Loader;
-use Onelegdev\Index\Content\Manifest;
-use Onelegdev\Index\Content\Page;
-use Onelegdev\Index\Content\PageRenderer;
-use Onelegdev\Index\Examples\ExampleMode;
-use Onelegdev\Index\Examples\ExampleResolver;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Kits\KitResolver;
-use Onelegdev\Index\Markdown\Renderer;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Search\SearchDriver;
-use Onelegdev\Index\Versions\Installed;
-use Onelegdev\Index\Versions\Version;
-use Onelegdev\Index\Versions\VersionSet;
+use Onelegdev\Rubric\Content\Loader;
+use Onelegdev\Rubric\Content\Manifest;
+use Onelegdev\Rubric\Content\Page;
+use Onelegdev\Rubric\Content\PageRenderer;
+use Onelegdev\Rubric\Examples\ExampleMode;
+use Onelegdev\Rubric\Examples\ExampleResolver;
+use Onelegdev\Rubric\Kits\KitResolver;
+use Onelegdev\Rubric\Markdown\Renderer;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Search\SearchDriver;
+use Onelegdev\Rubric\Versions\Installed;
+use Onelegdev\Rubric\Versions\Version;
+use Onelegdev\Rubric\Versions\VersionSet;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
-#[AsCommand(name: 'index:check')]
+#[AsCommand(name: 'rubric:check')]
 final class CheckCommand extends Command
 {
-    protected $signature = 'index:check
+    protected $signature = 'rubric:check
         {project? : Check one project instead of all of them}';
 
     protected $description = 'Render every page and example and follow every internal link, failing on anything broken';
@@ -44,12 +44,12 @@ final class CheckCommand extends Command
     /** @var array<string, Manifest|null> */
     private array $manifests = [];
 
-    public function handle(Index $index, PageRenderer $pages, ExampleResolver $examples, Renderer $renderer, KitResolver $kits): int
+    public function handle(Rubric $rubric, PageRenderer $pages, ExampleResolver $examples, Renderer $renderer, KitResolver $kits): int
     {
         try {
             $projects = $this->argument('project') !== null
-                ? [$index->project((string) $this->argument('project'))]
-                : array_values($index->projects());
+                ? [$rubric->project((string) $this->argument('project'))]
+                : array_values($rubric->projects());
         } catch (Throwable $e) {
             $this->components->error($e->getMessage());
 
@@ -59,7 +59,7 @@ final class CheckCommand extends Command
         $this->checkSettings();
 
         if ($this->argument('project') === null) {
-            foreach ($index->invalidProjects() as $invalid) {
+            foreach ($rubric->invalidProjects() as $invalid) {
                 $this->errors[] = "[{$invalid->handle}] {$invalid->getMessage()}";
             }
         }
@@ -69,7 +69,7 @@ final class CheckCommand extends Command
         foreach ($projects as $project) {
             try {
                 $kits->ensureExists($project->kit);
-                $versions = $index->versions($project);
+                $versions = $rubric->versions($project);
             } catch (Throwable $e) {
                 $this->errors[] = "[{$project->handle}] {$e->getMessage()}";
 
@@ -79,7 +79,7 @@ final class CheckCommand extends Command
             $this->checkProject($examples, $project, $versions);
 
             foreach ($versions->isVersioned() ? $versions->all() : [null] as $version) {
-                $checked += $this->checkVersion($index, $pages, $examples, $renderer, $project, $version);
+                $checked += $this->checkVersion($rubric, $pages, $examples, $renderer, $project, $version);
             }
         }
 
@@ -113,26 +113,26 @@ final class CheckCommand extends Command
     private function checkSettings(): void
     {
         $config = $this->laravel->make('config');
-        $settings = $config->get('index');
+        $settings = $config->get('rubric');
         $known = ['projects' => null, 'storage' => ['disk', 'path', 'max_bundle_size'], 'cache' => ['store'], 'webhook' => ['secret', 'path'], 'queue' => ['connection', 'queue'], 'search' => ['driver']];
 
         foreach (is_array($settings) ? $settings : [] as $key => $value) {
             if (! array_key_exists($key, $known)) {
-                $this->errors[] = "[config] Unknown key [index.{$key}]. Known keys: ".implode(', ', array_keys($known)).'.';
+                $this->errors[] = "[config] Unknown key [rubric.{$key}]. Known keys: ".implode(', ', array_keys($known)).'.';
             } elseif ($known[$key] !== null) {
                 foreach (is_array($value) ? array_keys($value) : [] as $option) {
                     if (! in_array($option, $known[$key], true)) {
-                        $this->errors[] = "[config] Unknown key [index.{$key}.{$option}]. Known keys: ".implode(', ', $known[$key]).'.';
+                        $this->errors[] = "[config] Unknown key [rubric.{$key}.{$option}]. Known keys: ".implode(', ', $known[$key]).'.';
                     }
                 }
             }
         }
 
         $defined = function (string $key, string $where) use ($config): void {
-            $name = $config->get("index.{$key}");
+            $name = $config->get("rubric.{$key}");
 
             if ($name !== null && $name !== '' && (! is_string($name) || ! is_array($config->get("{$where}.{$name}")))) {
-                $this->errors[] = '[config] [index.'.$key.'] names ['.(is_scalar($name) ? $name : get_debug_type($name)).'], which is not defined in ['.$where.'].';
+                $this->errors[] = '[config] [rubric.'.$key.'] names ['.(is_scalar($name) ? $name : get_debug_type($name)).'], which is not defined in ['.$where.'].';
             }
         };
 
@@ -141,21 +141,21 @@ final class CheckCommand extends Command
         $defined('queue.connection', 'queue.connections');
 
         foreach (['storage.path', 'webhook.secret', 'webhook.path', 'queue.queue'] as $key) {
-            if (! in_array(get_debug_type($config->get("index.{$key}")), ['null', 'string'], true)) {
-                $this->errors[] = "[config] [index.{$key}] must be a string.";
+            if (! in_array(get_debug_type($config->get("rubric.{$key}")), ['null', 'string'], true)) {
+                $this->errors[] = "[config] [rubric.{$key}] must be a string.";
             }
         }
 
-        $size = $config->get('index.storage.max_bundle_size');
+        $size = $config->get('rubric.storage.max_bundle_size');
 
         if ($size !== null && (filter_var($size, FILTER_VALIDATE_INT) === false || (int) $size < 1)) {
-            $this->errors[] = '[config] [index.storage.max_bundle_size] must be a number of bytes, such as '.(32 * 1024 * 1024).'.';
+            $this->errors[] = '[config] [rubric.storage.max_bundle_size] must be a number of bytes, such as '.(32 * 1024 * 1024).'.';
         }
 
-        $driver = $config->get('index.search.driver');
+        $driver = $config->get('rubric.search.driver');
 
         if ($driver !== null && $driver !== 'local' && (! is_string($driver) || ! is_subclass_of($driver, SearchDriver::class))) {
-            $this->errors[] = '[config] [index.search.driver] must be [local] or the class of a '.SearchDriver::class.'.';
+            $this->errors[] = '[config] [rubric.search.driver] must be [local] or the class of a '.SearchDriver::class.'.';
         }
     }
 
@@ -186,10 +186,10 @@ final class CheckCommand extends Command
         }
     }
 
-    private function checkVersion(Index $index, PageRenderer $pages, ExampleResolver $resolver, Renderer $renderer, Project $project, ?Version $version): int
+    private function checkVersion(Rubric $rubric, PageRenderer $pages, ExampleResolver $resolver, Renderer $renderer, Project $project, ?Version $version): int
     {
         $where = $project->handle.($version === null ? '' : ' '.$version->label);
-        $manifest = $this->manifest($index, $project, $version, $where);
+        $manifest = $this->manifest($rubric, $project, $version, $where);
 
         if ($manifest === null) {
             return 0;
@@ -204,7 +204,7 @@ final class CheckCommand extends Command
         }
 
         foreach ($manifest->pages as $page) {
-            $hiddenBy = $this->hiddenBy($index, $project, $version, $page);
+            $hiddenBy = $this->hiddenBy($rubric, $project, $version, $page);
 
             if ($hiddenBy !== null) {
                 $this->errors[] = "[{$where}] [{$page->file}] is hidden by the app's route [{$hiddenBy}], which matches its URL first.";
@@ -219,7 +219,7 @@ final class CheckCommand extends Command
             }
 
             foreach ($this->links($html) as $link) {
-                if (! $this->resolves($index, $link)) {
+                if (! $this->resolves($rubric, $link)) {
                     $this->errors[] = "[{$where}] [{$page->file}] links to [{$link}], which is not a page.";
                 }
             }
@@ -230,20 +230,20 @@ final class CheckCommand extends Command
             $hasExamples = $examples->all() !== [] || array_filter($manifest->pages, fn (Page $page): bool => $renderer->liveBlocks($page->body()) !== []) !== [];
 
             if ($examples->mode === ExampleMode::Snapshot && $hasExamples && ! $examples->hasSnapshots()) {
-                $this->warnings[] = "[{$where}] is not installed and has no snapshots, so its examples show as source. Run [php artisan index:snapshot {$project->handle} {$version->label}] while it is installed.";
+                $this->warnings[] = "[{$where}] is not installed and has no snapshots, so its examples show as source. Run [php artisan rubric:snapshot {$project->handle} {$version->label}] while it is installed.";
             }
         }
 
         return count($manifest->pages);
     }
 
-    private function manifest(Index $index, Project $project, ?Version $version, string $where): ?Manifest
+    private function manifest(Rubric $rubric, Project $project, ?Version $version, string $where): ?Manifest
     {
         $key = $project->handle.'|'.($version === null ? '' : $version->label);
 
         if (! array_key_exists($key, $this->manifests)) {
             try {
-                $this->manifests[$key] = $index->manifest($project, $version);
+                $this->manifests[$key] = $rubric->manifest($project, $version);
             } catch (Throwable $e) {
                 $this->manifests[$key] = null;
                 $this->errors[] = "[{$where}] {$e->getMessage()}";
@@ -284,14 +284,14 @@ final class CheckCommand extends Command
 
     /**
      * Whether a site path reaches a page: links outside every project are
-     * not Index's to check.
+     * not Rubric's to check.
      */
-    private function resolves(Index $index, string $path): bool
+    private function resolves(Rubric $rubric, string $path): bool
     {
         $path = trim(rawurldecode($path), '/');
         $owner = null;
 
-        foreach ($index->projects() as $project) {
+        foreach ($rubric->projects() as $project) {
             if (($path === $project->prefix || str_starts_with($path, $project->prefix.'/'))
                 && ($owner === null || strlen($project->prefix) > strlen($owner->prefix))) {
                 $owner = $project;
@@ -303,7 +303,7 @@ final class CheckCommand extends Command
         }
 
         $slug = trim(substr($path, strlen($owner->prefix)), '/');
-        $versions = $index->versions($owner);
+        $versions = $rubric->versions($owner);
         $version = null;
 
         if ($versions->isVersioned()) {
@@ -315,7 +315,7 @@ final class CheckCommand extends Command
                 : [$versions->latest(), $slug];
         }
 
-        $manifest = $this->manifest($index, $owner, $version, $owner->handle);
+        $manifest = $this->manifest($rubric, $owner, $version, $owner->handle);
 
         if ($manifest === null) {
             return true;
@@ -329,18 +329,18 @@ final class CheckCommand extends Command
     /**
      * The URI of a route outside the project that answers the page's URL
      * first. The app's own routes come before a project without a domain
-     * (see routes/index.php), so a page can be out of reach.
+     * (see routes/rubric.php), so a page can be out of reach.
      */
-    private function hiddenBy(Index $index, Project $project, ?Version $version, Page $page): ?string
+    private function hiddenBy(Rubric $rubric, Project $project, ?Version $version, Page $page): ?string
     {
         try {
             $route = $this->laravel->make(Router::class)->getRoutes()
-                ->match(Request::create($index->url($project->handle, $page->slug, $version)));
+                ->match(Request::create($rubric->url($project->handle, $page->slug, $version)));
         } catch (HttpException) {
             return null;
         }
 
-        return str_starts_with((string) $route->getName(), "index.{$project->handle}.") ? null : $route->uri();
+        return str_starts_with((string) $route->getName(), "rubric.{$project->handle}.") ? null : $route->uri();
     }
 
     private function message(Throwable $e): string

@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Once;
 use Illuminate\Testing\TestResponse;
-use Onelegdev\Index\Cache\Chunked;
-use Onelegdev\Index\Index;
+use Onelegdev\Rubric\Cache\Chunked;
+use Onelegdev\Rubric\Rubric;
 
 /*
  * Rendered pages of a docs folder are cached under the folder's fingerprint,
@@ -20,7 +20,7 @@ use Onelegdev\Index\Index;
 beforeEach(function () {
     $this->docs = docsFolder([
         'index.md' => "# Home\n\n::: tip\nAlpha.\n:::",
-        'live.md' => "# Live\n\n<x-index::since version=\"1.0\" />\n\n::: tip\nBravo.\n:::",
+        'live.md' => "# Live\n\n<x-rubric::since version=\"1.0\" />\n\n::: tip\nBravo.\n:::",
     ]);
 
     $this->withProjects(['guide' => [
@@ -29,7 +29,7 @@ beforeEach(function () {
 
     // The callout view renders only while a page's Markdown becomes HTML.
     $this->renders = 0;
-    View::composer('index::kits.default.callout', function (): void {
+    View::composer('rubric::kits.default.callout', function (): void {
         $this->renders++;
     });
 
@@ -56,7 +56,7 @@ it('renders a page once until its docs change', function () {
     expect($this->renders)->toBe(2);
 });
 
-it('renders pages again after index:cache or index:clear, since views and kits may have changed', function (string $command) {
+it('renders pages again after rubric:cache or rubric:clear, since views and kits may have changed', function (string $command) {
     ($this->request)('/docs/guide');
 
     $this->artisan($command)->assertSuccessful();
@@ -65,24 +65,24 @@ it('renders pages again after index:cache or index:clear, since views and kits m
     ($this->request)('/docs/guide');
 
     expect($this->renders)->toBe(2);
-})->with(['index:cache', 'index:clear']);
+})->with(['rubric:cache', 'rubric:clear']);
 
 it('renders a page again for another kit or trust, which the docs\' fingerprint doesn\'t show', function () {
-    $this->artisan('index:cache')->assertSuccessful();
+    $this->artisan('rubric:cache')->assertSuccessful();
 
     ($this->request)('/docs/guide')->assertDontSee('data-flux-callout', false);
 
-    config(['index.projects.guide.trusted' => false]);
+    config(['rubric.projects.guide.trusted' => false]);
     ($this->request)('/docs/guide');
 
     expect($this->renders)->toBe(2);
 
-    config(['index.projects.guide.kit' => 'flux']);
+    config(['rubric.projects.guide.kit' => 'flux']);
     ($this->request)('/docs/guide')->assertSee('data-flux-callout', false);
 });
 
 it('caches a page once per locale, since kit views translate callout titles while it renders', function () {
-    Lang::addLines(['index.callouts.tip' => 'Tips'], 'sv', 'index');
+    Lang::addLines(['rubric.callouts.tip' => 'Tips'], 'sv', 'rubric');
 
     ($this->request)('/docs/guide')->assertSee('Tip')->assertDontSee('Tips');
 
@@ -103,7 +103,7 @@ it('renders a version\'s pages again when a newer version takes over, so their l
         'versions' => 'folders',
     ]]);
 
-    $this->artisan('index:cache')->assertSuccessful();
+    $this->artisan('rubric:cache')->assertSuccessful();
 
     ($this->request)('/docs/guide')->assertSee('href="/docs/guide/install"', false);
 
@@ -116,9 +116,9 @@ it('renders a version\'s pages again when a newer version takes over, so their l
 });
 
 it('keeps fingerprints, manifests and pages in the configured cache store', function () {
-    config(['cache.stores.docs' => ['driver' => 'array'], 'index.cache.store' => 'docs']);
+    config(['cache.stores.docs' => ['driver' => 'array'], 'rubric.cache.store' => 'docs']);
 
-    $this->artisan('index:cache')->assertSuccessful();
+    $this->artisan('rubric:cache')->assertSuccessful();
     ($this->request)('/docs/guide');
 
     // Nothing in the default store is needed to serve the cached page.
@@ -126,11 +126,11 @@ it('keeps fingerprints, manifests and pages in the configured cache store', func
     ($this->request)('/docs/guide')->assertSee('Alpha.');
 
     expect($this->renders)->toBe(1)
-        ->and(Cache::store('docs')->get('index:fingerprint:guide'))->toBeArray()
-        ->and(Chunked::get(Cache::store('docs'), 'index:manifest:guide'))->toBeArray()
-        ->and(Cache::store('docs')->get(Index::PAGE_GENERATION_KEY))->toBeString()
-        ->and(Cache::get('index:fingerprint:guide'))->toBeNull()
-        ->and(Chunked::get(Cache::store(), 'index:manifest:guide'))->toBeNull();
+        ->and(Cache::store('docs')->get('rubric:fingerprint:guide'))->toBeArray()
+        ->and(Chunked::get(Cache::store('docs'), 'rubric:manifest:guide'))->toBeArray()
+        ->and(Cache::store('docs')->get(Rubric::PAGE_GENERATION_KEY))->toBeString()
+        ->and(Cache::get('rubric:fingerprint:guide'))->toBeNull()
+        ->and(Chunked::get(Cache::store(), 'rubric:manifest:guide'))->toBeNull();
 });
 
 it('never caches a page where Blade ran', function () {
@@ -170,18 +170,18 @@ describe('Markdown twins and llms-full.txt', function () {
         ($this->request)('/docs/guide/snippet.md')->assertSee("echo 'second'", false);
     });
 
-    it('serves cached pages in llms-full.txt and Markdown twins after index:cache', function () {
-        $this->artisan('index:cache')->assertSuccessful();
+    it('serves cached pages in llms-full.txt and Markdown twins after rubric:cache', function () {
+        $this->artisan('rubric:cache')->assertSuccessful();
 
         ($this->request)('/docs/guide/llms-full.txt')->assertSee("echo 'first'", false);
 
-        // index:cache recorded the fingerprint, so the edit isn't read.
+        // rubric:cache recorded the fingerprint, so the edit isn't read.
         ($this->editSnippet)();
 
         ($this->request)('/docs/guide/llms-full.txt')->assertSee("echo 'first'", false);
         ($this->request)('/docs/guide/snippet.md')->assertSee("echo 'first'", false);
 
-        $this->artisan('index:cache')->assertSuccessful();
+        $this->artisan('rubric:cache')->assertSuccessful();
 
         ($this->request)('/docs/guide/llms-full.txt')->assertSee("echo 'second'", false);
     });

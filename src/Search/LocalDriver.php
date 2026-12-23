@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Search;
+namespace Onelegdev\Rubric\Search;
 
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Versions\Version;
 
 /**
  * Searches the cached index of a version on the server, with no service
@@ -21,7 +21,7 @@ final readonly class LocalDriver implements SearchDriver
 
     public function __construct(
         private Indexer $indexer,
-        private Index $index,
+        private Rubric $rubric,
     ) {}
 
     public function search(Project $project, ?Version $version, string $query, int $limit = 10): array
@@ -46,7 +46,7 @@ final readonly class LocalDriver implements SearchDriver
         usort($results, fn (array $a, array $b): int => [$b[0], $a[1]] <=> [$a[0], $b[1]]);
 
         return array_map(fn (array $result): SearchResult => new SearchResult(
-            url: $this->index->url($project->handle, $result[2]->slug, $version).($result[2]->anchor === null ? '' : '#'.$result[2]->anchor),
+            url: $this->rubric->url($project->handle, $result[2]->slug, $version).($result[2]->anchor === null ? '' : '#'.$result[2]->anchor),
             title: $result[2]->title,
             heading: $result[2]->heading,
             excerpt: self::excerpt($result[2]->text, $terms),

@@ -7,7 +7,7 @@
         :heading="$label"
         expandable
         :expanded="$open"
-        data-index-nav-group
+        data-rubric-nav-group
         x-data
         x-on:livewire:navigated.document="$nextTick(() => { if (! $el.hasAttribute('open') && [...$el.querySelectorAll('a[href]')].some((a) => a.href === location.origin + location.pathname)) $el.querySelector('button')?.click() })"
         :attributes="$attributes"
@@ -15,7 +15,7 @@
         <ul class="contents">
             @if ($href)
                 <li>
-                    <x-index::nav.item :href="$href" :badge="$badge" :current="$current">{{ $title ?? $label }}</x-index::nav.item>
+                    <x-rubric::nav.item :href="$href" :badge="$badge" :current="$current">{{ $title ?? $label }}</x-rubric::nav.item>
                 </li>
             @endif
 

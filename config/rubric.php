@@ -30,9 +30,9 @@ return [
     |     'default' => null,         // the version at unversioned URLs; null: the highest stable
     | ],
     |
-    | Docs that a package's CI publishes with `index:publish` use the disk
+    | Docs that a package's CI publishes with `rubric:publish` use the disk
     | driver, which serves the versions it receives with the options under
-    | 'versions'. Docs that `index:pull` fetches use git, with each version's
+    | 'versions'. Docs that `rubric:pull` fetches use git, with each version's
     | label mapped to a 'ref'. Both are kept on the storage disk below, and
     | can take webhook requests signed with a secret of their own in place
     | of the global one:
@@ -40,7 +40,7 @@ return [
     | 'gadgets' => [
     |     'source' => [
     |         'driver' => 'disk',    // or git, with 'url' and 'path' => 'docs'
-    |         'secret' => env('INDEX_GADGETS_SECRET'),
+    |         'secret' => env('RUBRIC_GADGETS_SECRET'),
     |     ],
     | ],
     |
@@ -62,9 +62,9 @@ return [
     */
 
     'storage' => [
-        'disk' => env('INDEX_DISK', 'local'),
-        'path' => 'index',
-        'max_bundle_size' => env('INDEX_MAX_BUNDLE_SIZE', 32 * 1024 * 1024),
+        'disk' => env('RUBRIC_DISK', 'local'),
+        'path' => 'rubric',
+        'max_bundle_size' => env('RUBRIC_MAX_BUNDLE_SIZE', 32 * 1024 * 1024),
     ],
 
     /*
@@ -74,13 +74,13 @@ return [
     |
     | Manifests, search indexes, delivered bundles and their rendered pages
     | live in this cache store, never next to the docs files, so a bucket
-    | isn't read on every request. `php artisan index:cache` builds them
+    | isn't read on every request. `php artisan rubric:cache` builds them
     | during `optimize`. Null uses the application's default store.
     |
     */
 
     'cache' => [
-        'store' => env('INDEX_CACHE_STORE'),
+        'store' => env('RUBRIC_CACHE_STORE'),
     ],
 
     /*
@@ -88,8 +88,8 @@ return [
     | Webhook
     |--------------------------------------------------------------------------
     |
-    | The webhook accepts bundles from `index:publish`, and push events from
-    | GitHub or a package's CI that queue `index:pull`. It is enabled when a
+    | The webhook accepts bundles from `rubric:publish`, and push events from
+    | GitHub or a package's CI that queue `rubric:pull`. It is enabled when a
     | secret is set, and every request must be signed with it. The package's
     | CI keeps the same secret to sign what it sends. A project's own
     | `source.secret` replaces this one for that project, so one leaked
@@ -98,8 +98,8 @@ return [
     */
 
     'webhook' => [
-        'secret' => env('INDEX_WEBHOOK_SECRET'),
-        'path' => 'index/webhook',
+        'secret' => env('RUBRIC_WEBHOOK_SECRET'),
+        'path' => 'rubric/webhook',
     ],
 
     /*
@@ -115,8 +115,8 @@ return [
     */
 
     'queue' => [
-        'connection' => env('INDEX_QUEUE_CONNECTION'),
-        'queue' => env('INDEX_QUEUE'),
+        'connection' => env('RUBRIC_QUEUE_CONNECTION'),
+        'queue' => env('RUBRIC_QUEUE'),
     ],
 
     /*
@@ -126,7 +126,7 @@ return [
     |
     | The driver that searches each version's index: "local" searches on this
     | server with no service to run, or name a class that implements
-    | Onelegdev\Index\Search\SearchDriver.
+    | Onelegdev\Rubric\Search\SearchDriver.
     |
     */
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Mcp\Tools;
+namespace Onelegdev\Rubric\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Http\Request as HttpRequest;
@@ -12,13 +12,13 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
-use Onelegdev\Index\Http\RateLimits;
-use Onelegdev\Index\Search\SearchDriver;
-use Onelegdev\Index\Search\SearchResult;
+use Onelegdev\Rubric\Http\RateLimits;
+use Onelegdev\Rubric\Search\SearchDriver;
+use Onelegdev\Rubric\Search\SearchResult;
 
 /**
  * Searches one version of a project through the configured driver, as the
- * search dialog does, and counts against the same `index-search` limiter.
+ * search dialog does, and counts against the same `rubric-search` limiter.
  */
 #[Description('Searches the docs for sections that match every word of a query, best match first. Returns each section\'s page, heading, URL and the text around the match. Read a whole page with read-page.')]
 #[IsReadOnly]

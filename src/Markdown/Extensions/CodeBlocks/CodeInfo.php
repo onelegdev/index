@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown\Extensions\CodeBlocks;
+namespace Onelegdev\Rubric\Markdown\Extensions\CodeBlocks;
 
 /**
  * The parsed info string of a fence such as

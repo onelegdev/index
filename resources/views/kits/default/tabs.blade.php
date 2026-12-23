@@ -1,10 +1,10 @@
 @props(['sync' => null])
 
-{{-- Each <x-index::tab> in the slot has registered itself by now. --}}
-@php $panels = app(\Onelegdev\Index\Kits\Tabs::class)->take(); @endphp
+{{-- Each <x-rubric::tab> in the slot has registered itself by now. --}}
+@php $panels = app(\Onelegdev\Rubric\Kits\Tabs::class)->take(); @endphp
 
 <div
-    data-index-tabs
+    data-rubric-tabs
     @if ($sync) data-sync="{{ $sync }}" @endif
     x-data="{
         active: 0,
@@ -12,14 +12,14 @@
         sync: @js($sync),
         select(index) {
             this.active = index;
-            if (this.sync) this.$dispatch('index-tabs', { sync: this.sync, label: this.labels[index] });
+            if (this.sync) this.$dispatch('rubric-tabs', { sync: this.sync, label: this.labels[index] });
         },
         move(step) {
             this.select((this.active + step + this.labels.length) % this.labels.length);
             this.$nextTick(() => this.$refs.tabs.children[this.active].focus());
         },
     }"
-    x-on:index-tabs.window="if (sync && $event.detail.sync === sync && labels.includes($event.detail.label)) active = labels.indexOf($event.detail.label)"
+    x-on:rubric-tabs.window="if (sync && $event.detail.sync === sync && labels.includes($event.detail.label)) active = labels.indexOf($event.detail.label)"
     {{ $attributes->class('my-6') }}
 >
     <div

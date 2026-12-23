@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-use Onelegdev\Index\Delivery\Puller;
-use Onelegdev\Index\Delivery\Signature;
-use Onelegdev\Index\Delivery\VersionLabel;
-use Onelegdev\Index\Sources\Bundle;
-use Onelegdev\Index\Sources\BundleFiles;
-use Onelegdev\Index\Sources\BundleSource;
-use Onelegdev\Index\Sources\BundleTooLargeException;
-use Onelegdev\Index\Sources\PathSource;
-use Onelegdev\Index\Tests\TestCase;
+use Onelegdev\Rubric\Delivery\Puller;
+use Onelegdev\Rubric\Delivery\Signature;
+use Onelegdev\Rubric\Delivery\VersionLabel;
+use Onelegdev\Rubric\Sources\Bundle;
+use Onelegdev\Rubric\Sources\BundleFiles;
+use Onelegdev\Rubric\Sources\BundleSource;
+use Onelegdev\Rubric\Sources\BundleTooLargeException;
+use Onelegdev\Rubric\Sources\PathSource;
+use Onelegdev\Rubric\Tests\TestCase;
 
 it('packs a docs folder into a bundle and back', function () {
     $bundle = Bundle::fromSource(new PathSource(TestCase::fixture('widgets/2.x')), 'widgets', '2.x', ['.snapshots/extra.html' => '<p>Extra</p>']);
@@ -112,7 +112,7 @@ it('unpacks a bundle that fits the size limit', function () {
 
 it('refuses truncated or trailing gzip as not a bundle', function (string $payload) {
     Bundle::decode($payload);
-})->throws(InvalidArgumentException::class, 'is not an Index bundle')->with([
+})->throws(InvalidArgumentException::class, 'is not a Rubric bundle')->with([
     'truncated' => fn () => substr((new Bundle('widgets', '2.x', ['index.md' => '# Home'], 'rev1'))->encode(), 0, -12),
     'empty' => '',
 ]);

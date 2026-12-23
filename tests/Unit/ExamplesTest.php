@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use Onelegdev\Index\Content\InvalidContent;
-use Onelegdev\Index\Examples\Example;
-use Onelegdev\Index\Examples\ExampleMode;
-use Onelegdev\Index\Examples\ExampleRepository;
-use Onelegdev\Index\Examples\Region;
-use Onelegdev\Index\Sources\PathSource;
+use Onelegdev\Rubric\Content\InvalidContent;
+use Onelegdev\Rubric\Examples\Example;
+use Onelegdev\Rubric\Examples\ExampleMode;
+use Onelegdev\Rubric\Examples\ExampleRepository;
+use Onelegdev\Rubric\Examples\Region;
+use Onelegdev\Rubric\Sources\PathSource;
 
 it('extracts a region in any comment syntax and drops the markers', function (string $start, string $end) {
     $file = "<div>\n    {$start}\n    <x-button>Save</x-button>\n    {$end}\n    <x-button>Delete</x-button>\n</div>";
@@ -48,15 +48,15 @@ it('finds examples by name and renders them through the version namespace', func
     $examples = new ExampleRepository(new PathSource(docsFolder([
         'examples/counter.blade.php' => "<?php\nnew class extends Livewire\\Component {};\n?>\n<div></div>",
         'examples/forms/input.blade.php' => '<input>',
-    ])), ExampleMode::Live, 'index-docs');
+    ])), ExampleMode::Live, 'rubric-docs');
 
     expect(array_map(fn (Example $example): string => $example->name, $examples->all()))->toBe(['counter', 'forms/input'])
-        ->and($examples->fragment($examples->find('counter')))->toBe('<livewire:index-docs::counter />')
-        ->and($examples->fragment($examples->find('forms/input')))->toBe("@include('index-docs::forms.input')");
+        ->and($examples->fragment($examples->find('counter')))->toBe('<livewire:rubric-docs::counter />')
+        ->and($examples->fragment($examples->find('forms/input')))->toBe("@include('rubric-docs::forms.input')");
 });
 
 it('rejects example names and snippet paths that leave the docs folder', function (Closure $call, string $message) {
-    $examples = new ExampleRepository(new PathSource(docsFolder(['index.md' => '# Home'])), ExampleMode::Live, 'index-docs');
+    $examples = new ExampleRepository(new PathSource(docsFolder(['index.md' => '# Home'])), ExampleMode::Live, 'rubric-docs');
 
     expect(fn () => $call($examples))->toThrow(InvalidContent::class, $message);
 })->with([

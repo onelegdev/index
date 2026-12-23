@@ -1,5 +1,5 @@
 @if ($type === 'details')
-<x-index::details :title="$title">{{ $content }}</x-index::details>
+<x-rubric::details :title="$title">{{ $content }}</x-rubric::details>
 @else
-<x-index::callout :variant="$type" :title="$title">{{ $content }}</x-index::callout>
+<x-rubric::callout :variant="$type" :title="$title">{{ $content }}</x-rubric::callout>
 @endif

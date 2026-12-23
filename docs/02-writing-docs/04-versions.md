@@ -8,9 +8,9 @@ A project is unversioned until it declares its versions. A folder never becomes 
 
 ## Version folders
 
-Keep each version in a folder of its own and declare them in `config/index.php`:
+Keep each version in a folder of its own and declare them in `config/rubric.php`:
 
-```php title="config/index.php"
+```php title="config/rubric.php"
 'widgets' => [
     'source' => ['driver' => 'path', 'path' => resource_path('docs/widgets')],
     'versions' => [
@@ -38,7 +38,7 @@ A package that keeps its docs in its own repository declares the same thing in t
 versions: folders
 ```
 
-The workbench preview and `index:snapshot` read version folders this way, and `index:publish` sends them all to a docs site in one bundle, as described under [delivering docs](/docs/serving/delivering-docs#version-folders-on-one-branch). `index:pull` takes one version per ref, so a pulled ref can't declare them.
+The workbench preview and `rubric:snapshot` read version folders this way, and `rubric:publish` sends them all to a docs site in one bundle, as described under [delivering docs](/docs/serving/delivering-docs#version-folders-on-one-branch). `rubric:pull` takes one version per ref, so a pulled ref can't declare them.
 
 ### Options
 
@@ -51,7 +51,7 @@ The workbench preview and `index:snapshot` read version folders this way, and `i
 
 ## Labels and order
 
-Labels are whatever you write: branch lines such as `2.x` and `1.3.x`, or tags such as `3.0.0-beta.2`. Index orders them as Composer does, newest first. A label that isn't a version number, such as `main`, is rejected.
+Labels are whatever you write: branch lines such as `2.x` and `1.3.x`, or tags such as `3.0.0-beta.2`. Rubric orders them as Composer does, newest first. A label that isn't a version number, such as `main`, is rejected.
 
 Each version gets a role:
 
@@ -85,7 +85,7 @@ Start with [installation](/docs/widgets/{{version}}/getting-started/installation
 From code, pass the version to the facade:
 
 ```php
-Index::url('widgets', 'getting-started/installation', '1.3.x');
+Rubric::url('widgets', 'getting-started/installation', '1.3.x');
 ```
 
 ## The version menu

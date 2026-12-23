@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Examples;
+namespace Onelegdev\Rubric\Examples;
 
-use Onelegdev\Index\Content\InvalidContent;
-use Onelegdev\Index\Sources\Source;
+use Onelegdev\Rubric\Content\InvalidContent;
+use Onelegdev\Rubric\Sources\Source;
 
 /**
  * The examples, snippets and snapshots of one version of a project.
  *
  * Examples live in the version's `examples/` folder. Live examples are
- * reached through a view and Livewire namespace that Index registers for
+ * reached through a view and Livewire namespace that Rubric registers for
  * the version; snapshots live in its `.snapshots/` folder.
  */
 final readonly class ExampleRepository

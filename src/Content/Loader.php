@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Content;
+namespace Onelegdev\Rubric\Content;
 
 use Illuminate\Support\Str;
 use League\CommonMark\Extension\FrontMatter\Data\SymfonyYamlFrontMatterParser;
 use League\CommonMark\Extension\FrontMatter\Exception\InvalidFrontMatterException;
 use League\CommonMark\Extension\FrontMatter\FrontMatterParser;
 use League\CommonMark\Extension\FrontMatter\Input\MarkdownInputWithFrontMatter;
-use Onelegdev\Index\Sources\Source;
+use Onelegdev\Rubric\Sources\Source;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
@@ -301,7 +301,7 @@ final class Loader
     }
 
     /**
-     * Index pages first, then prefixed entries by number, then the rest by name.
+     * Rubric pages first, then prefixed entries by number, then the rest by name.
      *
      * @return array{int, int, int, string}
      */

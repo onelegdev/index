@@ -1,21 +1,21 @@
 @props(['props' => []])
 
 @php
-    $type = fn (\Onelegdev\Index\Examples\PlaygroundProp $prop): string => match ($prop->type) {
-        \Onelegdev\Index\Examples\PropType::Select => implode(' | ', array_map(fn (string $option): string => "'{$option}'", $prop->options)),
-        \Onelegdev\Index\Examples\PropType::Boolean => 'bool',
-        \Onelegdev\Index\Examples\PropType::Text => 'string',
+    $type = fn (\Onelegdev\Rubric\Examples\PlaygroundProp $prop): string => match ($prop->type) {
+        \Onelegdev\Rubric\Examples\PropType::Select => implode(' | ', array_map(fn (string $option): string => "'{$option}'", $prop->options)),
+        \Onelegdev\Rubric\Examples\PropType::Boolean => 'bool',
+        \Onelegdev\Rubric\Examples\PropType::Text => 'string',
     };
-    $default = fn (\Onelegdev\Index\Examples\PlaygroundProp $prop): string => is_bool($prop->default) ? ($prop->default ? 'true' : 'false') : "'{$prop->default}'";
+    $default = fn (\Onelegdev\Rubric\Examples\PlaygroundProp $prop): string => is_bool($prop->default) ? ($prop->default ? 'true' : 'false') : "'{$prop->default}'";
 @endphp
 
 @if (count($props) > 0)
-    <flux:table data-index-props :attributes="$attributes->class('my-6')">
+    <flux:table data-rubric-props :attributes="$attributes->class('my-6')">
         <flux:table.columns>
-            <flux:table.column>{{ __('index::index.props.prop') }}</flux:table.column>
-            <flux:table.column>{{ __('index::index.props.type') }}</flux:table.column>
-            <flux:table.column>{{ __('index::index.props.default') }}</flux:table.column>
-            <flux:table.column>{{ __('index::index.props.description') }}</flux:table.column>
+            <flux:table.column>{{ __('rubric::rubric.props.prop') }}</flux:table.column>
+            <flux:table.column>{{ __('rubric::rubric.props.type') }}</flux:table.column>
+            <flux:table.column>{{ __('rubric::rubric.props.default') }}</flux:table.column>
+            <flux:table.column>{{ __('rubric::rubric.props.description') }}</flux:table.column>
         </flux:table.columns>
 
         <flux:table.rows>

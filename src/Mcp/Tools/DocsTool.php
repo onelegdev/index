@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Mcp\Tools;
+namespace Onelegdev\Rubric\Mcp\Tools;
 
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Server\Tool;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Versions\Version;
 
 /**
  * What both tools share: the projects and versions the reader may see.
@@ -19,24 +19,24 @@ use Onelegdev\Index\Versions\Version;
 abstract class DocsTool extends Tool
 {
     /**
-     * The projects the `viewIndex` gate lets the reader see in at least one
+     * The projects the `viewRubric` gate lets the reader see in at least one
      * version, keyed by handle.
      *
      * @return array<string, Project>
      */
     protected function visibleProjects(): array
     {
-        $index = $this->index();
+        $rubric = $this->rubric();
 
-        return array_filter($index->projects(), function (Project $project) use ($index): bool {
-            $versions = $index->versions($project);
+        return array_filter($rubric->projects(), function (Project $project) use ($rubric): bool {
+            $versions = $rubric->versions($project);
 
             if (! $versions->isVersioned()) {
-                return $index->allows($project, null);
+                return $rubric->allows($project, null);
             }
 
             foreach ($versions as $version) {
-                if ($index->allows($project, $version)) {
+                if ($rubric->allows($project, $version)) {
                     return true;
                 }
             }
@@ -53,7 +53,7 @@ abstract class DocsTool extends Tool
     {
         $projects = $this->visibleProjects();
         $lines = array_map(function (Project $project): string {
-            $labels = array_map(fn (Version $version): string => $version->label, $this->index()->versions($project)->all());
+            $labels = array_map(fn (Version $version): string => $version->label, $this->rubric()->versions($project)->all());
 
             return "{$project->handle}: {$project->title}".($labels === [] ? '' : ' (versions '.implode(', ', $labels).')');
         }, $projects);
@@ -93,7 +93,7 @@ abstract class DocsTool extends Tool
      */
     protected function version(Project $project, ?string $label): ?Version
     {
-        $versions = $this->index()->versions($project);
+        $versions = $this->rubric()->versions($project);
 
         if ($label === null || $label === '') {
             return $versions->latest();
@@ -108,13 +108,13 @@ abstract class DocsTool extends Tool
     }
 
     /**
-     * Refuses a version the `viewIndex` gate hides.
+     * Refuses a version the `viewRubric` gate hides.
      *
      * @throws AuthorizationException
      */
     protected function authorize(Project $project, ?Version $version): void
     {
-        if (! $this->index()->allows($project, $version)) {
+        if (! $this->rubric()->allows($project, $version)) {
             throw new AuthorizationException("You may not read {$this->label($project, $version)}.");
         }
     }
@@ -128,8 +128,8 @@ abstract class DocsTool extends Tool
      * Resolved on use: Octane keeps the server's tools, while the registry
      * is scoped to one request.
      */
-    protected function index(): Index
+    protected function rubric(): Rubric
     {
-        return app(Index::class);
+        return app(Rubric::class);
     }
 }

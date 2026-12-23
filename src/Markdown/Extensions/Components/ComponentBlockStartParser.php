@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown\Extensions\Components;
+namespace Onelegdev\Rubric\Markdown\Extensions\Components;
 
 use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
 use League\CommonMark\Extension\CommonMark\Parser\Block\HtmlBlockParser;
@@ -13,7 +13,7 @@ use League\CommonMark\Parser\MarkdownParserStateInterface;
 
 /**
  * Opens an HTML block on a line that starts with a component tag. CommonMark
- * doesn't, because `x-index::callout` and `livewire:counter` aren't HTML
+ * doesn't, because `x-rubric::callout` and `livewire:counter` aren't HTML
  * tag names. Like any HTML block, it ends at a blank line.
  */
 final class ComponentBlockStartParser implements BlockStartParserInterface
