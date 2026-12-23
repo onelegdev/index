@@ -1,6 +1,6 @@
 @props(['columns' => [], 'rows' => []])
 
-<div data-index-table {{ $attributes->class('my-6 overflow-x-auto') }}>
+<div data-rubric-table {{ $attributes->class('my-6 overflow-x-auto') }}>
     <table class="my-0! w-full text-left text-sm">
         @if (count($columns) > 0)
             <thead>

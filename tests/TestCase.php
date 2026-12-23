@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Tests;
+namespace Onelegdev\Rubric\Tests;
 
 use Flux\FluxServiceProvider;
 use Illuminate\Support\Facades\Blade;
 use Laravel\Mcp\Server\McpServiceProvider;
 use Livewire\LivewireServiceProvider;
-use Onelegdev\Index\IndexServiceProvider;
+use Onelegdev\Rubric\RubricServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 
 abstract class TestCase extends Orchestra
 {
     /**
-     * Index projects the app is configured with before it boots, for the
+     * Rubric projects the app is configured with before it boots, for the
      * next refreshApplication().
      *
      * @var array<string, array<string, mixed>>
@@ -27,7 +27,7 @@ abstract class TestCase extends Orchestra
             LivewireServiceProvider::class,
             FluxServiceProvider::class,
             McpServiceProvider::class,
-            IndexServiceProvider::class,
+            RubricServiceProvider::class,
         ];
     }
 
@@ -48,21 +48,21 @@ abstract class TestCase extends Orchestra
         $app['config']->set('cache.default', 'array');
 
         if ($this->projectsAtBoot !== []) {
-            $app['config']->set('index.projects', $this->projectsAtBoot);
+            $app['config']->set('rubric.projects', $this->projectsAtBoot);
         }
     }
 
     /**
-     * Configures Index projects and registers their routes, as booting an
+     * Configures Rubric projects and registers their routes, as booting an
      * app with this config would.
      *
      * @param  array<string, array<string, mixed>>  $projects
      */
     public function withProjects(array $projects): static
     {
-        config(['index.projects' => $projects]);
+        config(['rubric.projects' => $projects]);
 
-        require __DIR__.'/../routes/index.php';
+        require __DIR__.'/../routes/rubric.php';
 
         $routes = $this->app['router']->getRoutes();
         $routes->refreshNameLookups();

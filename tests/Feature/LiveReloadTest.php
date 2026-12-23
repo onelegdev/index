@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Livewire\Livewire;
-use Onelegdev\Index\Livewire\LiveReload;
+use Onelegdev\Rubric\Livewire\LiveReload;
 
 beforeEach(function () {
     $this->docs = docsFolder(['index.md' => '# Home', 'guide.md' => '# Guide']);

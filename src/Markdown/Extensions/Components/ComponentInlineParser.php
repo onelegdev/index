@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown\Extensions\Components;
+namespace Onelegdev\Rubric\Markdown\Extensions\Components;
 
 use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
 use League\CommonMark\Parser\Inline\InlineParserInterface;
@@ -11,7 +11,7 @@ use League\CommonMark\Parser\InlineParserContext;
 
 /**
  * Reads a component tag inside a paragraph, such as
- * `<x-index::since version="1.3" />`, as inline HTML.
+ * `<x-rubric::since version="1.3" />`, as inline HTML.
  */
 final class ComponentInlineParser implements InlineParserInterface
 {

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\File;
-use Onelegdev\Index\Sources\PathSource;
-use Onelegdev\Index\Tests\TestCase;
+use Onelegdev\Rubric\Sources\PathSource;
+use Onelegdev\Rubric\Tests\TestCase;
 
 beforeEach(function () {
     $this->docs = docsFolder(['index.md' => '# Home', 'guide/intro.md' => '# Intro']);

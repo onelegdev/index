@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Http\Controllers;
+namespace Onelegdev\Rubric\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Onelegdev\Index\Http\TextResponse;
-use Onelegdev\Index\Index;
+use Onelegdev\Rubric\Http\TextResponse;
+use Onelegdev\Rubric\Rubric;
 
 /**
  * Serves a project's sitemap: the canonical URL of every page readers may
@@ -19,32 +19,32 @@ final class SitemapController
 {
     public function __invoke(Request $request): Response
     {
-        $project = $this->index()->project((string) $request->route('project'));
-        $versions = $this->index()->versions($project);
+        $project = $this->rubric()->project((string) $request->route('project'));
+        $versions = $this->rubric()->versions($project);
         $urls = [];
 
         if (! $versions->isVersioned()) {
-            abort_unless($this->index()->allows($project, null), 403);
+            abort_unless($this->rubric()->allows($project, null), 403);
 
-            foreach ($this->index()->manifest($project)->pages as $page) {
-                $urls[] = $this->index()->url($project->handle, $page->slug);
+            foreach ($this->rubric()->manifest($project)->pages as $page) {
+                $urls[] = $this->rubric()->url($project->handle, $page->slug);
             }
         } else {
             $latest = $versions->latest();
-            $listed = $latest !== null && $this->index()->allows($project, $latest) ? $this->index()->manifest($project, $latest) : null;
+            $listed = $latest !== null && $this->rubric()->allows($project, $latest) ? $this->rubric()->manifest($project, $latest) : null;
 
             foreach ($listed->pages ?? [] as $page) {
-                $urls[] = $this->index()->url($project->handle, $page->slug);
+                $urls[] = $this->rubric()->url($project->handle, $page->slug);
             }
 
             foreach ($versions as $version) {
-                if ($versions->isLatest($version) || ! $versions->status($version)->isIndexable() || ! $this->index()->allows($project, $version)) {
+                if ($versions->isLatest($version) || ! $versions->status($version)->isIndexable() || ! $this->rubric()->allows($project, $version)) {
                     continue;
                 }
 
-                foreach ($this->index()->manifest($project, $version)->pages as $page) {
+                foreach ($this->rubric()->manifest($project, $version)->pages as $page) {
                     if ($listed?->counterpart($page) === null) {
-                        $urls[] = $this->index()->url($project->handle, $page->slug, $version);
+                        $urls[] = $this->rubric()->url($project->handle, $page->slug, $version);
                     }
                 }
             }
@@ -64,8 +64,8 @@ final class SitemapController
      * Resolved on use: a route keeps its controller, and Octane keeps routes
      * for many requests, while the registry is scoped to one request.
      */
-    private function index(): Index
+    private function rubric(): Rubric
     {
-        return app(Index::class);
+        return app(Rubric::class);
     }
 }

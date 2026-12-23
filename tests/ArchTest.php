@@ -11,11 +11,11 @@ arch('it will not use dd(), ddd(), env(), or exit()')
     ->each->not->toBeUsed();
 
 arch('the package source declares strict types')
-    ->expect('Onelegdev\Index')
+    ->expect('Onelegdev\Rubric')
     ->toUseStrictTypes();
 
-arch('Index stores nothing in a database')
-    ->expect('Onelegdev\Index')
+arch('Rubric stores nothing in a database')
+    ->expect('Onelegdev\Rubric')
     ->not->toUse([
         'Illuminate\Database\Eloquent',
         'Illuminate\Database\Schema',
@@ -25,44 +25,44 @@ arch('Index stores nothing in a database')
 
 arch('content and rendering do not depend on the HTTP or Livewire layers')
     ->expect([
-        'Onelegdev\Index\Content',
-        'Onelegdev\Index\Markdown',
-        'Onelegdev\Index\Versions',
-        'Onelegdev\Index\Sources',
+        'Onelegdev\Rubric\Content',
+        'Onelegdev\Rubric\Markdown',
+        'Onelegdev\Rubric\Versions',
+        'Onelegdev\Rubric\Sources',
     ])
     ->not->toUse([
-        'Onelegdev\Index\Http',
-        'Onelegdev\Index\Livewire',
+        'Onelegdev\Rubric\Http',
+        'Onelegdev\Rubric\Livewire',
         'Livewire',
     ]);
 
 arch('version handling is pure')
-    ->expect('Onelegdev\Index\Versions')
+    ->expect('Onelegdev\Rubric\Versions')
     ->not->toUse([
         'Illuminate\Support\Facades',
         'Illuminate\Http',
     ]);
 
 arch('commands are Artisan commands')
-    ->expect('Onelegdev\Index\Console\Commands')
+    ->expect('Onelegdev\Rubric\Console\Commands')
     ->toExtend('Illuminate\Console\Command')
     ->toHaveSuffix('Command');
 
 arch('controllers are named as controllers')
-    ->expect('Onelegdev\Index\Http\Controllers')
+    ->expect('Onelegdev\Rubric\Http\Controllers')
     ->toHaveSuffix('Controller');
 
 arch('Livewire classes are Livewire components')
-    ->expect('Onelegdev\Index\Livewire')
+    ->expect('Onelegdev\Rubric\Livewire')
     ->toExtend('Livewire\Component');
 
 arch('the registry does not depend on what reads from it')
-    ->expect('Onelegdev\Index\Index')
+    ->expect('Onelegdev\Rubric\Rubric')
     ->not->toUse([
-        'Onelegdev\Index\Content\PageRenderer',
-        'Onelegdev\Index\Examples\ExampleResolver',
-        'Onelegdev\Index\Markdown',
-        'Onelegdev\Index\Kits',
-        'Onelegdev\Index\Search',
+        'Onelegdev\Rubric\Content\PageRenderer',
+        'Onelegdev\Rubric\Examples\ExampleResolver',
+        'Onelegdev\Rubric\Markdown',
+        'Onelegdev\Rubric\Kits',
+        'Onelegdev\Rubric\Search',
         'Livewire',
     ]);

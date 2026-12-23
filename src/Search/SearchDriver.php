@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Search;
+namespace Onelegdev\Rubric\Search;
 
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Versions\Version;
 
 /**
- * Finds sections of one version of a project. Set `index.search.driver`
+ * Finds sections of one version of a project. Set `rubric.search.driver`
  * to `local` or to the class of your own driver.
  */
 interface SearchDriver

@@ -6,7 +6,7 @@ description: Let readers change a component's props and see the result.
 
 A playground renders one of your Blade components with controls for the props you declare. Readers change values, never code: every value is checked against its declaration before the component renders.
 
-<x-index::playground file="callout" />
+<x-rubric::playground file="callout" />
 
 Use a playground when a component has options worth trying. To show one particular use of it, write a [live example](/docs/writing-docs/live-code#live-examples) instead. Playgrounds need a [trusted project](/docs/getting-started/configuration#trust).
 
@@ -35,7 +35,7 @@ props:
 Then place it on a line of its own:
 
 ```markdown
-<x-index::playground file="button" />
+<x-rubric::playground file="button" />
 ```
 
 `component` is named as you write it in a tag, without `x-`. A prop named `slot` fills the component's slot.
@@ -46,7 +46,7 @@ Then place it on a line of its own:
 | `boolean` | A switch | `default` (`false` when left out) |
 | `text` | A short text field | `default`, `max` (100 when left out, at most 1000) |
 
-Every prop can also have a `description`, shown in the props table below the playground. `index:check` fails on a declaration with an unknown key, a missing type or a default that isn't allowed.
+Every prop can also have a `description`, shown in the props table below the playground. `rubric:check` fails on a declaration with an unknown key, a missing type or a default that isn't allowed.
 
 ## Safety
 

@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Blade;
-use Onelegdev\Index\Content\Navigation;
-use Onelegdev\Index\Content\NavigationGroup;
-use Onelegdev\Index\Content\NavigationItem;
-use Onelegdev\Index\Content\NavigationTab;
-use Onelegdev\Index\Kits\FileTree;
-use Onelegdev\Index\Markdown\Renderer;
-use Onelegdev\Index\Tests\TestCase;
+use Onelegdev\Rubric\Content\Navigation;
+use Onelegdev\Rubric\Content\NavigationGroup;
+use Onelegdev\Rubric\Content\NavigationItem;
+use Onelegdev\Rubric\Content\NavigationTab;
+use Onelegdev\Rubric\Kits\FileTree;
+use Onelegdev\Rubric\Markdown\Renderer;
+use Onelegdev\Rubric\Tests\TestCase;
 
 it('shows breadcrumbs above a page in a group', function () {
     $this->withProjects(['widgets' => [
@@ -20,10 +20,10 @@ it('shows breadcrumbs above a page in a group', function () {
 
     $html = $this->get('/docs/widgets/getting-started/installation')->assertOk()->getContent();
 
-    expect($html)->toContain('data-index-breadcrumbs')
+    expect($html)->toContain('data-rubric-breadcrumbs')
         ->toMatch('#<span>Getting started</span>.*<span aria-current="page"[^>]*>Installation</span>#s');
 
-    expect($this->get('/docs/widgets')->assertOk()->getContent())->not->toContain('data-index-breadcrumbs');
+    expect($this->get('/docs/widgets')->assertOk()->getContent())->not->toContain('data-rubric-breadcrumbs');
 });
 
 it('traces a page through its tab and groups', function () {
@@ -48,38 +48,38 @@ it('traces a page through its tab and groups', function () {
 
 it('renders tabs with Markdown in their panels', function () {
     $html = app(Renderer::class)->render(<<<'MD'
-    <x-index::tabs>
-    <x-index::tab label="Composer">
+    <x-rubric::tabs>
+    <x-rubric::tab label="Composer">
 
     Run **composer**.
 
-    </x-index::tab>
-    <x-index::tab label="Manual">
+    </x-rubric::tab>
+    <x-rubric::tab label="Manual">
 
     Copy the files.
 
-    </x-index::tab>
-    </x-index::tabs>
+    </x-rubric::tab>
+    </x-rubric::tabs>
     MD)->html;
 
     expect($html)
         ->toMatch('#role="tab"[^>]*aria-selected="true"[^>]*>Composer</button>#s')
         ->toMatch('#role="tab"[^>]*aria-selected="false"[^>]*>Manual</button>#s')
-        ->toContain('data-index-tab="Composer"', 'x-show="active === 0"', 'data-index-tab="Manual"', 'x-show="active === 1"', '<strong>composer</strong>')
+        ->toContain('data-rubric-tab="Composer"', 'x-show="active === 0"', 'data-rubric-tab="Manual"', 'x-show="active === 1"', '<strong>composer</strong>')
         ->and(substr_count($html, 'x-cloak'))->toBe(1);
 });
 
 it('keeps the panels of nested tabs apart', function () {
     $html = Blade::render(<<<'BLADE'
-    <x-index::tabs>
-        <x-index::tab label="Outer A">
-            <x-index::tabs>
-                <x-index::tab label="Inner 1">one</x-index::tab>
-                <x-index::tab label="Inner 2">two</x-index::tab>
-            </x-index::tabs>
-        </x-index::tab>
-        <x-index::tab label="Outer B">b</x-index::tab>
-    </x-index::tabs>
+    <x-rubric::tabs>
+        <x-rubric::tab label="Outer A">
+            <x-rubric::tabs>
+                <x-rubric::tab label="Inner 1">one</x-rubric::tab>
+                <x-rubric::tab label="Inner 2">two</x-rubric::tab>
+            </x-rubric::tabs>
+        </x-rubric::tab>
+        <x-rubric::tab label="Outer B">b</x-rubric::tab>
+    </x-rubric::tabs>
     BLADE);
 
     preg_match_all('#role="tablist".*?</div>#s', $html, $lists);
@@ -91,30 +91,30 @@ it('keeps the panels of nested tabs apart', function () {
 
 it('syncs the reader’s choice across code groups', function () {
     $html = app(Renderer::class)->render(<<<'MD'
-    <x-index::code-group>
-    <x-index::tab label="npm">
+    <x-rubric::code-group>
+    <x-rubric::tab label="npm">
 
     ```bash
     npm install
     ```
 
-    </x-index::tab>
-    <x-index::tab label="pnpm">
+    </x-rubric::tab>
+    <x-rubric::tab label="pnpm">
 
     ```bash
     pnpm install
     ```
 
-    </x-index::tab>
-    </x-index::code-group>
+    </x-rubric::tab>
+    </x-rubric::code-group>
     MD)->html;
 
-    expect($html)->toContain('data-index-code-group', 'data-sync="code-group"', 'x-on:index-tabs.window', '>npm</button>', '>pnpm</button>', 'data-language="bash"');
+    expect($html)->toContain('data-rubric-code-group', 'data-sync="code-group"', 'x-on:rubric-tabs.window', '>npm</button>', '>pnpm</button>', 'data-language="bash"');
 });
 
 it('reads a file tree from a nested list', function () {
     $html = app(Renderer::class)->render(<<<'MD'
-    <x-index::file-tree>
+    <x-rubric::file-tree>
 
     - docs/
       - **index.md** the home page
@@ -122,7 +122,7 @@ it('reads a file tree from a nested list', function () {
         - install.md
     - README.md
 
-    </x-index::file-tree>
+    </x-rubric::file-tree>
     MD)->html;
 
     expect(FileTree::parse("<ul>\n<li>docs/\n<ul>\n<li><strong>index.md</strong> the home page</li>\n<li>01-guides\n<ul><li>install.md</li></ul></li>\n</ul>\n</li>\n<li>README.md</li>\n</ul>"))->toBe([
@@ -135,12 +135,12 @@ it('reads a file tree from a nested list', function () {
         ['name' => 'README.md', 'directory' => false, 'comment' => '', 'highlighted' => false, 'children' => []],
     ])
         ->and(FileTree::parse('<p>No list</p>'))->toBe([])
-        ->and($html)->toContain('data-index-file-tree', '<li data-directory>', '<li data-highlighted>', 'the home page')
+        ->and($html)->toContain('data-rubric-file-tree', '<li data-directory>', '<li data-highlighted>', 'the home page')
         ->not->toContain('<strong>index.md</strong>');
 });
 
 it('numbers the steps of an ordered list', function () {
-    $html = app(Renderer::class)->render("<x-index::steps>\n\n1. Install\n2. Configure\n\n</x-index::steps>")->html;
+    $html = app(Renderer::class)->render("<x-rubric::steps>\n\n1. Install\n2. Configure\n\n</x-rubric::steps>")->html;
 
-    expect($html)->toContain('data-index-steps')->toMatch('#<ol>\s*<li>Install</li>#');
+    expect($html)->toContain('data-rubric-steps')->toMatch('#<ol>\s*<li>Install</li>#');
 });

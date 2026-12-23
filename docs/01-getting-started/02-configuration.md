@@ -1,16 +1,16 @@
 ---
-description: Projects, routes and layouts in config/index.php.
+description: Projects, routes and layouts in config/rubric.php.
 ---
 
 # Configuration
 
-This page is a reference for `config/index.php`. To set up your first project, follow [installation](/docs/getting-started/installation) instead.
+This page is a reference for `config/rubric.php`. To set up your first project, follow [installation](/docs/getting-started/installation) instead.
 
 ## Projects
 
 Each entry under `projects` is one documented project with its own routes, layout and docs folder. Only `source` is required, so start with this and add keys when you need them:
 
-```php title="config/index.php"
+```php title="config/rubric.php"
 'widgets' => [
     'title' => 'Widgets',
     'prefix' => 'docs/widgets',
@@ -20,7 +20,7 @@ Each entry under `projects` is one documented project with its own routes, layou
 
 These are all the keys, with their defaults:
 
-```php title="config/index.php"
+```php title="config/rubric.php"
 'widgets' => [
     'title' => 'Widgets',
     'domain' => null,
@@ -65,37 +65,37 @@ These are all the keys, with their defaults:
 
 Every key is checked. A misspelled key, such as `trust` for `trusted`, a `source` key its driver doesn't use, such as `secret` on a `path` source, or a value of the wrong type, such as `'middleware' => 'auth'` or `'trusted' => 'no'`, makes the project's config unreadable rather than being ignored. Empty strings read as unset, as an unset environment variable leaves them.
 
-A project whose config can't be read, such as one with an unknown `driver` or a `git` source without a `url`, doesn't take the rest of the app down. Its URLs answer with the error as a server error, and `Index::url()` and `Index::project()` throw it. `index:check` and `index:cache` fail on it, so `php artisan optimize` stops the deploy before the mistake reaches production. Every other project keeps working.
+A project whose config can't be read, such as one with an unknown `driver` or a `git` source without a `url`, doesn't take the rest of the app down. Its URLs answer with the error as a server error, and `Rubric::url()` and `Rubric::project()` throw it. `rubric:check` and `rubric:cache` fail on it, so `php artisan optimize` stops the deploy before the mistake reaches production. Every other project keeps working.
 
 ## Routes
 
-Every project gets one route group, named `index.{project}.*`, so `php artisan route:cache` works. Use `prefix`, `domain` or both to place it, for example on a subdomain:
+Every project gets one route group, named `rubric.{project}.*`, so `php artisan route:cache` works. Use `prefix`, `domain` or both to place it, for example on a subdomain:
 
 ```php
 'domain' => 'docs.example.com',
 'prefix' => '',
 ```
 
-Your app's own routes come first. A project without a `domain` never takes a URL that one of your routes answers, even with `'prefix' => ''` at the site root, so `/pricing` stays yours. `index:check` fails on a page that one of your routes hides. A project with a `domain` answers on that domain before your routes do. When prefixes nest, such as `docs` and `docs/widgets`, each URL goes to the project with the longer prefix.
+Your app's own routes come first. A project without a `domain` never takes a URL that one of your routes answers, even with `'prefix' => ''` at the site root, so `/pricing` stays yours. `rubric:check` fails on a page that one of your routes hides. A project with a `domain` answers on that domain before your routes do. When prefixes nest, such as `docs` and `docs/widgets`, each URL goes to the project with the longer prefix.
 
 Link to a page from anywhere in your app with the facade:
 
 ```php
-use Onelegdev\Index\Facades\Index;
+use Onelegdev\Rubric\Facades\Rubric;
 
-Index::url('widgets', 'getting-started/installation');
-Index::url('widgets', 'getting-started/installation', '1.3.x');
+Rubric::url('widgets', 'getting-started/installation');
+Rubric::url('widgets', 'getting-started/installation', '1.3.x');
 ```
 
 ## Layout
 
 Set `layout` to the name of a view. We recommend [a layout made for docs](/docs/getting-started/installation#create-the-layout), such as `'layouts::docs'`, which is the file `resources/views/layouts/docs.blade.php`.
 
-With `layout` left as `null`, Index uses the first of these that exists:
+With `layout` left as `null`, Rubric uses the first of these that exists:
 
 1. `layouts::app`, in `resources/views/layouts/app.blade.php`
 2. `components.layouts.app`, in `resources/views/components/layouts/app.blade.php`
-3. `index::layouts.standalone`, Index's own layout with a prebuilt stylesheet
+3. `rubric::layouts.standalone`, Rubric's own layout with a prebuilt stylesheet
 
 Name the standalone layout yourself to use it in an app that has one of the others.
 
@@ -111,7 +111,7 @@ The layout receives these variables:
 
 A layout that wraps another one must pass them on, as in `<x-layouts::base :title="$title ?? null">`.
 
-The sidebar and the table of contents stick to the window 3.5rem from the top. If your layout has a sticky header of another height, set `--index-offset` to it, for example with the class `[--index-offset:5rem]` on `<body>`.
+The sidebar and the table of contents stick to the window 3.5rem from the top. If your layout has a sticky header of another height, set `--rubric-offset` to it, for example with the class `[--rubric-offset:5rem]` on `<body>`.
 
 ## Trust
 
@@ -132,18 +132,18 @@ Projects with the `path` driver are trusted unless they set `trusted` to `false`
 
 Docs are public by default. To require a signed-in user for a whole project, add `auth` to its middleware:
 
-```php title="config/index.php"
+```php title="config/rubric.php"
 'middleware' => ['web', 'auth'],
 ```
 
-To decide per reader, project or version, define a `viewIndex` gate. We recommend it for anything private: middleware runs when a reader opens a page, while Index also asks the gate on every search, every playground change and every call to the [MCP server](/docs/serving/agents-and-seo#mcp-server), which runs none of the project's middleware. The gate receives the project and the version being read, which is `null` for an unversioned project:
+To decide per reader, project or version, define a `viewRubric` gate. We recommend it for anything private: middleware runs when a reader opens a page, while Rubric also asks the gate on every search, every playground change and every call to the [MCP server](/docs/serving/agents-and-seo#mcp-server), which runs none of the project's middleware. The gate receives the project and the version being read, which is `null` for an unversioned project:
 
 ```php title="app/Providers/AppServiceProvider.php"
 use Illuminate\Support\Facades\Gate;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Versions\Version;
 
-Gate::define('viewIndex', function (?User $user, Project $project, ?Version $version) {
+Gate::define('viewRubric', function (?User $user, Project $project, ?Version $version) {
     return $version?->isPreRelease() !== true || $user?->isStaff();
 });
 ```
@@ -154,12 +154,12 @@ Make the `$user` parameter nullable, or guests are always denied. Versions the g
 
 Pages, Markdown pages, `llms.txt` and sitemaps run the project's `middleware`, so throttle them as you would any route of your app, for example with `'middleware' => ['web', 'throttle:docs']`. Many AI agents fetch pages through a few shared addresses, so give them a generous limit.
 
-Two endpoints run none of that middleware, so Index limits them itself with named rate limiters:
+Two endpoints run none of that middleware, so Rubric limits them itself with named rate limiters:
 
 | Limiter | Default | Counts |
 |---|---|---|
-| `index-search` | 120 a minute | Searches from the dialog, per signed-in user or, for guests, per IP address. A reader over the limit sees a message instead of results. |
-| `index-webhook` | 10 a minute | Webhook requests refused before their signature was accepted, per IP address. A sender over the limit gets `429` with `Retry-After`. Signed requests never count. |
+| `rubric-search` | 120 a minute | Searches from the dialog, per signed-in user or, for guests, per IP address. A reader over the limit sees a message instead of results. |
+| `rubric-webhook` | 10 a minute | Webhook requests refused before their signature was accepted, per IP address. A sender over the limit gets `429` with `Retry-After`. Signed requests never count. |
 
 Define a limiter with the same name to change it:
 
@@ -168,50 +168,50 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 
-RateLimiter::for('index-search', function (Request $request) {
+RateLimiter::for('rubric-search', function (Request $request) {
     return Limit::perMinute(300)->by($request->user()?->id ?: $request->ip());
 });
 ```
 
 ## Other settings
 
-The rest of `config/index.php` applies to every project:
+The rest of `config/rubric.php` applies to every project:
 
 | Key | Environment | Default | What it does |
 |---|---|---|---|
-| `storage.disk` | `INDEX_DISK` | `local` | The disk that keeps docs delivered by `index:publish` and `index:pull` |
+| `storage.disk` | `RUBRIC_DISK` | `local` | The disk that keeps docs delivered by `rubric:publish` and `rubric:pull` |
 | `storage.path` | | `index` | The folder on that disk |
-| `storage.max_bundle_size` | `INDEX_MAX_BUNDLE_SIZE` | 32 MiB | The largest bundle the docs site takes or reads, in bytes once unpacked |
-| `cache.store` | `INDEX_CACHE_STORE` | the app's default | The cache store for manifests, search indexes, bundles and rendered pages. Entries larger than 256 KB are split into chunks, so stores with a size limit such as memcached work. Chunks end between characters, so stores that keep text, such as the database, work too |
-| `webhook.secret` | `INDEX_WEBHOOK_SECRET` | none | Enables the webhook and signs requests for every project without a `source.secret` |
-| `webhook.path` | | `index/webhook` | The webhook's URL |
-| `queue.connection` | `INDEX_QUEUE_CONNECTION` | the app's default | The queue connection for pulls that the webhook queues |
-| `queue.queue` | `INDEX_QUEUE` | the connection's default | The queue for those pulls |
+| `storage.max_bundle_size` | `RUBRIC_MAX_BUNDLE_SIZE` | 32 MiB | The largest bundle the docs site takes or reads, in bytes once unpacked |
+| `cache.store` | `RUBRIC_CACHE_STORE` | the app's default | The cache store for manifests, search indexes, bundles and rendered pages. Entries larger than 256 KB are split into chunks, so stores with a size limit such as memcached work. Chunks end between characters, so stores that keep text, such as the database, work too |
+| `webhook.secret` | `RUBRIC_WEBHOOK_SECRET` | none | Enables the webhook and signs requests for every project without a `source.secret` |
+| `webhook.path` | | `rubric/webhook` | The webhook's URL |
+| `queue.connection` | `RUBRIC_QUEUE_CONNECTION` | the app's default | The queue connection for pulls that the webhook queues |
+| `queue.queue` | `RUBRIC_QUEUE` | the connection's default | The queue for those pulls |
 | `search.driver` | | `local` | `local`, or a class that implements `SearchDriver` |
 
 [Delivering docs](/docs/serving/delivering-docs) covers storage and the webhook, and [search](/docs/serving/search) covers the cache and the driver.
 
-`index:check` fails on an unknown key, a value of the wrong type, and a disk, cache store or queue connection that isn't defined in the app's `filesystems`, `cache` or `queue` config. It reads config only, so an unreachable bucket or store doesn't fail it.
+`rubric:check` fails on an unknown key, a value of the wrong type, and a disk, cache store or queue connection that isn't defined in the app's `filesystems`, `cache` or `queue` config. It reads config only, so an unreachable bucket or store doesn't fail it.
 
 ## Publishing resources
 
-Index needs only its config published, which `index:install` does. The rest is optional:
+Rubric needs only its config published, which `rubric:install` does. The rest is optional:
 
 | Tag | Copies | Publish it when |
 |---|---|---|
-| `index-lang` | The translations, to `lang/vendor/index` | You want to translate or reword buttons, banners and labels |
-| `index-assets` | The standalone layout's stylesheet, to `public/vendor/index` | You want the web server to serve it without booting Laravel. Publish it again after each package update |
-| `index-views` | Every view, to `resources/views/vendor/index` | Rarely: published views don't follow package updates. [Override a component](/docs/customizing/kits#override-a-component) instead |
+| `rubric-lang` | The translations, to `lang/vendor/rubric` | You want to translate or reword buttons, banners and labels |
+| `rubric-assets` | The standalone layout's stylesheet, to `public/vendor/rubric` | You want the web server to serve it without booting Laravel. Publish it again after each package update |
+| `rubric-views` | Every view, to `resources/views/vendor/rubric` | Rarely: published views don't follow package updates. [Override a component](/docs/customizing/kits#override-a-component) instead |
 
 ```bash
-php artisan vendor:publish --tag=index-lang
+php artisan vendor:publish --tag=rubric-lang
 ```
 
 ## Checking a server's settings
 
-`php artisan about` has an Index section. It shows the settings above as the server reads them, whether pages are cached (never in the `local` environment), whether the webhook is on, and each project's driver, URL, kit and trust. A project whose config can't be read is marked `INVALID` with its error. Secrets are never shown.
+`php artisan about` has a Rubric section. It shows the settings above as the server reads them, whether pages are cached (never in the `local` environment), whether the webhook is on, and each project's driver, URL, kit and trust. A project whose config can't be read is marked `INVALID` with its error. Secrets are never shown.
 
-The section reads config only, so it answers even when the storage disk or cache store is unreachable. `php artisan index:check` is what reads and checks the docs themselves.
+The section reads config only, so it answers even when the storage disk or cache store is unreachable. `php artisan rubric:check` is what reads and checks the docs themselves.
 
 ```bash
 php artisan about --only=index

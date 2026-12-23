@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Delivery;
+namespace Onelegdev\Rubric\Delivery;
 
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Process\Factory as Process;
 use InvalidArgumentException;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Sources\Bundle;
-use Onelegdev\Index\Sources\BundleStore;
-use Onelegdev\Index\Sources\PathSource;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Sources\Bundle;
+use Onelegdev\Rubric\Sources\BundleStore;
+use Onelegdev\Rubric\Sources\PathSource;
 use RuntimeException;
 
 /**
@@ -23,7 +23,7 @@ use RuntimeException;
 final readonly class Puller
 {
     public function __construct(
-        private Index $index,
+        private Rubric $rubric,
         private BundleStore $store,
         private Process $process,
         private Filesystem $files,
@@ -65,7 +65,7 @@ final readonly class Puller
         // A ref whose commit hasn't moved changed nothing, so a scheduled
         // pull that finds no new commit keeps every cache.
         if (array_diff($results, ['unchanged']) !== []) {
-            $this->index->forget($project);
+            $this->rubric->forget($project);
         }
 
         return $results;
@@ -80,11 +80,11 @@ final readonly class Puller
     public static function refs(Project $project): array
     {
         if ($project->driver !== 'git' || $project->repository === null) {
-            throw new InvalidArgumentException("Index project [{$project->handle}] is not pulled from git: give it a git source with a [url].");
+            throw new InvalidArgumentException("Rubric project [{$project->handle}] is not pulled from git: give it a git source with a [url].");
         }
 
         if (! is_array($project->versions) || $project->versions === []) {
-            throw new InvalidArgumentException("Index project [{$project->handle}] needs [versions] that map each label to a git ref, such as '2.x' => ['ref' => 'main'].");
+            throw new InvalidArgumentException("Rubric project [{$project->handle}] needs [versions] that map each label to a git ref, such as '2.x' => ['ref' => 'main'].");
         }
 
         $refs = [];
@@ -95,20 +95,20 @@ final readonly class Puller
                 is_int($key) && is_string($value) => [$value, $value],
                 // PHP keeps a label such as `2` as an integer key, but in a
                 // list an integer key is a position and names no version.
-                is_int($key) && $list => throw new InvalidArgumentException("The [versions] of Index project [{$project->handle}] must map each label to a git ref."),
+                is_int($key) && $list => throw new InvalidArgumentException("The [versions] of Rubric project [{$project->handle}] must map each label to a git ref."),
                 is_array($value) && is_string($value['ref'] ?? null) => [(string) $key, $value['ref']],
                 default => [(string) $key, (string) $key],
             };
 
             if ($ref === '' || str_starts_with($ref, '-') || preg_match('/[\s\x00-\x1f~^:?*\[\\\\]/', $ref) === 1) {
-                throw new InvalidArgumentException("The git ref [{$ref}] of Index project [{$project->handle}] {$label} is not a branch or tag name.");
+                throw new InvalidArgumentException("The git ref [{$ref}] of Rubric project [{$project->handle}] {$label} is not a branch or tag name.");
             }
 
             $refs[$label] = $ref;
         }
 
         if (str_starts_with($project->repository, '-')) {
-            throw new InvalidArgumentException("The git [url] of Index project [{$project->handle}] is not a repository URL.");
+            throw new InvalidArgumentException("The git [url] of Rubric project [{$project->handle}] is not a repository URL.");
         }
 
         return $refs;
@@ -123,7 +123,7 @@ final readonly class Puller
             return 'unchanged';
         }
 
-        $directory = sys_get_temp_dir().'/index-pull-'.bin2hex(random_bytes(6));
+        $directory = sys_get_temp_dir().'/rubric-pull-'.bin2hex(random_bytes(6));
 
         try {
             $this->git(['clone', '--depth', '1', '--branch', $ref, '--single-branch', '--no-tags', $url, $directory], "clone [{$ref}] of", $url);

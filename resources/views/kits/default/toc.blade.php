@@ -2,7 +2,7 @@
 
 @if (count($headings) > 0)
     <nav
-        aria-labelledby="index-toc-title"
+        aria-labelledby="rubric-toc-title"
         x-data="{
             active: null,
             ids: @js(array_map(fn ($heading) => $heading->id, $headings)),
@@ -24,7 +24,7 @@
         x-on:resize.window.passive="update()"
         {{ $attributes->class('text-sm') }}
     >
-        <p id="index-toc-title" class="mb-3 font-semibold text-zinc-950 dark:text-white">{{ __('index::index.on_this_page') }}</p>
+        <p id="rubric-toc-title" class="mb-3 font-semibold text-zinc-950 dark:text-white">{{ __('rubric::rubric.on_this_page') }}</p>
 
         <ul class="space-y-2 border-l border-zinc-200 dark:border-zinc-800">
             @foreach ($headings as $heading)

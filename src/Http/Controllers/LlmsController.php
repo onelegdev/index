@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Http\Controllers;
+namespace Onelegdev\Rubric\Http\Controllers;
 
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Onelegdev\Index\Content\Manifest;
-use Onelegdev\Index\Content\NavigationGroup;
-use Onelegdev\Index\Content\NavigationItem;
-use Onelegdev\Index\Content\NavigationTab;
-use Onelegdev\Index\Content\PageRenderer;
-use Onelegdev\Index\Http\TextResponse;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Content\Manifest;
+use Onelegdev\Rubric\Content\NavigationGroup;
+use Onelegdev\Rubric\Content\NavigationItem;
+use Onelegdev\Rubric\Content\NavigationTab;
+use Onelegdev\Rubric\Content\PageRenderer;
+use Onelegdev\Rubric\Http\TextResponse;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Versions\Version;
 
 /**
  * Serves `llms.txt`, an index of a version's pages that links to their
@@ -26,11 +26,11 @@ final class LlmsController
 {
     public function __invoke(Request $request): Response|RedirectResponse
     {
-        $project = $this->index()->project((string) $request->route('project'));
+        $project = $this->rubric()->project((string) $request->route('project'));
         $full = (bool) $request->route('full');
         $file = $full ? 'llms-full.txt' : 'llms.txt';
         $segment = $request->route('version');
-        $versions = $this->index()->versions($project);
+        $versions = $this->rubric()->versions($project);
         $version = null;
 
         if (is_string($segment)) {
@@ -41,15 +41,15 @@ final class LlmsController
 
                 abort_if($aliased === null, 404);
 
-                return redirect($this->index()->url($project->handle, $file, $aliased));
+                return redirect($this->rubric()->url($project->handle, $file, $aliased));
             }
         } elseif ($versions->isVersioned()) {
             $version = $versions->latest();
         }
 
-        abort_unless($this->index()->allows($project, $version), 403);
+        abort_unless($this->rubric()->allows($project, $version), 403);
 
-        $manifest = $this->index()->manifest($project, $version);
+        $manifest = $this->rubric()->manifest($project, $version);
         $text = $full ? $this->full($project, $version, $manifest) : $this->list($project, $version, $manifest);
         $status = $version === null ? null : $versions->status($version);
 
@@ -59,7 +59,7 @@ final class LlmsController
     private function list(Project $project, ?Version $version, Manifest $manifest): string
     {
         $home = $manifest->page('');
-        $versions = $this->index()->versions($project);
+        $versions = $this->rubric()->versions($project);
         $lines = ['# '.$this->title($project, $version), ''];
 
         if ($home?->frontMatter->description !== null) {
@@ -67,14 +67,14 @@ final class LlmsController
             $lines[] = '';
         }
 
-        $lines[] = 'Every page links to its Markdown. All pages in one file: '.$this->index()->url($project->handle, 'llms-full.txt', $version);
+        $lines[] = 'Every page links to its Markdown. All pages in one file: '.$this->rubric()->url($project->handle, 'llms-full.txt', $version);
         $lines[] = '';
 
         $this->items($lines, $project, $version, $manifest, $manifest->navigation->items, 2);
 
         $others = array_filter(
             $versions->all(),
-            fn (Version $other): bool => $other->label !== $version?->label && $this->index()->allows($project, $other),
+            fn (Version $other): bool => $other->label !== $version?->label && $this->rubric()->allows($project, $other),
         );
 
         if ($others !== []) {
@@ -83,7 +83,7 @@ final class LlmsController
             $lines[] = '';
 
             foreach ($others as $other) {
-                $lines[] = sprintf('- [%s](%s): %s', $other->label, $this->index()->url($project->handle, 'llms.txt', $other), $versions->status($other)->value);
+                $lines[] = sprintf('- [%s](%s): %s', $other->label, $this->rubric()->url($project->handle, 'llms.txt', $other), $versions->status($other)->value);
             }
         }
 
@@ -130,7 +130,7 @@ final class LlmsController
             }
 
             $description = $page->frontMatter->description;
-            $lines[] = sprintf('- [%s](%s)%s', $page->title, $this->index()->markdownUrl($project->handle, $page->slug, $version), $description === null ? '' : ': '.$description);
+            $lines[] = sprintf('- [%s](%s)%s', $page->title, $this->rubric()->markdownUrl($project->handle, $page->slug, $version), $description === null ? '' : ': '.$description);
             $listed = true;
         }
     }
@@ -147,7 +147,7 @@ final class LlmsController
             }
 
             $markdown = $this->pages()->markdown($project, $version, $page);
-            $source = 'Source: '.$this->index()->url($project->handle, $page->slug, $version);
+            $source = 'Source: '.$this->rubric()->url($project->handle, $page->slug, $version);
 
             // The source follows the page's title.
             $pages[] = preg_match('/^# .*\n/', $markdown) === 1
@@ -160,7 +160,7 @@ final class LlmsController
 
     private function title(Project $project, ?Version $version): string
     {
-        return $version === null || $this->index()->versions($project)->isLatest($version)
+        return $version === null || $this->rubric()->versions($project)->isLatest($version)
             ? $project->title
             : $project->title.' '.$version->label;
     }
@@ -169,9 +169,9 @@ final class LlmsController
      * Resolved on use: a route keeps its controller, and Octane keeps routes
      * for many requests, while the registry is scoped to one request.
      */
-    private function index(): Index
+    private function rubric(): Rubric
     {
-        return app(Index::class);
+        return app(Rubric::class);
     }
 
     private function pages(): PageRenderer

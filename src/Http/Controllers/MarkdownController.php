@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Http\Controllers;
+namespace Onelegdev\Rubric\Http\Controllers;
 
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Onelegdev\Index\Content\Loader;
-use Onelegdev\Index\Content\PageRenderer;
-use Onelegdev\Index\Http\TextResponse;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Versions\VersionStatus;
+use Onelegdev\Rubric\Content\Loader;
+use Onelegdev\Rubric\Content\PageRenderer;
+use Onelegdev\Rubric\Http\TextResponse;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Versions\VersionStatus;
 
 /**
  * Serves the Markdown twin of a page at its URL plus `.md`, and
@@ -21,18 +21,18 @@ final class MarkdownController
 {
     public function __invoke(Request $request): Response|RedirectResponse
     {
-        $project = $this->index()->project((string) $request->route('project'));
-        $location = $this->index()->locate($project, (string) $request->route('path'));
+        $project = $this->rubric()->project((string) $request->route('project'));
+        $location = $this->rubric()->locate($project, (string) $request->route('path'));
         $version = $location->version;
         $slug = self::slug($location->slug);
 
         if ($location->aliased) {
-            return redirect($this->index()->markdownUrl($project->handle, $slug, $version));
+            return redirect($this->rubric()->markdownUrl($project->handle, $slug, $version));
         }
 
-        abort_unless($this->index()->allows($project, $version), 403);
+        abort_unless($this->rubric()->allows($project, $version), 403);
 
-        $manifest = $this->index()->manifest($project, $version);
+        $manifest = $this->rubric()->manifest($project, $version);
         $page = $manifest->page($slug);
 
         if ($page === null) {
@@ -40,13 +40,13 @@ final class MarkdownController
 
             abort_if($target === null || Loader::isUrl($target), 404);
 
-            return redirect($this->index()->markdownUrl($project->handle, $target, $version), 301);
+            return redirect($this->rubric()->markdownUrl($project->handle, $target, $version), 301);
         }
 
         return self::response(
             $request,
             $this->pages()->markdown($project, $version, $page),
-            $version === null ? null : $this->index()->versions($project)->status($version),
+            $version === null ? null : $this->rubric()->versions($project)->status($version),
         );
     }
 
@@ -67,9 +67,9 @@ final class MarkdownController
      * Resolved on use: a route keeps its controller, and Octane keeps routes
      * for many requests, while the registry is scoped to one request.
      */
-    private function index(): Index
+    private function rubric(): Rubric
     {
-        return app(Index::class);
+        return app(Rubric::class);
     }
 
     private function pages(): PageRenderer

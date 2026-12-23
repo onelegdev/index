@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Console\Commands;
+namespace Onelegdev\Rubric\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
@@ -10,12 +10,12 @@ use Illuminate\Support\Env;
 use Illuminate\Support\Str;
 use Symfony\Component\Console\Attribute\AsCommand;
 
-#[AsCommand(name: 'index:secret')]
+#[AsCommand(name: 'rubric:secret')]
 final class SecretCommand extends Command
 {
-    private const string GLOBAL_VARIABLE = 'INDEX_WEBHOOK_SECRET';
+    private const string GLOBAL_VARIABLE = 'RUBRIC_WEBHOOK_SECRET';
 
-    protected $signature = 'index:secret
+    protected $signature = 'rubric:secret
         {project? : Give this project a secret of its own}
         {--show : Print a new secret and change no file}
         {--force : Replace a secret that is already set}';
@@ -28,12 +28,12 @@ final class SecretCommand extends Command
         $project = is_string($project) ? $project : null;
 
         if ($project !== null && preg_match('/^[a-z0-9][a-z0-9_-]*$/i', $project) !== 1) {
-            $this->components->error("Can't name a variable after [{$project}]: use the project's handle from config/index.php.");
+            $this->components->error("Can't name a variable after [{$project}]: use the project's handle from config/rubric.php.");
 
             return self::FAILURE;
         }
 
-        $variable = $project === null ? self::GLOBAL_VARIABLE : 'INDEX_'.Str::upper(str_replace('-', '_', $project)).'_SECRET';
+        $variable = $project === null ? self::GLOBAL_VARIABLE : 'RUBRIC_'.Str::upper(str_replace('-', '_', $project)).'_SECRET';
 
         if ($project !== null && $variable === self::GLOBAL_VARIABLE) {
             $this->components->error("A secret for [{$project}] would be named {$variable}, which is the secret for every project. Name its variable yourself, with a value from --show.");
@@ -86,9 +86,9 @@ final class SecretCommand extends Command
         $this->line('  Save the same secret as <comment>'.self::GLOBAL_VARIABLE.'</comment> in the package\'s CI. With the GitHub CLI, run this in the package and paste it:');
         $this->line('  <comment>gh secret set '.self::GLOBAL_VARIABLE.'</comment>');
 
-        if ($project !== null && in_array(config("index.projects.{$project}.source.secret"), [null, ''], true)) {
+        if ($project !== null && in_array(config("rubric.projects.{$project}.source.secret"), [null, ''], true)) {
             $this->newLine();
-            $this->line("  The source of <comment>{$project}</comment> in config/index.php must read it, unless it already does:");
+            $this->line("  The source of <comment>{$project}</comment> in config/rubric.php must read it, unless it already does:");
             $this->line("  <comment>'secret' => env('{$variable}')</comment>");
         }
 

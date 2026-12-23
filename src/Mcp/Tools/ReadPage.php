@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Mcp\Tools;
+namespace Onelegdev\Rubric\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -12,9 +12,9 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
-use Onelegdev\Index\Content\Loader;
-use Onelegdev\Index\Content\PageRenderer;
-use Onelegdev\Index\Projects\Project;
+use Onelegdev\Rubric\Content\Loader;
+use Onelegdev\Rubric\Content\PageRenderer;
+use Onelegdev\Rubric\Projects\Project;
 
 /**
  * Returns a page's Markdown twin, as its `.md` URL serves it: examples,
@@ -37,13 +37,13 @@ class ReadPage extends DocsTool
         $project = $this->project($arguments['project'] ?? $this->projectOf($page));
         $path = $this->path($project, $page);
 
-        $index = $this->index();
-        $location = $index->locate($project, $path);
+        $rubric = $this->rubric();
+        $location = $rubric->locate($project, $path);
         $version = $location->version;
 
         $this->authorize($project, $version);
 
-        $manifest = $index->manifest($project, $version);
+        $manifest = $rubric->manifest($project, $version);
         $found = $manifest->page($location->slug);
 
         if ($found === null && ($target = $manifest->redirect($location->slug)) !== null) {
@@ -59,7 +59,7 @@ class ReadPage extends DocsTool
         }
 
         $markdown = $pages->markdown($project, $version, $found);
-        $source = 'Source: '.$index->url($project->handle, $found->slug, $version);
+        $source = 'Source: '.$rubric->url($project->handle, $found->slug, $version);
 
         // The source follows the page's title, as in llms-full.txt.
         return Response::text(preg_match('/^# .*\n/', $markdown) === 1
@@ -88,7 +88,7 @@ class ReadPage extends DocsTool
             return null;
         }
 
-        $roots = array_map(fn (Project $project): string => rtrim($this->index()->url($project->handle), '/'), $this->visibleProjects());
+        $roots = array_map(fn (Project $project): string => rtrim($this->rubric()->url($project->handle), '/'), $this->visibleProjects());
 
         uasort($roots, fn (string $a, string $b): int => strlen($b) <=> strlen($a));
 
@@ -108,7 +108,7 @@ class ReadPage extends DocsTool
     private function path(Project $project, string $page): string
     {
         if (preg_match('#^https?://#i', $page) === 1) {
-            $root = rtrim($this->index()->url($project->handle), '/');
+            $root = rtrim($this->rubric()->url($project->handle), '/');
 
             if ($page !== $root && ! str_starts_with($page, $root.'/')) {
                 throw ValidationException::withMessages(['page' => "[{$page}] is not a page of {$project->title}."]);

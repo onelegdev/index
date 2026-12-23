@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Composer\InstalledVersions;
-use Onelegdev\Index\Versions\Installed;
-use Onelegdev\Index\Versions\Version;
-use Onelegdev\Index\Versions\VersionSet;
+use Onelegdev\Rubric\Versions\Installed;
+use Onelegdev\Rubric\Versions\Version;
+use Onelegdev\Rubric\Versions\VersionSet;
 
 it('matches installed versions to version labels', function (string $label, string $installed, bool $covers) {
     expect(Version::fromLabel($label)->covers($installed))->toBe($covers);

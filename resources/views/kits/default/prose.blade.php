@@ -7,7 +7,7 @@
     '[&_h4]:mt-6 [&_h4]:mb-2 [&_h4]:scroll-mt-20 [&_h4]:font-semibold [&_h4]:text-zinc-950 dark:[&_h4]:text-white',
     '[&_p]:my-4 [&_strong]:font-semibold [&_strong]:text-zinc-950 dark:[&_strong]:text-white',
     '[&_a]:font-medium [&_a]:text-indigo-600 [&_a]:underline [&_a]:decoration-indigo-600/30 [&_a]:underline-offset-2 [&_a:hover]:decoration-indigo-600 dark:[&_a]:text-indigo-400 dark:[&_a]:decoration-indigo-400/30',
-    '[&_a.index-anchor]:ml-2 [&_a.index-anchor]:font-normal [&_a.index-anchor]:text-zinc-300 [&_a.index-anchor]:no-underline [&_a.index-anchor]:opacity-0 [&_:hover>a.index-anchor]:opacity-100 [&_a.index-anchor:focus]:opacity-100 dark:[&_a.index-anchor]:text-zinc-600',
+    '[&_a.rubric-anchor]:ml-2 [&_a.rubric-anchor]:font-normal [&_a.rubric-anchor]:text-zinc-300 [&_a.rubric-anchor]:no-underline [&_a.rubric-anchor]:opacity-0 [&_:hover>a.rubric-anchor]:opacity-100 [&_a.rubric-anchor:focus]:opacity-100 dark:[&_a.rubric-anchor]:text-zinc-600',
     '[&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1 [&_li]:pl-1 [&_li::marker]:text-zinc-400',
     '[&_blockquote]:my-6 [&_blockquote]:border-l-2 [&_blockquote]:border-zinc-300 [&_blockquote]:pl-4 [&_blockquote]:text-zinc-600 dark:[&_blockquote]:border-zinc-700 dark:[&_blockquote]:text-zinc-400',
     '[&_hr]:my-10 [&_hr]:border-zinc-200 dark:[&_hr]:border-zinc-800',

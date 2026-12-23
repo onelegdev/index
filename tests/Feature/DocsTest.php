@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Onelegdev\Index\Content\Loader;
-use Onelegdev\Index\Sources\PathSource;
+use Onelegdev\Rubric\Content\Loader;
+use Onelegdev\Rubric\Sources\PathSource;
 use Symfony\Component\Process\Process;
 
 /*
@@ -17,7 +17,7 @@ function docsPath(): string
 }
 
 it('renders every page of the package docs', function () {
-    $this->withProjects(['index' => ['prefix' => 'docs', 'source' => ['driver' => 'path', 'path' => docsPath()]]]);
+    $this->withProjects(['rubric' => ['prefix' => 'docs', 'source' => ['driver' => 'path', 'path' => docsPath()]]]);
 
     $slugs = array_keys((new Loader)->load(new PathSource(docsPath()))->pages);
 
@@ -29,10 +29,10 @@ it('renders every page of the package docs', function () {
 });
 
 it('registers the package docs at /docs inside the Testbench workbench', function () {
-    $process = new Process([PHP_BINARY, 'vendor/bin/testbench', 'route:list', '--name=index.', '--json'], dirname(__DIR__, 2));
+    $process = new Process([PHP_BINARY, 'vendor/bin/testbench', 'route:list', '--name=rubric.', '--json'], dirname(__DIR__, 2));
     $process->mustRun();
 
     $routes = collect(json_decode($process->getOutput(), true))->pluck('uri', 'name');
 
-    expect($routes->get('index.index.page'))->toBe('docs/{path?}');
+    expect($routes->get('rubric.rubric.page'))->toBe('docs/{path?}');
 });

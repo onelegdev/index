@@ -5,15 +5,15 @@ declare(strict_types=1);
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\View;
-use Onelegdev\Index\Console\Commands\InstallCommand;
+use Onelegdev\Rubric\Console\Commands\InstallCommand;
 
 beforeEach(function () {
-    $this->layouts = sys_get_temp_dir().'/index-layouts-'.bin2hex(random_bytes(6));
+    $this->layouts = sys_get_temp_dir().'/rubric-layouts-'.bin2hex(random_bytes(6));
     File::ensureDirectoryExists($this->layouts);
     View::addNamespace('layouts', $this->layouts);
 
     // Other test processes read the skeleton's config folder while they boot.
-    $this->config = sys_get_temp_dir().'/index-config-'.bin2hex(random_bytes(6));
+    $this->config = sys_get_temp_dir().'/rubric-config-'.bin2hex(random_bytes(6));
     $this->app->useConfigPath($this->config);
 
     File::delete(resource_path('css/app.css'));
@@ -26,21 +26,21 @@ afterEach(function () {
 });
 
 it('publishes the config and keeps one that exists', function () {
-    $this->artisan('index:install')->assertSuccessful();
+    $this->artisan('rubric:install')->assertSuccessful();
 
-    expect(config_path('index.php'))->toBeFile();
+    expect(config_path('rubric.php'))->toBeFile();
 
-    File::put(config_path('index.php'), '<?php return [];');
+    File::put(config_path('rubric.php'), '<?php return [];');
 
-    $this->artisan('index:install')->expectsOutputToContain('exists')->assertSuccessful();
-    expect(File::get(config_path('index.php')))->toBe('<?php return [];');
+    $this->artisan('rubric:install')->expectsOutputToContain('exists')->assertSuccessful();
+    expect(File::get(config_path('rubric.php')))->toBe('<?php return [];');
 
-    $this->artisan('index:install', ['--force' => true])->assertSuccessful();
-    expect(File::get(config_path('index.php')))->toBe(File::get(__DIR__.'/../../config/index.php'));
+    $this->artisan('rubric:install', ['--force' => true])->assertSuccessful();
+    expect(File::get(config_path('rubric.php')))->toBe(File::get(__DIR__.'/../../config/rubric.php'));
 });
 
 it('falls back to the standalone layout when the app has none', function () {
-    $this->artisan('index:install')
+    $this->artisan('rubric:install')
         ->expectsOutputToContain('standalone layout')
         ->doesntExpectOutputToContain('never echoes')
         ->assertSuccessful();
@@ -49,7 +49,7 @@ it('falls back to the standalone layout when the app has none', function () {
 it('finds a complete app layout', function () {
     File::put($this->layouts.'/app.blade.php', '<head><title>{{ $title }}</title><link rel="canonical" href="{{ $canonical }}"></head>{{ $slot }}');
 
-    $this->artisan('index:install')
+    $this->artisan('rubric:install')
         ->expectsOutputToContain('layouts::app')
         ->expectsOutputToContain('found')
         ->doesntExpectOutputToContain('never echoes')
@@ -60,7 +60,7 @@ it('finds a complete app layout', function () {
 it('explains what an app layout misses', function () {
     File::put($this->layouts.'/app.blade.php', '<head><title>Acme</title></head><main></main>');
 
-    $this->artisan('index:install')
+    $this->artisan('rubric:install')
         ->expectsOutputToContain('never echoes $slot')
         ->expectsOutputToContain('never echoes $title')
         ->expectsOutputToContain("<title>{{ \$title ?? config('app.name') }}</title>")
@@ -71,12 +71,12 @@ it('explains what an app layout misses', function () {
 
 it('checks the layout a project names', function () {
     File::put($this->layouts.'/docs.blade.php', '{{ $slot }}');
-    config(['index.projects' => [
+    config(['rubric.projects' => [
         'handbook' => ['layout' => 'layouts::docs'],
         'guides' => ['layout' => 'layouts::missing'],
     ]]);
 
-    $this->artisan('index:install')
+    $this->artisan('rubric:install')
         ->expectsOutputToContain('layouts::docs')
         ->expectsOutputToContain('never echoes $title')
         ->expectsOutputToContain("names the layout [layouts::missing], which doesn't exist")
@@ -87,7 +87,7 @@ it('checks the layout a project names', function () {
 it('warns about a layout that fails for guests', function (string $layout) {
     File::put($this->layouts.'/app.blade.php', $layout);
 
-    $this->artisan('index:install')
+    $this->artisan('rubric:install')
         ->expectsOutputToContain('needs a signed-in user')
         ->assertSuccessful();
 })->with([
@@ -101,7 +101,7 @@ it('warns about a layout that fails for guests', function (string $layout) {
 it('says nothing about a layout that works for guests', function (string $layout) {
     File::put($this->layouts.'/app.blade.php', $layout);
 
-    $this->artisan('index:install')
+    $this->artisan('rubric:install')
         ->doesntExpectOutputToContain('needs a signed-in user')
         ->assertSuccessful();
 })->with([
@@ -121,22 +121,22 @@ it('follows the views a layout is built from', function () {
     File::put($this->layouts.'/app/sidebar.blade.php', "@include('layouts::app') @include('layouts::user') {{ \$slot }}");
     File::put($this->layouts.'/user.blade.php', '{{ auth()->user()->name }}');
 
-    $this->artisan('index:install')
+    $this->artisan('rubric:install')
         ->expectsOutputToContain('user.blade.php reads one')
         ->assertSuccessful();
 });
 
 it('lets a layout need a user when every project in it does', function (array $middleware) {
     File::put($this->layouts.'/app.blade.php', '{{ $slot }} {{ auth()->user()->name }}');
-    config(['index.projects' => ['handbook' => ['middleware' => $middleware]]]);
+    config(['rubric.projects' => ['handbook' => ['middleware' => $middleware]]]);
 
-    $this->artisan('index:install')
+    $this->artisan('rubric:install')
         ->doesntExpectOutputToContain('needs a signed-in user')
         ->assertSuccessful();
 
-    config(['index.projects.guides' => ['middleware' => ['web']]]);
+    config(['rubric.projects.guides' => ['middleware' => ['web']]]);
 
-    $this->artisan('index:install')
+    $this->artisan('rubric:install')
         ->expectsOutputToContain('needs a signed-in user')
         ->assertSuccessful();
 })->with([
@@ -150,24 +150,24 @@ it('prints the Tailwind source line relative to the app stylesheet', function ()
     File::ensureDirectoryExists(resource_path('css'));
     File::put(resource_path('css/app.css'), '@import "tailwindcss";');
 
-    $this->artisan('index:install')
-        ->expectsOutputToContain('@source "../../vendor/onelegdev/index/resources/views";')
+    $this->artisan('rubric:install')
+        ->expectsOutputToContain('@source "../../vendor/onelegdev/rubric/resources/views";')
         ->assertSuccessful();
 
-    File::append(resource_path('css/app.css'), "\n@source \"../../vendor/onelegdev/index/resources/views\";");
+    File::append(resource_path('css/app.css'), "\n@source \"../../vendor/onelegdev/rubric/resources/views\";");
 
-    $this->artisan('index:install')
-        ->expectsOutputToContain('scans Index\'s views')
+    $this->artisan('rubric:install')
+        ->expectsOutputToContain('scans Rubric\'s views')
         ->doesntExpectOutputToContain('@source "')
         ->assertSuccessful();
 });
 
 it('warns when the app stylesheet prefixes Tailwind classes', function (string $import) {
     File::ensureDirectoryExists(resource_path('css'));
-    File::put(resource_path('css/app.css'), $import."\n@source \"../../vendor/onelegdev/index/resources/views\";");
+    File::put(resource_path('css/app.css'), $import."\n@source \"../../vendor/onelegdev/rubric/resources/views\";");
 
-    $this->artisan('index:install')
-        ->expectsOutputToContain('scans Index\'s views')
+    $this->artisan('rubric:install')
+        ->expectsOutputToContain('scans Rubric\'s views')
         ->expectsOutputToContain("prefixes Tailwind's classes with [tw:]")
         ->assertSuccessful();
 })->with([
@@ -179,7 +179,7 @@ it('says nothing about a prefix the stylesheet does not set', function () {
     File::ensureDirectoryExists(resource_path('css'));
     File::put(resource_path('css/app.css'), "@import \"tailwindcss\";\n/* prefix(tw) is not used here */");
 
-    $this->artisan('index:install')
+    $this->artisan('rubric:install')
         ->doesntExpectOutputToContain('prefixes Tailwind')
         ->assertSuccessful();
 });
@@ -187,7 +187,7 @@ it('says nothing about a prefix the stylesheet does not set', function () {
 it('finds the relative path between two folders', function (string $from, string $to, string $path) {
     expect(InstallCommand::relativePath($from, $to))->toBe($path);
 })->with([
-    ['/app/resources/css', '/app/vendor/onelegdev/index/resources/views', '../../vendor/onelegdev/index/resources/views'],
+    ['/app/resources/css', '/app/vendor/onelegdev/rubric/resources/views', '../../vendor/onelegdev/rubric/resources/views'],
     ['C:\\app\\resources\\css', 'C:\\app\\vendor\\x', '../../vendor/x'],
     ['/app', '/app', '.'],
 ]);

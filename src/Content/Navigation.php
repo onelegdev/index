@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Content;
+namespace Onelegdev\Rubric\Content;
 
 /**
  * The sidebar for one version of a project: pinned links first, then the

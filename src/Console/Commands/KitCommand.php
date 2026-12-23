@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Console\Commands;
+namespace Onelegdev\Rubric\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
-use Onelegdev\Index\Kits\KitResolver;
+use Onelegdev\Rubric\Kits\KitResolver;
 use Symfony\Component\Console\Attribute\AsCommand;
 
-#[AsCommand(name: 'index:kit')]
+#[AsCommand(name: 'rubric:kit')]
 final class KitCommand extends Command
 {
-    protected $signature = 'index:kit
+    protected $signature = 'rubric:kit
         {name : The kit name, such as mary}
         {--copy : Copy the default kit\'s markup instead of including it}
         {--force : Overwrite views that already exist}';
@@ -30,7 +30,7 @@ final class KitCommand extends Command
         }
 
         $package = dirname(__DIR__, 3).'/resources/views/kits/'.KitResolver::DEFAULT;
-        $target = resource_path('views/vendor/index/kits/'.$name);
+        $target = resource_path('views/vendor/rubric/kits/'.$name);
         $written = 0;
 
         foreach (KitResolver::COMPONENTS as $component) {
@@ -52,7 +52,7 @@ final class KitCommand extends Command
 
         $this->newLine();
         $this->components->info("Kit [{$name}] is in [{$target}]: {$written} views written.");
-        $this->line("  Use it in a project of config/index.php with <comment>'kit' => '{$name}'</comment>. Delete any view to fall back to the default kit's.");
+        $this->line("  Use it in a project of config/rubric.php with <comment>'kit' => '{$name}'</comment>. Delete any view to fall back to the default kit's.");
 
         return self::SUCCESS;
     }
@@ -69,10 +69,10 @@ final class KitCommand extends Command
 
         return <<<BLADE
 {{--
-    <x-index::{$component}> in this kit.{$props}
+    <x-rubric::{$component}> in this kit.{$props}
     Replace the include below with this kit's markup.
 --}}
-@include('index::kits.default.{$component}')
+@include('rubric::kits.default.{$component}')
 
 BLADE;
     }

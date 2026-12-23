@@ -1,7 +1,7 @@
 @props(['items' => []])
 
 @if (count($items) > 0)
-    <nav aria-label="{{ __('index::index.breadcrumbs') }}" data-index-breadcrumbs {{ $attributes->class('text-sm') }}>
+    <nav aria-label="{{ __('rubric::rubric.breadcrumbs') }}" data-rubric-breadcrumbs {{ $attributes->class('text-sm') }}>
         {{-- Important utilities, so the prose styles of a page never restyle them. --}}
         <ol class="my-0! flex list-none! flex-wrap items-center gap-1.5 pl-0! text-zinc-500 dark:text-zinc-400">
             @foreach ($items as $item)

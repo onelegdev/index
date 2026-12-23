@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown\Extensions\Containers;
+namespace Onelegdev\Rubric\Markdown\Extensions\Containers;
 
 use League\CommonMark\Node\Block\AbstractBlock;
 

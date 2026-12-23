@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Examples;
+namespace Onelegdev\Rubric\Examples;
 
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Support\Str;
 use Illuminate\View\Factory as ViewFactory;
 use Illuminate\View\FileViewFinder;
 use Livewire\Livewire;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Sources\BundleSource;
-use Onelegdev\Index\Sources\PathSource;
-use Onelegdev\Index\Versions\Installed;
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Sources\BundleSource;
+use Onelegdev\Rubric\Sources\PathSource;
+use Onelegdev\Rubric\Versions\Installed;
+use Onelegdev\Rubric\Versions\Version;
 use Throwable;
 
 /**
@@ -26,7 +26,7 @@ use Throwable;
 final readonly class ExampleResolver
 {
     public function __construct(
-        private Index $index,
+        private Rubric $rubric,
         private Factory $views,
     ) {}
 
@@ -35,13 +35,13 @@ final readonly class ExampleResolver
      * code is installed, otherwise as snapshots or source. Live examples get
      * their view and Livewire namespace registered.
      *
-     * @param  ExampleMode|null  $mode  Forces a mode, as `index:snapshot` forces live
+     * @param  ExampleMode|null  $mode  Forces a mode, as `rubric:snapshot` forces live
      */
     public function resolve(Project|string $project, Version|string|null $version = null, ?ExampleMode $mode = null): ExampleRepository
     {
-        $project = $this->index->project($project);
-        $version = $this->index->version($project, $version);
-        $source = $this->index->source($project, $version);
+        $project = $this->rubric->project($project);
+        $version = $this->rubric->version($project, $version);
+        $source = $this->rubric->source($project, $version);
 
         $mode ??= match (true) {
             ! $project->trusted => ExampleMode::Source,
@@ -58,7 +58,7 @@ final readonly class ExampleResolver
                 $source instanceof PathSource => $this->register($namespace, $source->root.'/'.ExampleRepository::FOLDER),
                 $source instanceof BundleSource => $this->register($namespace, $source->materialize(
                     ExampleRepository::FOLDER,
-                    storage_path('framework/index/'.$namespace),
+                    storage_path('framework/rubric/'.$namespace),
                 )),
                 default => $mode = ExampleMode::Snapshot,
             };
@@ -75,8 +75,8 @@ final readonly class ExampleResolver
      */
     public function liveVersion(Project|string $project): ?Version
     {
-        $project = $this->index->project($project);
-        $versions = $this->index->versions($project);
+        $project = $this->rubric->project($project);
+        $versions = $this->rubric->versions($project);
 
         return match (true) {
             $project->package !== null => $versions->installed(Installed::versions($project->package)),
@@ -97,7 +97,7 @@ final readonly class ExampleResolver
      * never in the registry.
      *
      * A signed snapshot outlives the reader's session, so every update asks
-     * the `viewIndex` gate again, as the playground and search do: a version
+     * the `viewRubric` gate again, as the playground and search do: a version
      * the gate refuses isn't registered, and an update that carries one of
      * its components is refused with 403.
      *
@@ -111,7 +111,7 @@ final readonly class ExampleResolver
 
         $forbidden = false;
 
-        foreach ($this->index->projects() as $project) {
+        foreach ($this->rubric->projects() as $project) {
             if (! $project->trusted) {
                 continue;
             }
@@ -121,14 +121,14 @@ final readonly class ExampleResolver
             }
 
             try {
-                $versions = $this->index->versions($project);
+                $versions = $this->rubric->versions($project);
                 $live = $versions->isVersioned() ? $this->liveVersion($project) : null;
 
                 if ($versions->isVersioned() && $live === null) {
                     continue;
                 }
 
-                if (! $this->index->allows($project, $live)) {
+                if (! $this->rubric->allows($project, $live)) {
                     $forbidden = $forbidden || self::carriesComponentOf(self::namespace($project, $live), $components ?? []);
 
                     continue;
@@ -145,11 +145,11 @@ final readonly class ExampleResolver
 
     /**
      * The view and Livewire namespace of a version's examples, such as
-     * `index-widgets-2-x`.
+     * `rubric-widgets-2-x`.
      */
     public static function namespace(Project $project, ?Version $version): string
     {
-        return 'index-'.Str::slug($project->handle.($version === null ? '' : ' '.str_replace('.', ' ', $version->label)));
+        return 'rubric-'.Str::slug($project->handle.($version === null ? '' : ' '.str_replace('.', ' ', $version->label)));
     }
 
     /**
@@ -179,7 +179,7 @@ final readonly class ExampleResolver
 
     /**
      * Whether one of the components could live in a namespace of the
-     * project's examples, such as `index-widgets-2-x::counter`. A handle
+     * project's examples, such as `rubric-widgets-2-x::counter`. A handle
      * that another one starts with may match too, which only registers
      * one project more than needed.
      *

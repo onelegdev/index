@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown\Extensions\Containers;
+namespace Onelegdev\Rubric\Markdown\Extensions\Containers;
 
 use Illuminate\Contracts\View\Factory;
 use League\CommonMark\Environment\EnvironmentBuilderInterface;

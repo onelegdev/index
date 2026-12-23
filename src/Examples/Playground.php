@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Examples;
+namespace Onelegdev\Rubric\Examples;
 
-use Onelegdev\Index\Content\InvalidContent;
+use Onelegdev\Rubric\Content\InvalidContent;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 

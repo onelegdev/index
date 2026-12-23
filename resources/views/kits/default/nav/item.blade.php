@@ -9,7 +9,7 @@
     <span>{{ $slot }}</span>
 
     @if ($badge)
-        <x-index::badge>{{ $badge }}</x-index::badge>
+        <x-rubric::badge>{{ $badge }}</x-rubric::badge>
     @elseif ($external)
         <svg class="size-3.5 shrink-0 text-zinc-400" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3h7v7M13 3 3 13" /></svg>
     @endif

@@ -5,14 +5,14 @@ description: Write and preview a package's docs inside the package's own reposit
 
 # Workbench preview
 
-A package has no app of its own to show docs in. [Orchestra Testbench](https://packages.tools/testbench) gives it one, called the workbench, and Index renders the package's `docs/` folder there. Readers get the docs later, from a [docs site](/docs/serving/delivering-docs).
+A package has no app of its own to show docs in. [Orchestra Testbench](https://packages.tools/testbench) gives it one, called the workbench, and Rubric renders the package's `docs/` folder there. Readers get the docs later, from a [docs site](/docs/serving/delivering-docs).
 
-## Step 1: Install Index and Testbench
+## Step 1: Install Rubric and Testbench
 
 Run this in the package's repository:
 
 ```bash
-composer require --dev onelegdev/index orchestra/testbench
+composer require --dev onelegdev/rubric orchestra/testbench
 ```
 
 If the package has no `testbench.yaml` yet, create the workbench. This also adds the `composer serve` script:
@@ -42,7 +42,7 @@ workbench:
 composer serve
 ```
 
-Open the address it prints. You need no `config/index.php`: when no projects are configured, Index registers `docs/` at `/docs`. The project's handle is the package's name without its vendor, so `acme/widgets` becomes `widgets`. It uses the standalone layout.
+Open the address it prints. You need no `config/rubric.php`: when no projects are configured, Rubric registers `docs/` at `/docs`. The project's handle is the package's name without its vendor, so `acme/widgets` becomes `widgets`. It uses the standalone layout.
 
 When you save a file, the open page reloads. There's no Node process or file watcher to run.
 
@@ -55,11 +55,11 @@ Links between pages start with the project's prefix. If the preview lives at `/d
 ```php title="workbench/app/Providers/WorkbenchServiceProvider.php"
 public function register(): void
 {
-    config(['index.projects' => [
+    config(['rubric.projects' => [
         'widgets' => [
             'title' => 'Widgets',
             'prefix' => 'docs/widgets',
-            'layout' => 'index::layouts.standalone',
+            'layout' => 'rubric::layouts.standalone',
             'source' => ['driver' => 'path', 'path' => dirname(__DIR__, 3).'/docs'],
         ],
     ]]);
@@ -81,7 +81,7 @@ Use the same handle, here `widgets`, on the docs site.
 ## Step 5: Check the docs in CI
 
 ```bash
-CACHE_STORE=array vendor/bin/testbench index:check
+CACHE_STORE=array vendor/bin/testbench rubric:check
 ```
 
 `CACHE_STORE=array` is needed because the workbench caches in a database that a fresh checkout doesn't have. Without it, the command fails with `no such table: cache`.

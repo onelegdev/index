@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index;
+namespace Onelegdev\Rubric;
 
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Cache\Factory as Cache;
@@ -14,33 +14,33 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use Onelegdev\Index\Cache\Chunked;
-use Onelegdev\Index\Cache\Store;
-use Onelegdev\Index\Content\Loader;
-use Onelegdev\Index\Content\Location;
-use Onelegdev\Index\Content\Manifest;
-use Onelegdev\Index\Events\CachesCleared;
-use Onelegdev\Index\Projects\InvalidProjectException;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Sources\BundleStore;
-use Onelegdev\Index\Sources\PathSource;
-use Onelegdev\Index\Sources\Source;
-use Onelegdev\Index\Versions\Version;
-use Onelegdev\Index\Versions\VersionSet;
+use Onelegdev\Rubric\Cache\Chunked;
+use Onelegdev\Rubric\Cache\Store;
+use Onelegdev\Rubric\Content\Loader;
+use Onelegdev\Rubric\Content\Location;
+use Onelegdev\Rubric\Content\Manifest;
+use Onelegdev\Rubric\Events\CachesCleared;
+use Onelegdev\Rubric\Projects\InvalidProjectException;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Sources\BundleStore;
+use Onelegdev\Rubric\Sources\PathSource;
+use Onelegdev\Rubric\Sources\Source;
+use Onelegdev\Rubric\Versions\Version;
+use Onelegdev\Rubric\Versions\VersionSet;
 
 /**
  * The registry of documented projects. It is bound `scoped`, so it remembers
  * what it read for one request, also under Octane and between queued jobs.
  */
-class Index
+class Rubric
 {
     /**
      * Rendered pages are cached under this generation: see flushPages().
      */
-    public const string PAGE_GENERATION_KEY = 'index:pages:generation';
+    public const string PAGE_GENERATION_KEY = 'rubric:pages:generation';
 
     /**
-     * The projects built from `index.projects`, with the config they were
+     * The projects built from `rubric.projects`, with the config they were
      * built from: see configured().
      *
      * @var array{config: mixed, projects: array<string, Project|InvalidProjectException>}|null
@@ -81,7 +81,7 @@ class Index
      * The configured projects whose config can't be read, keyed by handle.
      * One broken project must not take the app's other routes, or the other
      * projects, down with it, so its error is raised only where that project
-     * is used: its URLs, project(), url(), index:check and index:cache.
+     * is used: its URLs, project(), url(), rubric:check and rubric:cache.
      *
      * @return array<string, InvalidProjectException>
      */
@@ -102,7 +102,7 @@ class Index
         }
 
         $project = $this->configured()[$handle]
-            ?? throw new InvalidArgumentException("Index project [{$handle}] is not configured.");
+            ?? throw new InvalidArgumentException("Rubric project [{$handle}] is not configured.");
 
         return $project instanceof Project ? $project : throw $project;
     }
@@ -112,7 +112,7 @@ class Index
      */
     private function configured(): array
     {
-        $configured = $this->config->get('index.projects', []);
+        $configured = $this->config->get('rubric.projects', []);
 
         // Every page URL asks for its project, so the projects are built once
         // per request, and again only when the config has changed since.
@@ -163,7 +163,7 @@ class Index
         if ($project->isDelivered()) {
             $options = is_array($project->versions) ? $project->versions : [];
             $delivered = $this->bundles()->versions($project->handle);
-            $where = "config index.projects.{$project->handle}";
+            $where = "config rubric.projects.{$project->handle}";
 
             // Built from the labels themselves, because PHP would keep a label
             // such as `2` as an integer key of a declaration. Versions that
@@ -180,7 +180,7 @@ class Index
         }
 
         [$declaration, $where] = $project->versions !== null
-            ? [$project->versions, "config index.projects.{$project->handle}"]
+            ? [$project->versions, "config rubric.projects.{$project->handle}"]
             : [$this->loader->versions($project->source), 'docs.yaml'];
 
         return VersionSet::declare(
@@ -283,7 +283,7 @@ class Index
 
     public static function manifestKey(Project $project, ?Version $version): string
     {
-        return 'index:manifest:'.$project->handle.($version === null ? '' : ':'.$version->label);
+        return 'rubric:manifest:'.$project->handle.($version === null ? '' : ':'.$version->label);
     }
 
     /**
@@ -293,15 +293,15 @@ class Index
      */
     public static function searchKey(Project $project, ?Version $version): string
     {
-        return 'index:search:'.$project->handle.($version === null ? '' : ':'.$version->label);
+        return 'rubric:search:'.$project->handle.($version === null ? '' : ':'.$version->label);
     }
 
     /**
      * A fingerprint of one version's docs that changes whenever they do;
      * cached manifests and search indexes are kept under it. Delivered docs
      * name their revision. A folder on this server is read once per request,
-     * a stat of every file, unless `index:cache` recorded its fingerprint:
-     * that holds until the next `index:cache` or `index:clear`, as a cached
+     * a stat of every file, unless `rubric:cache` recorded its fingerprint:
+     * that holds until the next `rubric:cache` or `rubric:clear`, as a cached
      * config does, so a deploy that runs `optimize` reads no folder at all.
      * Local development always reads the folder.
      */
@@ -331,7 +331,7 @@ class Index
 
     public static function fingerprintKey(Project $project, ?Version $version): string
     {
-        return 'index:fingerprint:'.$project->handle.($version === null ? '' : ':'.$version->label);
+        return 'rubric:fingerprint:'.$project->handle.($version === null ? '' : ':'.$version->label);
     }
 
     private function fingerprintOf(Project $project, ?Version $version, Source $source): string
@@ -378,14 +378,14 @@ class Index
         if ($version !== null) {
             $versions = $this->versions($project);
             $version = $versions->find($version instanceof Version ? $version->label : $version)
-                ?? throw new InvalidArgumentException("Index project [{$project->handle}] has no version [".($version instanceof Version ? $version->label : $version).'].');
+                ?? throw new InvalidArgumentException("Rubric project [{$project->handle}] has no version [".($version instanceof Version ? $version->label : $version).'].');
 
             if (! $versions->isLatest($version)) {
                 $path = trim($version->label.'/'.$path, '/');
             }
         }
 
-        return route("index.{$project->handle}.page", $path === '' ? [] : ['path' => $path]);
+        return route("rubric.{$project->handle}.page", $path === '' ? [] : ['path' => $path]);
     }
 
     /**
@@ -429,14 +429,14 @@ class Index
     }
 
     /**
-     * Asks the `viewIndex` gate, when the app defines one, whether the reader
+     * Asks the `viewRubric` gate, when the app defines one, whether the reader
      * may see this project and version. Without a gate, docs are public.
      */
     public function allows(Project|string $project, ?Version $version): bool
     {
         $project = $this->project($project);
 
-        return ! $this->gate->has('viewIndex') || $this->gate->allows('viewIndex', [$project, $version]);
+        return ! $this->gate->has('viewRubric') || $this->gate->allows('viewRubric', [$project, $version]);
     }
 
     /**
@@ -456,7 +456,7 @@ class Index
         }
 
         return $versions->find($version instanceof Version ? $version->label : $version)
-            ?? throw new InvalidArgumentException("Index project [{$project->handle}] has no version [".($version instanceof Version ? $version->label : $version).'].');
+            ?? throw new InvalidArgumentException("Rubric project [{$project->handle}] has no version [".($version instanceof Version ? $version->label : $version).'].');
     }
 
     /**
@@ -487,7 +487,7 @@ class Index
 
     /**
      * The cache store that manifests, fingerprints, search indexes and
-     * pages are kept in: `index.cache.store`, or the app's default.
+     * pages are kept in: `rubric.cache.store`, or the app's default.
      */
     public function store(): CacheRepository
     {
@@ -516,7 +516,7 @@ class Index
         return Project::fromConfig($handle, [
             'title' => Str::headline($handle),
             'prefix' => 'docs',
-            'layout' => 'index::layouts.standalone',
+            'layout' => 'rubric::layouts.standalone',
             'source' => ['driver' => 'path', 'path' => $root.'/docs'],
         ]);
     }

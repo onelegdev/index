@@ -35,22 +35,22 @@ The top of each page has a Copy page button, which copies the page's Markdown, a
 
 ## MCP server
 
-With [`laravel/mcp`](https://laravel.com/docs/mcp) installed, Index offers an MCP server that agents can connect to. It has two tools:
+With [`laravel/mcp`](https://laravel.com/docs/mcp) installed, Rubric offers an MCP server that agents can connect to. It has two tools:
 
 - `search-docs` searches one version of a project, latest unless the agent names another, and returns each matching section's page, heading, URL and the text around the match.
 - `read-page` returns a page's Markdown, as its `.md` URL does, from the page's URL or its path below the project.
 
-Index registers no route for it. Add it to `routes/ai.php`, over HTTP, locally for agents on the same machine, or both:
+Rubric registers no route for it. Add it to `routes/ai.php`, over HTTP, locally for agents on the same machine, or both:
 
 ```php
 use Laravel\Mcp\Facades\Mcp;
-use Onelegdev\Index\Mcp\DocsServer;
+use Onelegdev\Rubric\Mcp\DocsServer;
 
 Mcp::web('mcp/docs', DocsServer::class);
 Mcp::local('docs', DocsServer::class);
 ```
 
-The server's route runs none of the project's `middleware`, so add authentication or `throttle` to it yourself, such as `->middleware('auth:sanctum')`. Every call asks the [`viewIndex` gate](/docs/getting-started/configuration#access), and the tools list only the projects the reader may see. Searches count against the same `index-search` rate limiter as the search dialog.
+The server's route runs none of the project's `middleware`, so add authentication or `throttle` to it yourself, such as `->middleware('auth:sanctum')`. Every call asks the [`viewRubric` gate](/docs/getting-started/configuration#access), and the tools list only the projects the reader may see. Searches count against the same `rubric-search` rate limiter as the search dialog.
 
 ## Search engines
 
@@ -58,7 +58,7 @@ The server's route runs none of the project's `middleware`, so add authenticatio
 - **Sitemaps.** Each project serves `sitemap.xml` below its prefix, listing canonical URLs only. Unmaintained versions are left out.
 - **noindex.** Pages, Markdown and `llms.txt` of unmaintained versions are sent with `X-Robots-Tag: noindex`.
 
-Markdown, `llms.txt` and sitemaps ask the [`viewIndex` gate](/docs/getting-started/configuration#access) like pages do.
+Markdown, `llms.txt` and sitemaps ask the [`viewRubric` gate](/docs/getting-started/configuration#access) like pages do.
 
 ## HTTP caching
 

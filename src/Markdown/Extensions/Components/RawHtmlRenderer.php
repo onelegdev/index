@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown\Extensions\Components;
+namespace Onelegdev\Rubric\Markdown\Extensions\Components;
 
 use InvalidArgumentException;
 use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
@@ -10,7 +10,7 @@ use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Renderer\ChildNodeRendererInterface;
 use League\CommonMark\Renderer\NodeRendererInterface;
-use Onelegdev\Index\Markdown\RenderContext;
+use Onelegdev\Rubric\Markdown\RenderContext;
 
 /**
  * Renders raw HTML in trusted docs. Component tags become live Blade

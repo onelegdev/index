@@ -3,21 +3,21 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Artisan;
-use Onelegdev\Index\Tests\TestCase;
+use Onelegdev\Rubric\Tests\TestCase;
 
-function aboutIndex(): array
+function aboutRubric(): array
 {
-    Artisan::call('about', ['--only' => 'index', '--json' => true]);
+    Artisan::call('about', ['--only' => 'rubric', '--json' => true]);
 
-    return json_decode(Artisan::output(), true)['index'];
+    return json_decode(Artisan::output(), true)['rubric'];
 }
 
 it('shows how each project and the hosting settings are configured', function () {
     config([
-        'index.cache.store' => 'array',
-        'index.storage.disk' => 's3',
-        'index.queue.connection' => 'redis',
-        'index.webhook.secret' => 'secret',
+        'rubric.cache.store' => 'array',
+        'rubric.storage.disk' => 's3',
+        'rubric.queue.connection' => 'redis',
+        'rubric.webhook.secret' => 'secret',
     ]);
 
     $this->withProjects([
@@ -37,21 +37,21 @@ it('shows how each project and the hosting settings are configured', function ()
         ],
     ]);
 
-    expect(aboutIndex())->toMatchArray([
+    expect(aboutRubric())->toMatchArray([
         'cache_store' => 'array',
         'caching' => 'ON',
-        'storage' => 's3 / index',
+        'storage' => 's3 / rubric',
         'queue' => 'redis / default',
         'search' => 'local',
-        'webhook' => 'ENABLED / index/webhook / 1 project secret',
+        'webhook' => 'ENABLED / rubric/webhook / 1 project secret',
         'project_handbook' => 'path / /handbook / default kit / trusted',
         'project_widgets' => 'disk / docs.example.com/widgets / flux kit',
-        'project_broken' => 'INVALID / /docs/broken / The source driver of Index project [broken] must be path, git or disk.',
+        'project_broken' => 'INVALID / /docs/broken / The source driver of Rubric project [broken] must be path, git or disk.',
     ]);
 });
 
 it('shows the webhook as off and the queue as the app default when nothing is set', function () {
-    expect(aboutIndex())->toMatchArray([
+    expect(aboutRubric())->toMatchArray([
         'webhook' => 'OFF',
         'queue' => 'app default',
     ]);
@@ -60,23 +60,23 @@ it('shows the webhook as off and the queue as the app default when nothing is se
 it('shows caching as off in the local environment', function () {
     app()->detectEnvironment(fn () => 'local');
 
-    expect(aboutIndex()['caching'])->toBe('OFF / local');
+    expect(aboutRubric()['caching'])->toBe('OFF / local');
 });
 
 it('never shows a webhook secret', function () {
-    config(['index.webhook.secret' => 'global-secret-value']);
+    config(['rubric.webhook.secret' => 'global-secret-value']);
 
-    expect(json_encode(aboutIndex()))->not->toContain('global-secret-value');
+    expect(json_encode(aboutRubric()))->not->toContain('global-secret-value');
 });
 
 it('reads neither the docs nor the cache store', function () {
-    config(['index.cache.store' => 'missing']);
+    config(['rubric.cache.store' => 'missing']);
 
     $this->withProjects([
         'gone' => ['source' => ['driver' => 'path', 'path' => '/nowhere/at/all']],
     ]);
 
-    expect(aboutIndex())->toMatchArray([
+    expect(aboutRubric())->toMatchArray([
         'cache_store' => 'missing',
         'project_gone' => 'path / /docs/gone / default kit / trusted',
     ]);

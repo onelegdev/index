@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown\Extensions\Containers;
+namespace Onelegdev\Rubric\Markdown\Extensions\Containers;
 
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Support\HtmlString;
@@ -11,7 +11,7 @@ use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Renderer\ChildNodeRendererInterface;
 use League\CommonMark\Renderer\NodeRendererInterface;
-use Onelegdev\Index\Markdown\Extensions\CodeBlocks\CodeInfo;
+use Onelegdev\Rubric\Markdown\Extensions\CodeBlocks\CodeInfo;
 
 /**
  * Renders a container through the kit: `details` as a disclosure,
@@ -28,12 +28,12 @@ final readonly class ContainerRenderer implements NodeRendererInterface
         }
 
         if ($node->type === 'code-group') {
-            return $this->views->make('index::markdown.code-group', [
+            return $this->views->make('rubric::markdown.code-group', [
                 'panels' => $this->panels($node, $childRenderer),
             ])->render();
         }
 
-        return $this->views->make('index::markdown.container', [
+        return $this->views->make('rubric::markdown.container', [
             'type' => $node->type,
             'title' => $node->title,
             'content' => new HtmlString($childRenderer->renderNodes($node->children())),

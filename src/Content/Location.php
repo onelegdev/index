@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Content;
+namespace Onelegdev\Rubric\Content;
 
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Versions\Version;
 
 /**
  * Where a path below a project's prefix points: a version and the slug of

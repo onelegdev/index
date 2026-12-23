@@ -8,13 +8,13 @@ redirect_from:
 
 # Button
 
-<x-index::example file="button-variants" region="primary" />
+<x-rubric::example file="button-variants" region="primary" />
 
 <<< examples/button-variants.blade.php#primary
 
 ## Handling clicks
 
-<x-index::example file="counter" region="usage" />
+<x-rubric::example file="counter" region="usage" />
 
 ## Inline
 
@@ -24,4 +24,4 @@ redirect_from:
 
 ## Playground
 
-<x-index::playground file="button" />
+<x-rubric::playground file="button" />

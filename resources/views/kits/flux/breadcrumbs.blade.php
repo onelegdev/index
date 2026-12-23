@@ -1,7 +1,7 @@
 @props(['items' => []])
 
 @if (count($items) > 0)
-    <nav aria-label="{{ __('index::index.breadcrumbs') }}" data-index-breadcrumbs {{ $attributes }}>
+    <nav aria-label="{{ __('rubric::rubric.breadcrumbs') }}" data-rubric-breadcrumbs {{ $attributes }}>
         <flux:breadcrumbs>
             @foreach ($items as $item)
                 @if ($loop->last)

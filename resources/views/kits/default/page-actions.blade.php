@@ -1,7 +1,7 @@
 @props(['markdown'])
 
 @php
-    $prompt = __('index::index.actions.prompt', ['url' => $markdown]);
+    $prompt = __('rubric::rubric.actions.prompt', ['url' => $markdown]);
 @endphp
 
 <div
@@ -26,7 +26,7 @@
     }"
     x-on:keydown.escape.window="open = false"
     x-on:click.outside="open = false"
-    data-index-page-actions
+    data-rubric-page-actions
     {{ $attributes->class('relative inline-flex text-sm') }}
 >
     <button
@@ -35,7 +35,7 @@
         class="flex items-center gap-1.5 rounded-l-md border border-zinc-200 px-2.5 py-1 font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900"
     >
         <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5" /><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" /></svg>
-        <span x-text="copied ? @js(__('index::index.actions.copied')) : @js(__('index::index.actions.copy'))">{{ __('index::index.actions.copy') }}</span>
+        <span x-text="copied ? @js(__('rubric::rubric.actions.copied')) : @js(__('rubric::rubric.actions.copy'))">{{ __('rubric::rubric.actions.copy') }}</span>
     </button>
 
     <button
@@ -43,7 +43,7 @@
         x-on:click="open = ! open"
         x-bind:aria-expanded="open"
         aria-haspopup="true"
-        aria-label="{{ __('index::index.actions.more') }}"
+        aria-label="{{ __('rubric::rubric.actions.more') }}"
         class="rounded-r-md border border-l-0 border-zinc-200 px-1.5 text-zinc-500 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
     >
         <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
@@ -56,9 +56,9 @@
         class="absolute right-0 top-full z-20 mt-1 w-56 rounded-md border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-800 dark:bg-zinc-900"
     >
         @foreach ([
-            [__('index::index.actions.markdown'), $markdown],
-            [__('index::index.actions.claude'), 'https://claude.ai/new?q='.rawurlencode($prompt)],
-            [__('index::index.actions.chatgpt'), 'https://chatgpt.com/?hints=search&q='.rawurlencode($prompt)],
+            [__('rubric::rubric.actions.markdown'), $markdown],
+            [__('rubric::rubric.actions.claude'), 'https://claude.ai/new?q='.rawurlencode($prompt)],
+            [__('rubric::rubric.actions.chatgpt'), 'https://chatgpt.com/?hints=search&q='.rawurlencode($prompt)],
         ] as [$label, $href])
             <a
                 href="{{ $href }}"

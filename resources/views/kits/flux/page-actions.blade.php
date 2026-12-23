@@ -1,7 +1,7 @@
 @props(['markdown'])
 
 @php
-    $prompt = __('index::index.actions.prompt', ['url' => $markdown]);
+    $prompt = __('rubric::rubric.actions.prompt', ['url' => $markdown]);
 @endphp
 
 <div
@@ -23,21 +23,21 @@
             }
         },
     }"
-    data-index-page-actions
+    data-rubric-page-actions
     {{ $attributes->class('inline-flex') }}
 >
     <flux:button.group>
         <flux:button size="sm" icon="clipboard-document" x-on:click="copy()">
-            <span x-text="copied ? @js(__('index::index.actions.copied')) : @js(__('index::index.actions.copy'))">{{ __('index::index.actions.copy') }}</span>
+            <span x-text="copied ? @js(__('rubric::rubric.actions.copied')) : @js(__('rubric::rubric.actions.copy'))">{{ __('rubric::rubric.actions.copy') }}</span>
         </flux:button>
 
         <flux:dropdown align="end">
-            <flux:button size="sm" icon="chevron-down" :aria-label="__('index::index.actions.more')" />
+            <flux:button size="sm" icon="chevron-down" :aria-label="__('rubric::rubric.actions.more')" />
 
             <flux:menu>
-                <flux:menu.item :href="$markdown" target="_blank" icon="document-text">{{ __('index::index.actions.markdown') }}</flux:menu.item>
-                <flux:menu.item href="https://claude.ai/new?q={{ rawurlencode($prompt) }}" target="_blank" icon="arrow-top-right-on-square">{{ __('index::index.actions.claude') }}</flux:menu.item>
-                <flux:menu.item href="https://chatgpt.com/?hints=search&q={{ rawurlencode($prompt) }}" target="_blank" icon="arrow-top-right-on-square">{{ __('index::index.actions.chatgpt') }}</flux:menu.item>
+                <flux:menu.item :href="$markdown" target="_blank" icon="document-text">{{ __('rubric::rubric.actions.markdown') }}</flux:menu.item>
+                <flux:menu.item href="https://claude.ai/new?q={{ rawurlencode($prompt) }}" target="_blank" icon="arrow-top-right-on-square">{{ __('rubric::rubric.actions.claude') }}</flux:menu.item>
+                <flux:menu.item href="https://chatgpt.com/?hints=search&q={{ rawurlencode($prompt) }}" target="_blank" icon="arrow-top-right-on-square">{{ __('rubric::rubric.actions.chatgpt') }}</flux:menu.item>
             </flux:menu>
         </flux:dropdown>
     </flux:button.group>

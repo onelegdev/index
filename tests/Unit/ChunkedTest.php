@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
-use Onelegdev\Index\Cache\Chunked;
+use Onelegdev\Rubric\Cache\Chunked;
 
 /**
  * An array store that lists its keys and the size of its largest entry.

@@ -2,7 +2,7 @@
 
 <a
     href="{{ $href }}"
-    data-index-link-card
+    data-rubric-link-card
     @unless (\Illuminate\Support\Str::startsWith($href, ['http://', 'https://', '//'])) wire:navigate @endunless
     {{ $attributes->class('group my-6 block no-underline!') }}
 >

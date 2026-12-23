@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Facades;
+namespace Onelegdev\Rubric\Facades;
 
 use Illuminate\Support\Facades\Facade;
 
 /**
- * @see \Onelegdev\Index\Index
+ * @see \Onelegdev\Rubric\Rubric
  */
-class Index extends Facade
+class Rubric extends Facade
 {
     /**
      * The registry is scoped to a request, so the facade resolves it anew.
@@ -18,6 +18,6 @@ class Index extends Facade
 
     protected static function getFacadeAccessor(): string
     {
-        return \Onelegdev\Index\Index::class;
+        return \Onelegdev\Rubric\Rubric::class;
     }
 }

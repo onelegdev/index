@@ -1,7 +1,7 @@
 /*
  * Builds the default kit's views the way a host app does: Tailwind run from
- * the app, with Index installed under vendor/ and the @source line that
- * index:install prints. Each stylesheet in tests/Fixtures/tailwind is one
+ * the app, with Rubric installed under vendor/ and the @source line that
+ * rubric:install prints. Each stylesheet in tests/Fixtures/tailwind is one
  * kind of host app. Run with `npm test`.
  */
 import { test, before } from 'node:test';
@@ -43,7 +43,7 @@ let reference;
 before(() => {
     rmSync(host, { recursive: true, force: true });
     mkdirSync(join(host, 'resources/css'), { recursive: true });
-    cpSync(join(root, 'resources/views'), join(host, 'vendor/onelegdev/index/resources/views'), { recursive: true });
+    cpSync(join(root, 'resources/views'), join(host, 'vendor/onelegdev/rubric/resources/views'), { recursive: true });
 
     // Like a Laravel app, which keeps vendor/ out of git, so Tailwind's
     // automatic source detection skips it and only @source reaches it.
@@ -52,7 +52,7 @@ before(() => {
 
     // Every class the kit's views need, and nothing else.
     mkdirSync(join(host, 'reference'));
-    writeFileSync(join(host, 'reference/app.css'), '@import "tailwindcss" source(none);\n@source "../vendor/onelegdev/index/resources/views";\n');
+    writeFileSync(join(host, 'reference/app.css'), '@import "tailwindcss" source(none);\n@source "../vendor/onelegdev/rubric/resources/views";\n');
     reference = tailwind(join(host, 'reference'), 'app.css');
 });
 
@@ -60,7 +60,7 @@ test('the reference build has the kit classes', () => {
     assert.ok(classes(reference).size > 300, `only ${classes(reference).size} classes`);
 });
 
-test("index:install's @source line gives the host every kit class", () => {
+test("rubric:install's @source line gives the host every kit class", () => {
     assert.deepEqual([...classes(build('default'))].sort(), [...classes(reference)].sort());
 });
 

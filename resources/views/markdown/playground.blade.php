@@ -1,1 +1,1 @@
-<x-index::playground :playground="$playground" :values="$values ?? null" :preview="$preview ?? null" :code="$code" />
+<x-rubric::playground :playground="$playground" :values="$values ?? null" :preview="$preview ?? null" :code="$code" />

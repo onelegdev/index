@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown;
+namespace Onelegdev\Rubric\Markdown;
 
 use Closure;
 use Illuminate\Support\HtmlString;
-use Onelegdev\Index\Content\InvalidContent;
-use Onelegdev\Index\Examples\ExampleMode;
-use Onelegdev\Index\Examples\ExampleRepository;
+use Onelegdev\Rubric\Content\InvalidContent;
+use Onelegdev\Rubric\Examples\ExampleMode;
+use Onelegdev\Rubric\Examples\ExampleRepository;
 
 /**
  * What one render knows beyond the Markdown: whether the source is trusted,
@@ -68,7 +68,7 @@ final class RenderContext
     {
         $this->fragments[] = $blade;
 
-        return '<!--index-blade:'.$this->nonce.':'.(count($this->fragments) - 1).'-->';
+        return '<!--rubric-blade:'.$this->nonce.':'.(count($this->fragments) - 1).'-->';
     }
 
     public function nonce(): string

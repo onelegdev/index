@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown\Extensions\Examples;
+namespace Onelegdev\Rubric\Markdown\Extensions\Examples;
 
 use Illuminate\Contracts\View\Factory;
 use InvalidArgumentException;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Renderer\ChildNodeRendererInterface;
 use League\CommonMark\Renderer\NodeRendererInterface;
-use Onelegdev\Index\Examples\ExampleMode;
-use Onelegdev\Index\Examples\ExampleRepository;
-use Onelegdev\Index\Examples\Region;
-use Onelegdev\Index\Markdown\Highlighter;
-use Onelegdev\Index\Markdown\RenderContext;
+use Onelegdev\Rubric\Examples\ExampleMode;
+use Onelegdev\Rubric\Examples\ExampleRepository;
+use Onelegdev\Rubric\Examples\Region;
+use Onelegdev\Rubric\Markdown\Highlighter;
+use Onelegdev\Rubric\Markdown\RenderContext;
 
 /**
  * Renders an example beside its source, a snippet as highlighted code, and
@@ -63,10 +63,10 @@ final readonly class ExampleRenderer implements NodeRendererInterface
         if ($this->context->mode() === ExampleMode::Live && $examples->project !== null) {
             $version = $examples->version === null ? '' : ' version="'.e($examples->version).'"';
 
-            return $this->context->blade('<livewire:index-playground project="'.e($examples->project).'"'.$version.' file="'.e($playground->name).'" />');
+            return $this->context->blade('<livewire:rubric-playground project="'.e($examples->project).'"'.$version.' file="'.e($playground->name).'" />');
         }
 
-        return $this->views->make('index::markdown.playground', [
+        return $this->views->make('rubric::markdown.playground', [
             'playground' => $playground,
             'code' => $this->highlighter->frame($playground->usage($playground->defaults()), 'blade'),
         ])->render();

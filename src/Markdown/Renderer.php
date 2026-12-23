@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown;
+namespace Onelegdev\Rubric\Markdown;
 
 use Illuminate\Contracts\View\Factory;
 use Illuminate\View\Compilers\BladeCompiler;
@@ -23,17 +23,17 @@ use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Parser\MarkdownParser;
 use League\CommonMark\Renderer\HtmlRenderer;
-use Onelegdev\Index\Content\InvalidContent;
-use Onelegdev\Index\Examples\ExampleRepository;
-use Onelegdev\Index\Examples\Region;
-use Onelegdev\Index\Markdown\Extensions\CodeBlocks\CodeBlockRenderer;
-use Onelegdev\Index\Markdown\Extensions\CodeBlocks\CodeInfo;
-use Onelegdev\Index\Markdown\Extensions\Components\ComponentExtension;
-use Onelegdev\Index\Markdown\Extensions\Containers\ContainerExtension;
-use Onelegdev\Index\Markdown\Extensions\Examples\ExampleBlock;
-use Onelegdev\Index\Markdown\Extensions\Examples\ExampleExtension;
-use Onelegdev\Index\Markdown\Extensions\Examples\PlaygroundBlock;
-use Onelegdev\Index\Markdown\Extensions\Examples\SnippetBlock;
+use Onelegdev\Rubric\Content\InvalidContent;
+use Onelegdev\Rubric\Examples\ExampleRepository;
+use Onelegdev\Rubric\Examples\Region;
+use Onelegdev\Rubric\Markdown\Extensions\CodeBlocks\CodeBlockRenderer;
+use Onelegdev\Rubric\Markdown\Extensions\CodeBlocks\CodeInfo;
+use Onelegdev\Rubric\Markdown\Extensions\Components\ComponentExtension;
+use Onelegdev\Rubric\Markdown\Extensions\Containers\ContainerExtension;
+use Onelegdev\Rubric\Markdown\Extensions\Examples\ExampleBlock;
+use Onelegdev\Rubric\Markdown\Extensions\Examples\ExampleExtension;
+use Onelegdev\Rubric\Markdown\Extensions\Examples\PlaygroundBlock;
+use Onelegdev\Rubric\Markdown\Extensions\Examples\SnippetBlock;
 use Phiki\Phiki;
 
 /**
@@ -192,7 +192,7 @@ final class Renderer
      * playgrounds become their source, snippets are imported, `+live`
      * fences become plain code and `{{version}}` links are filled in.
      * Nothing is rendered, so no example runs. A missing example keeps
-     * its tag, as `index:check` reports it.
+     * its tag, as `rubric:check` reports it.
      *
      * @param  string|null  $title  Added as a level-one heading when the Markdown has none
      */
@@ -355,7 +355,7 @@ final class Renderer
             'html_input' => $trusted ? 'allow' : 'escape',
             'allow_unsafe_links' => false,
             'heading_permalink' => [
-                'html_class' => 'index-anchor',
+                'html_class' => 'rubric-anchor',
                 'id_prefix' => '',
                 'fragment_prefix' => '',
                 'apply_id_to_heading' => true,

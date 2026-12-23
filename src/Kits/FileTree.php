@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Kits;
+namespace Onelegdev\Rubric\Kits;
 
 use DOMDocument;
 use DOMElement;
 use DOMNode;
 
 /**
- * Reads the nested Markdown list inside `<x-index::file-tree>` into entries
+ * Reads the nested Markdown list inside `<x-rubric::file-tree>` into entries
  * a kit can draw.
  *
  * Each item's first word is its name and the rest a comment. A name that
