@@ -1,8 +1,8 @@
 # Release Notes
 
-## [Unreleased](https://github.com/onelegdev/index/compare/v0.2.0...HEAD)
+## [Unreleased](https://github.com/onelegdev/rubric/compare/v0.2.0...HEAD)
 
-## [v0.2.0](https://github.com/onelegdev/index/compare/v0.1.0...v0.2.0) - 2026-12-23
+## [v0.2.0](https://github.com/onelegdev/rubric/compare/v0.1.0...v0.2.0) - 2026-12-23
 
 Index is now called Rubric. The package is `onelegdev/rubric` and the namespace is `Onelegdev\Rubric`. This release renames the package and changes nothing else.
 
@@ -26,7 +26,7 @@ Everything named `index` is now named `rubric`. To upgrade an app from v0.1.0:
 
 **Full Changelog**: https://github.com/onelegdev/rubric/compare/v0.1.0...v0.2.0
 
-## [v0.1.0](https://github.com/onelegdev/index/compare/bd72bdb09467b8791c17d11c454d4af0d4b39fef...v0.1.0) - 2026-12-22
+## [v0.1.0](https://github.com/onelegdev/rubric/compare/bd72bdb09467b8791c17d11c454d4af0d4b39fef...v0.1.0) - 2026-12-22
 
 The first release of Index, a documentation engine for Laravel. It renders Markdown docs inside your Laravel app, in your app's own layout, with live Blade and Livewire examples.
 
