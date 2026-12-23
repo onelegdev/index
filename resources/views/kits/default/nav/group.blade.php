@@ -3,7 +3,7 @@
 @if ($collapsible)
     {{-- The sidebar persists across pages, so the group around the new page opens itself. --}}
     <details
-        data-index-nav-group
+        data-rubric-nav-group
         @if ($open) open @endif
         x-data
         x-on:livewire:navigated.document="$nextTick(() => { if ($el.querySelector('[data-current]')) $el.open = true })"
@@ -20,7 +20,7 @@
                     <span>{{ $label }}</span>
 
                     @if ($badge)
-                        <x-index::badge>{{ $badge }}</x-index::badge>
+                        <x-rubric::badge>{{ $badge }}</x-rubric::badge>
                     @endif
                 </a>
             @else

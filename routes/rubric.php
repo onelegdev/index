@@ -3,26 +3,26 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
-use Onelegdev\Index\Http\Controllers\LlmsController;
-use Onelegdev\Index\Http\Controllers\MarkdownController;
-use Onelegdev\Index\Http\Controllers\PageController;
-use Onelegdev\Index\Http\Controllers\SitemapController;
-use Onelegdev\Index\Http\Controllers\StylesheetController;
-use Onelegdev\Index\Http\Controllers\WebhookController;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Projects\InvalidProjectException;
-use Onelegdev\Index\Projects\Project;
+use Onelegdev\Rubric\Http\Controllers\LlmsController;
+use Onelegdev\Rubric\Http\Controllers\MarkdownController;
+use Onelegdev\Rubric\Http\Controllers\PageController;
+use Onelegdev\Rubric\Http\Controllers\SitemapController;
+use Onelegdev\Rubric\Http\Controllers\StylesheetController;
+use Onelegdev\Rubric\Http\Controllers\WebhookController;
+use Onelegdev\Rubric\Projects\InvalidProjectException;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Rubric;
 
-Route::get('vendor/index/index.css', StylesheetController::class)->name('index.assets.css');
+Route::get('vendor/rubric/rubric.css', StylesheetController::class)->name('rubric.assets.css');
 
 // Signed requests only, so it needs no session or CSRF token. It exists once
 // there is a global secret or a delivered project with a secret of its own.
-$secret = config('index.webhook.secret');
+$secret = config('rubric.webhook.secret');
 
-if ((is_string($secret) && $secret !== '') || array_filter(app(Index::class)->projects(), fn ($project): bool => $project->secret !== null) !== []) {
-    $path = config('index.webhook.path');
+if ((is_string($secret) && $secret !== '') || array_filter(app(Rubric::class)->projects(), fn ($project): bool => $project->secret !== null) !== []) {
+    $path = config('rubric.webhook.path');
 
-    Route::post(is_string($path) && $path !== '' ? $path : 'index/webhook', WebhookController::class)->name('index.webhook');
+    Route::post(is_string($path) && $path !== '' ? $path : 'rubric/webhook', WebhookController::class)->name('rubric.webhook');
 }
 
 // Laravel takes the first route that matches, and these are registered
@@ -30,15 +30,15 @@ if ((is_string($secret) && $secret !== '') || array_filter(app(Index::class)->pr
 // it goes first. A project without one would otherwise shadow the app with
 // its catch-all, so its routes are fallbacks, which Laravel tries after every
 // other route, also when routes are cached: the app's own routes win, and
-// index:check reports a page they hide. Deeper prefixes go first, so docs/a
+// rubric:check reports a page they hide. Deeper prefixes go first, so docs/a
 // keeps its pages when another project sits at docs or at the site root.
-$projects = [...app(Index::class)->projects(), ...app(Index::class)->invalidProjects()];
+$projects = [...app(Rubric::class)->projects(), ...app(Rubric::class)->invalidProjects()];
 
 uasort($projects, fn (Project|InvalidProjectException $a, Project|InvalidProjectException $b): int => [$b->domain !== null, $b->prefix === '' ? 0 : substr_count($b->prefix, '/') + 1]
     <=> [$a->domain !== null, $a->prefix === '' ? 0 : substr_count($a->prefix, '/') + 1]);
 
 foreach ($projects as $project) {
-    $group = Route::prefix($project->prefix)->name("index.{$project->handle}.");
+    $group = Route::prefix($project->prefix)->name("rubric.{$project->handle}.");
 
     if ($project->domain !== null) {
         $group->domain($project->domain);

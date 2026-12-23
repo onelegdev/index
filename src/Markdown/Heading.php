@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown;
+namespace Onelegdev\Rubric\Markdown;
 
 /**
  * A heading listed in a page's table of contents.

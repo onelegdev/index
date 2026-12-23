@@ -27,7 +27,7 @@ The [workflow in the delivery guide](/docs/serving/delivering-docs#step-3-add-th
 
 ## Write docs with the code
 
-Change the docs in the same pull request as the code. They then wait on `main` together and go live together, and `index:check` in CI tells you when a change breaks an example.
+Change the docs in the same pull request as the code. They then wait on `main` together and go live together, and `rubric:check` in CI tells you when a change breaks an example.
 
 Mark what is new with the version it will appear in, because `1.x` covers every 1.x release and some readers haven't updated yet:
 
@@ -81,7 +81,7 @@ From then on:
 
 When you stop maintaining 1.x, say so on the docs site, and its pages get a "No longer maintained" banner:
 
-```php title="config/index.php"
+```php title="config/rubric.php"
 'widgets' => [
     // ...
     'versions' => [
@@ -100,7 +100,7 @@ Readers who try 2.0 early need its docs before the release. You can publish `mai
 
 First tell the docs site that 1.x is still latest. Otherwise `2.x` takes over the unversioned URLs as soon as it arrives, because it's the highest version:
 
-```php title="config/index.php"
+```php title="config/rubric.php"
 'widgets' => [
     // ...
     'default' => '1.x',
@@ -115,7 +115,7 @@ on:
     branches: [main]
 
 # ...
-      - run: vendor/bin/testbench index:publish widgets --label=2.x --url=https://docs.example.com/index/webhook
+      - run: vendor/bin/testbench rubric:publish widgets --label=2.x --url=https://docs.example.com/rubric/webhook
 ```
 
 `2.x` now has an "Upcoming release" banner, and `/docs/widgets/next` leads to it. When you release `v2.0.0`, remove `default` from the docs site and delete the second workflow, or `main` goes on publishing unreleased changes to `2.x`.

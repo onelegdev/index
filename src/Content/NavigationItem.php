@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Content;
+namespace Onelegdev\Rubric\Content;
 
 /**
  * A sidebar link: either a page, addressed by slug, or a pinned URL.

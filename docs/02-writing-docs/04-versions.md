@@ -12,7 +12,7 @@ A project is unversioned until it declares its versions. A folder never becomes 
 
 | Way | Choose it when | Keep in mind |
 |---|---|---|
-| A folder per version, declared in `config/index.php` | The docs live in the app that serves them. **Recommended** for an app | You copy the folder when a new version starts |
+| A folder per version, declared in `config/rubric.php` | The docs live in the app that serves them. **Recommended** for an app | You copy the folder when a new version starts |
 | In git, with the code | A package publishes its docs with [each release](/docs/serving/package-workflow). **Recommended** for a package | Needs a [docs site](/docs/serving/delivering-docs). The docs folder holds no version folders |
 | A folder per version, declared in `docs.yaml` | A package keeps every version on `main` | A [docs site](/docs/serving/delivering-docs#version-folders-on-one-branch) receives all versions at once. You take snapshots of older versions yourself |
 
@@ -20,9 +20,9 @@ With folders, only one version's examples run live. The others need [snapshots](
 
 ## Version folders
 
-Keep each version in a folder of its own and declare them in `config/index.php`:
+Keep each version in a folder of its own and declare them in `config/rubric.php`:
 
-```php title="config/index.php"
+```php title="config/rubric.php"
 'widgets' => [
     'source' => ['driver' => 'path', 'path' => resource_path('docs/widgets')],
     'versions' => [
@@ -59,7 +59,7 @@ versions:
 
 `versions: folders` works here too, without options.
 
-The workbench preview and `index:snapshot` read version folders this way, and `index:publish` sends them all to a docs site in one bundle, as described under [delivering docs](/docs/serving/delivering-docs#version-folders-on-one-branch). `index:pull` takes one version per ref, so a pulled ref can't declare them.
+The workbench preview and `rubric:snapshot` read version folders this way, and `rubric:publish` sends them all to a docs site in one bundle, as described under [delivering docs](/docs/serving/delivering-docs#version-folders-on-one-branch). `rubric:pull` takes one version per ref, so a pulled ref can't declare them.
 
 ### Options
 
@@ -72,7 +72,7 @@ The workbench preview and `index:snapshot` read version folders this way, and `i
 
 ## Labels and order
 
-Labels are whatever you write: branch lines such as `2.x` and `1.3.x`, or tags such as `3.0.0-beta.2`. Index orders them as Composer does, newest first. A label that isn't a version number, such as `main`, is rejected.
+Labels are whatever you write: branch lines such as `2.x` and `1.3.x`, or tags such as `3.0.0-beta.2`. Rubric orders them as Composer does, newest first. A label that isn't a version number, such as `main`, is rejected.
 
 Each version gets a role:
 
@@ -110,7 +110,7 @@ We recommend it for every link in versioned docs. A link without it always leads
 From code, pass the version to the facade:
 
 ```php
-Index::url('widgets', 'getting-started/installation', '1.3.x');
+Rubric::url('widgets', 'getting-started/installation', '1.3.x');
 ```
 
 ## The version menu

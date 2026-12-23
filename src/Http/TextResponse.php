@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Http;
+namespace Onelegdev\Rubric\Http;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Onelegdev\Index\Versions\VersionStatus;
+use Onelegdev\Rubric\Versions\VersionStatus;
 
 /**
  * The responses agents and crawlers fetch again and again: Markdown twins,
  * `llms.txt`, `llms-full.txt` and sitemaps. They carry no session data and
  * render the same bytes for the same reader, so each gets an ETag of its
  * content and a `304` when the client already has it. The ETag is checked
- * only after the `viewIndex` gate, and the response stays private unless
+ * only after the `viewRubric` gate, and the response stays private unless
  * the app's middleware says otherwise, because `llms.txt` and sitemaps
  * leave out versions the reader may not see.
  *

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown;
+namespace Onelegdev\Rubric\Markdown;
 
 /**
  * The HTML of a page, with the headings its table of contents lists.

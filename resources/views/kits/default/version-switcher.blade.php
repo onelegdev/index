@@ -1,8 +1,8 @@
 @props(['versions' => [], 'current' => null])
 
 @php
-    $releases = array_values(array_filter($versions, fn (array $entry): bool => $entry['status'] !== \Onelegdev\Index\Versions\VersionStatus::PreRelease));
-    $preReleases = array_values(array_filter($versions, fn (array $entry): bool => $entry['status'] === \Onelegdev\Index\Versions\VersionStatus::PreRelease));
+    $releases = array_values(array_filter($versions, fn (array $entry): bool => $entry['status'] !== \Onelegdev\Rubric\Versions\VersionStatus::PreRelease));
+    $preReleases = array_values(array_filter($versions, fn (array $entry): bool => $entry['status'] === \Onelegdev\Rubric\Versions\VersionStatus::PreRelease));
 @endphp
 
 @if (count($versions) > 1)
@@ -17,7 +17,7 @@
             x-on:click="open = ! open"
             x-bind:aria-expanded="open"
             aria-haspopup="true"
-            aria-label="{{ __('index::index.versions.label') }}"
+            aria-label="{{ __('rubric::rubric.versions.label') }}"
             class="flex w-full items-center justify-between gap-2 rounded-md border border-zinc-200 px-3 py-1.5 font-medium text-zinc-950 hover:border-zinc-400 dark:border-zinc-800 dark:text-white dark:hover:border-zinc-600"
         >
             <span>{{ $current?->label }}</span>
@@ -30,7 +30,7 @@
             x-transition.opacity
             class="absolute inset-x-0 z-20 mt-1 rounded-md border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-800 dark:bg-zinc-900"
         >
-            @foreach (['' => $releases, __('index::index.versions.pre_releases') => $preReleases] as $heading => $entries)
+            @foreach (['' => $releases, __('rubric::rubric.versions.pre_releases') => $preReleases] as $heading => $entries)
                 @if ($entries !== [])
                     @if ($heading !== '')
                         <p class="mt-1 border-t border-zinc-200 px-3 pt-2 pb-1 text-xs font-semibold text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">{{ $heading }}</p>
@@ -48,10 +48,10 @@
                                 >
                                     <span>{{ $entry['label'] }}</span>
 
-                                    @if (in_array($entry['status'], [\Onelegdev\Index\Versions\VersionStatus::Latest, \Onelegdev\Index\Versions\VersionStatus::Next], true))
-                                        <x-index::badge>{{ __('index::index.versions.'.$entry['status']->value) }}</x-index::badge>
-                                    @elseif ($entry['status'] === \Onelegdev\Index\Versions\VersionStatus::Unmaintained)
-                                        <span class="text-xs text-zinc-400 dark:text-zinc-500">{{ __('index::index.versions.unmaintained') }}</span>
+                                    @if (in_array($entry['status'], [\Onelegdev\Rubric\Versions\VersionStatus::Latest, \Onelegdev\Rubric\Versions\VersionStatus::Next], true))
+                                        <x-rubric::badge>{{ __('rubric::rubric.versions.'.$entry['status']->value) }}</x-rubric::badge>
+                                    @elseif ($entry['status'] === \Onelegdev\Rubric\Versions\VersionStatus::Unmaintained)
+                                        <span class="text-xs text-zinc-400 dark:text-zinc-500">{{ __('rubric::rubric.versions.unmaintained') }}</span>
                                     @endif
                                 </a>
                             </li>

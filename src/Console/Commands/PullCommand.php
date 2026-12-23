@@ -2,30 +2,30 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Console\Commands;
+namespace Onelegdev\Rubric\Console\Commands;
 
 use Illuminate\Console\Command;
-use Onelegdev\Index\Delivery\Puller;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Projects\Project;
+use Onelegdev\Rubric\Delivery\Puller;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Rubric;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Throwable;
 
-#[AsCommand(name: 'index:pull')]
+#[AsCommand(name: 'rubric:pull')]
 final class PullCommand extends Command
 {
-    protected $signature = 'index:pull
+    protected $signature = 'rubric:pull
         {project? : Pull one project instead of every git project}
         {--ref= : Pull only the versions on this branch or tag}';
 
     protected $description = 'Fetch the docs folder of each configured git ref onto the storage disk';
 
-    public function handle(Index $index, Puller $puller): int
+    public function handle(Rubric $rubric, Puller $puller): int
     {
         try {
             $projects = $this->argument('project') !== null
-                ? [$index->project((string) $this->argument('project'))]
-                : array_values(array_filter($index->projects(), fn (Project $project): bool => $project->driver === 'git'));
+                ? [$rubric->project((string) $this->argument('project'))]
+                : array_values(array_filter($rubric->projects(), fn (Project $project): bool => $project->driver === 'git'));
         } catch (Throwable $e) {
             $this->components->error($e->getMessage());
 

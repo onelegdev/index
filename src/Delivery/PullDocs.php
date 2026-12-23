@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Delivery;
+namespace Onelegdev\Rubric\Delivery;
 
 use DateTimeInterface;
 use Illuminate\Bus\Queueable;
@@ -12,7 +12,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Date;
-use Onelegdev\Index\Index;
+use Onelegdev\Rubric\Rubric;
 
 /**
  * Pulls a git project's docs on a queue worker, as the webhook asks when
@@ -57,8 +57,8 @@ final class PullDocs implements ShouldBeUniqueUntilProcessing, ShouldQueue
     ) {
         // Left unset, Laravel picks the connection and queue, so on
         // Laravel 13 a route set with Queue::route() still applies.
-        $connection = config('index.queue.connection');
-        $queue = config('index.queue.queue');
+        $connection = config('rubric.queue.connection');
+        $queue = config('rubric.queue.queue');
 
         if (is_string($connection) && $connection !== '') {
             $this->onConnection($connection);
@@ -69,9 +69,9 @@ final class PullDocs implements ShouldBeUniqueUntilProcessing, ShouldQueue
         }
     }
 
-    public function handle(Index $index, Puller $puller): void
+    public function handle(Rubric $rubric, Puller $puller): void
     {
-        $puller->pull($index->project($this->project), $this->ref);
+        $puller->pull($rubric->project($this->project), $this->ref);
     }
 
     public function uniqueId(): string

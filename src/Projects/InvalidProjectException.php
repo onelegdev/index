@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Projects;
+namespace Onelegdev\Rubric\Projects;
 
 use InvalidArgumentException;
 

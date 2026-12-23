@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Gate;
-use Onelegdev\Index\Facades\Index;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Tests\TestCase;
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Facades\Rubric;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Tests\TestCase;
+use Onelegdev\Rubric\Versions\Version;
 
 beforeEach(function () {
     $this->withProjects([
@@ -38,8 +38,8 @@ it('lists every page of latest in llms.txt', function () {
 
     expect($text)->toStartWith("# Widgets\n\n> Introduction to Widgets 2.x.\n");
 
-    foreach (Index::manifest('widgets')->pages as $page) {
-        expect($text)->toContain('('.Index::markdownUrl('widgets', $page->slug).')');
+    foreach (Rubric::manifest('widgets')->pages as $page) {
+        expect($text)->toContain('('.Rubric::markdownUrl('widgets', $page->slug).')');
     }
 
     expect($text)
@@ -74,7 +74,7 @@ it('puts every page in llms-full.txt with examples as source', function () {
         ->toContain("# Modal\nSource: http://localhost/docs/widgets/components/modal\n")
         ->toContain("\n---\n\n")
         ->toContain('<x-widgets::button wire:click="increment">')
-        ->not->toContain('<x-index::example')
+        ->not->toContain('<x-rubric::example')
         ->not->toContain('wire:snapshot');
 });
 
@@ -93,7 +93,7 @@ it('serves a Markdown twin of every page', function () {
         // …+live becomes a plain fence, and the playground its default usage.
         ->toContain("```blade\n<x-widgets::button variant=\"secondary\">Inline</x-widgets::button>\n```")
         ->not->toContain('+live')
-        ->not->toContain('<x-index::playground')
+        ->not->toContain('<x-rubric::playground')
         ->not->toContain('<<<');
 });
 
@@ -139,8 +139,8 @@ it('serves Markdown to readers that ask for it', function () {
         ->assertHeader('Vary', 'Accept');
 });
 
-it('asks the viewIndex gate before serving Markdown and llms.txt', function () {
-    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.2');
+it('asks the viewRubric gate before serving Markdown and llms.txt', function () {
+    Gate::define('viewRubric', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.2');
 
     $this->get('/docs/widgets/3.0.0-beta.2/index.md')->assertForbidden();
     $this->get('/docs/widgets/3.0.0-beta.2/llms.txt')->assertForbidden();
@@ -180,7 +180,7 @@ it('renders page actions that link to the Markdown twin', function () {
     $html = $this->get('/docs/widgets/1.3.x/components/button')->assertOk()->getContent();
 
     expect($html)
-        ->toContain('data-index-page-actions')
+        ->toContain('data-rubric-page-actions')
         ->toContain('href="http://localhost/docs/widgets/1.3.x/components/button.md"')
         ->toContain('https://claude.ai/new?q='.rawurlencode('Read http://localhost/docs/widgets/1.3.x/components/button.md so I can ask questions about it.'))
         ->toContain('https://chatgpt.com/?hints=search&amp;q=');
@@ -225,7 +225,7 @@ it('lists only pages that latest lacks from other versions in the sitemap', func
         ->not->toContain('ancient');
 });
 
-it('leaves versions the viewIndex gate refuses out of the sitemap', function () {
+it('leaves versions the viewRubric gate refuses out of the sitemap', function () {
     $this->withProjects(['guide' => [
         'source' => ['driver' => 'path', 'path' => docsFolder([
             '3.0.0-beta.1/index.md' => '# Home',
@@ -237,14 +237,14 @@ it('leaves versions the viewIndex gate refuses out of the sitemap', function () 
         'versions' => 'folders',
     ]]);
 
-    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.1');
+    Gate::define('viewRubric', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.1');
 
     expect($this->get('/docs/guide/sitemap.xml')->assertOk()->getContent())
         ->toContain('/docs/guide</loc>', '/docs/guide/1.x/legacy</loc>')
         ->not->toContain('preview');
 });
 
-it('lists other versions at their own URLs when the viewIndex gate refuses latest', function () {
+it('lists other versions at their own URLs when the viewRubric gate refuses latest', function () {
     $this->withProjects(['guide' => [
         'source' => ['driver' => 'path', 'path' => docsFolder([
             '2.x/index.md' => '# Home',
@@ -255,7 +255,7 @@ it('lists other versions at their own URLs when the viewIndex gate refuses lates
         'versions' => 'folders',
     ]]);
 
-    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '2.x');
+    Gate::define('viewRubric', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '2.x');
 
     $xml = $this->get('/docs/guide/sitemap.xml')->assertOk()->getContent();
 
@@ -270,8 +270,8 @@ it('lists other versions at their own URLs when the viewIndex gate refuses lates
         ->assertHeader('Link', '<http://localhost/docs/guide/1.x>; rel="canonical", <http://localhost/docs/guide/1.x/index.md>; rel="alternate"; type="text/markdown"');
 });
 
-it('refuses the sitemap of an unversioned project the viewIndex gate refuses', function () {
-    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project): bool => $project->handle !== 'handbook');
+it('refuses the sitemap of an unversioned project the viewRubric gate refuses', function () {
+    Gate::define('viewRubric', fn (?Authenticatable $user, Project $project): bool => $project->handle !== 'handbook');
 
     $this->get('/handbook/sitemap.xml')->assertForbidden();
     $this->get('/docs/widgets/sitemap.xml')->assertOk();
@@ -300,17 +300,17 @@ it('answers a repeated fetch of Markdown, llms.txt and sitemaps with 304', funct
 it('gives llms.txt a new ETag when the reader may see other versions', function () {
     $before = $this->get('/docs/widgets/llms.txt')->headers->get('ETag');
 
-    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.2');
+    Gate::define('viewRubric', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.2');
 
     $this->get('/docs/widgets/llms.txt', ['If-None-Match' => $before])
         ->assertOk()
         ->assertDontSee('3.0.0-beta.2');
 });
 
-it('asks the viewIndex gate before answering with 304', function () {
+it('asks the viewRubric gate before answering with 304', function () {
     $etag = $this->get('/docs/widgets/3.0.0-beta.2/index.md')->headers->get('ETag');
 
-    Gate::define('viewIndex', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.2');
+    Gate::define('viewRubric', fn (?Authenticatable $user, Project $project, ?Version $version): bool => $version?->label !== '3.0.0-beta.2');
 
     $this->get('/docs/widgets/3.0.0-beta.2/index.md', ['If-None-Match' => $etag])->assertForbidden();
 });

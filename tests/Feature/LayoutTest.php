@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\View;
-use Onelegdev\Index\Tests\TestCase;
+use Onelegdev\Rubric\Tests\TestCase;
 
 function handbookWithLayout(TestCase $test, ?string $layout = null): void
 {
@@ -20,7 +20,7 @@ function handbookWithLayout(TestCase $test, ?string $layout = null): void
 it('uses the standalone layout when the app has none', function () {
     handbookWithLayout($this);
 
-    $this->get('/handbook')->assertOk()->assertSee('vendor/index/index.css', false);
+    $this->get('/handbook')->assertOk()->assertSee('vendor/rubric/rubric.css', false);
 });
 
 it('prefers the Livewire 4 layouts::app layout', function () {
@@ -32,8 +32,8 @@ it('prefers the Livewire 4 layouts::app layout', function () {
         ->assertOk()
         ->assertSee('data-layout="layouts::app"', false)
         ->assertSee('<title>Tools · Handbook</title>', false)
-        ->assertSee('x-persist="index-sidebar-handbook"', false)
-        ->assertDontSee('vendor/index/index.css', false);
+        ->assertSee('x-persist="rubric-sidebar-handbook"', false)
+        ->assertDontSee('vendor/rubric/rubric.css', false);
 });
 
 it('falls back to the components.layouts.app layout of earlier starter kits', function () {
@@ -45,9 +45,9 @@ it('falls back to the components.layouts.app layout of earlier starter kits', fu
 
 it('uses the layout a project names', function () {
     View::addNamespace('layouts', __DIR__.'/../Fixtures/views/layouts');
-    handbookWithLayout($this, 'index::layouts.standalone');
+    handbookWithLayout($this, 'rubric::layouts.standalone');
 
-    $this->get('/handbook')->assertOk()->assertDontSee('data-layout', false)->assertSee('vendor/index/index.css', false);
+    $this->get('/handbook')->assertOk()->assertDontSee('data-layout', false)->assertSee('vendor/rubric/rubric.css', false);
 });
 
 it('injects Livewire so links can use wire:navigate inside an app layout', function () {

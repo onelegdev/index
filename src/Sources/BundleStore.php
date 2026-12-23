@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Sources;
+namespace Onelegdev\Rubric\Sources;
 
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -13,15 +13,15 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Filesystem\Factory as Filesystems;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use InvalidArgumentException;
-use Onelegdev\Index\Cache\Chunked;
-use Onelegdev\Index\Cache\Store;
+use Onelegdev\Rubric\Cache\Chunked;
+use Onelegdev\Rubric\Cache\Store;
 
 /**
  * Delivered docs on the storage disk: one bundle file per version and a
  * `versions.json` that names the current revision of each.
  *
- *     index/widgets/versions.json
- *     index/widgets/2.x/{revision}.bundle
+ *     rubric/widgets/versions.json
+ *     rubric/widgets/2.x/{revision}.bundle
  *
  * A new revision is written next to the old one before `versions.json`
  * points at it, so readers never see half a version. The index and the
@@ -133,7 +133,7 @@ final class BundleStore
         $payload = $this->disk()->get($entry['file']);
 
         if ($payload === null) {
-            throw new InvalidArgumentException("The bundle of Index project [{$project}] {$version} is missing from the storage disk: deliver it again.");
+            throw new InvalidArgumentException("The bundle of Rubric project [{$project}] {$version} is missing from the storage disk: deliver it again.");
         }
 
         $bundle = Bundle::decode($payload, $this->maxSize());
@@ -157,14 +157,14 @@ final class BundleStore
      * whether it was uploaded or pulled: otherwise its folders would be
      * served as sections of one version.
      *
-     * @param  string|null  $disk  Another disk than the configured one, as `index:publish --disk` writes
+     * @param  string|null  $disk  Another disk than the configured one, as `rubric:publish --disk` writes
      *
      * @throws InvalidArgumentException when the bundle declares version folders, or its layout isn't the project's
      */
     public function put(Bundle $bundle, ?string $disk = null): void
     {
         if (! $bundle->isFolders() && $bundle->declaresVersions()) {
-            throw new InvalidArgumentException("The bundle of Index project [{$bundle->project}] {$bundle->version} declares its versions as folders in [docs.yaml], and a delivered version can't hold other versions. Publish every folder at once with index:publish, or deliver each version from its own branch.");
+            throw new InvalidArgumentException("The bundle of Rubric project [{$bundle->project}] {$bundle->version} declares its versions as folders in [docs.yaml], and a delivered version can't hold other versions. Publish every folder at once with rubric:publish, or deliver each version from its own branch.");
         }
 
         $filesystem = $this->disk($disk);
@@ -224,8 +224,8 @@ final class BundleStore
             $where = $this->root($bundle->project);
 
             throw new InvalidArgumentException($bundle->isFolders()
-                ? "Index project [{$bundle->project}] receives each version from its own branch, such as {$label}, so it can't take a bundle of version folders. A project keeps one layout: to change it, delete [{$where}] from the storage disk first."
-                : "Index project [{$bundle->project}] receives all its versions at once, as folders, so it can't take {$bundle->version} on its own. A project keeps one layout: to change it, delete [{$where}] from the storage disk first.");
+                ? "Rubric project [{$bundle->project}] receives each version from its own branch, such as {$label}, so it can't take a bundle of version folders. A project keeps one layout: to change it, delete [{$where}] from the storage disk first."
+                : "Rubric project [{$bundle->project}] receives all its versions at once, as folders, so it can't take {$bundle->version} on its own. A project keeps one layout: to change it, delete [{$where}] from the storage disk first.");
         }
     }
 
@@ -281,30 +281,30 @@ final class BundleStore
 
     public function disk(?string $name = null): Filesystem
     {
-        $name ??= $this->config->get('index.storage.disk');
+        $name ??= $this->config->get('rubric.storage.disk');
 
         return $this->filesystems->disk(is_string($name) && $name !== '' ? $name : null);
     }
 
     /**
      * The largest bundle, in bytes, that this docs site reads or takes
-     * from the webhook (`index.storage.max_bundle_size`).
+     * from the webhook (`rubric.storage.max_bundle_size`).
      */
     public function maxSize(): int
     {
-        $size = $this->config->get('index.storage.max_bundle_size');
+        $size = $this->config->get('rubric.storage.max_bundle_size');
 
         return is_numeric($size) && (int) $size > 0 ? (int) $size : Bundle::MAX_SIZE;
     }
 
     public static function versionsKey(string $project): string
     {
-        return 'index:versions:'.$project;
+        return 'rubric:versions:'.$project;
     }
 
     public static function bundleKey(string $project, string $version): string
     {
-        return 'index:bundle:'.$project.':'.$version;
+        return 'rubric:bundle:'.$project.':'.$version;
     }
 
     /**
@@ -318,14 +318,14 @@ final class BundleStore
 
     public static function lockKey(string $project): string
     {
-        return 'index:deliver:'.$project;
+        return 'rubric:deliver:'.$project;
     }
 
     private function root(string $project): string
     {
-        $path = $this->config->get('index.storage.path', 'index');
+        $path = $this->config->get('rubric.storage.path', 'rubric');
 
-        return trim((is_string($path) ? $path : 'index').'/'.$project, '/');
+        return trim((is_string($path) ? $path : 'rubric').'/'.$project, '/');
     }
 
     /**
@@ -443,7 +443,7 @@ final class BundleStore
      */
     private function cache(Bundle $bundle): void
     {
-        $version = $bundle->version ?? throw new InvalidArgumentException("The storage disk holds a bundle of version folders for Index project [{$bundle->project}] where one version belongs: deliver it again.");
+        $version = $bundle->version ?? throw new InvalidArgumentException("The storage disk holds a bundle of version folders for Rubric project [{$bundle->project}] where one version belongs: deliver it again.");
         $chunks = [];
         $batch = [];
         $size = 0;

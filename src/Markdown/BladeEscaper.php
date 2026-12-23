@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown;
+namespace Onelegdev\Rubric\Markdown;
 
 /**
  * Turns rendered HTML with live fragments into a Blade template in which
@@ -14,7 +14,7 @@ namespace Onelegdev\Index\Markdown;
  */
 final class BladeEscaper
 {
-    public const string SEGMENTS = '__indexSegments';
+    public const string SEGMENTS = '__rubricSegments';
 
     /**
      * @param  list<string>  $fragments  Blade, by placeholder number
@@ -22,7 +22,7 @@ final class BladeEscaper
      */
     public static function escape(string $html, string $nonce, array $fragments): array
     {
-        $parts = preg_split('/<!--index-blade:'.preg_quote($nonce, '/').':(\d+)-->/', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$html];
+        $parts = preg_split('/<!--rubric-blade:'.preg_quote($nonce, '/').':(\d+)-->/', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$html];
         $template = '';
         $segments = [];
 

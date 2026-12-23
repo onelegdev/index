@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Mcp;
+namespace Onelegdev\Rubric\Mcp;
 
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
-use Onelegdev\Index\Mcp\Tools\ReadPage;
-use Onelegdev\Index\Mcp\Tools\SearchDocs;
+use Onelegdev\Rubric\Mcp\Tools\ReadPage;
+use Onelegdev\Rubric\Mcp\Tools\SearchDocs;
 
 /**
  * Lets agents search and read the app's docs. Needs `laravel/mcp`, and the
  * app registers it in `routes/ai.php` with `Mcp::web()` or `Mcp::local()`.
- * Every call asks the `viewIndex` gate, as the pages do.
+ * Every call asks the `viewRubric` gate, as the pages do.
  */
 #[Instructions('Searches and reads this documentation. Use search-docs to find the sections that answer a question, then read-page with a URL from its results, or from llms.txt, to read the whole page as Markdown, with live examples as their source.')]
 class DocsServer extends Server

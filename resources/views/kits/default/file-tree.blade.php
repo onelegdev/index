@@ -23,7 +23,7 @@
 @endphp
 
 @if (count($entries) > 0)
-    <div data-index-file-tree {{ $attributes->class('my-6 overflow-x-auto rounded-lg border border-zinc-200 bg-zinc-50 py-3 pr-4 font-mono text-[0.8125rem] leading-6 dark:border-zinc-800 dark:bg-zinc-900 [&>ul]:pl-4!') }}>
+    <div data-rubric-file-tree {{ $attributes->class('my-6 overflow-x-auto rounded-lg border border-zinc-200 bg-zinc-50 py-3 pr-4 font-mono text-[0.8125rem] leading-6 dark:border-zinc-800 dark:bg-zinc-900 [&>ul]:pl-4!') }}>
         {!! $draw($entries) !!}
     </div>
 @endif

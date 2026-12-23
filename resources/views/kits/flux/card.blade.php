@@ -1,6 +1,6 @@
 @props(['title' => null])
 
-<flux:card data-index-card :attributes="$attributes->class('my-6 text-sm')">
+<flux:card data-rubric-card :attributes="$attributes->class('my-6 text-sm')">
     @if ($title)
         <flux:heading class="mb-2">{{ $title }}</flux:heading>
     @endif

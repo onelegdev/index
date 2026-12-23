@@ -1,7 +1,7 @@
 @props(['tabs'])
 
 {{-- A tab links to its first page but stays current on all of its pages, so Livewire mustn't track it. --}}
-<nav aria-label="{{ __('index::index.tabs') }}" {{ $attributes }}>
+<nav aria-label="{{ __('rubric::rubric.tabs') }}" {{ $attributes }}>
     <ul class="flex gap-6 overflow-x-auto border-b border-zinc-200 text-sm dark:border-zinc-800">
         @foreach ($tabs as $tab)
             <li class="shrink-0">

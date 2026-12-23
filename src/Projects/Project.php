@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Projects;
+namespace Onelegdev\Rubric\Projects;
 
 use InvalidArgumentException;
-use Onelegdev\Index\Sources\BundleStore;
-use Onelegdev\Index\Sources\DiskSource;
-use Onelegdev\Index\Sources\PathSource;
-use Onelegdev\Index\Sources\Source;
+use Onelegdev\Rubric\Sources\BundleStore;
+use Onelegdev\Rubric\Sources\DiskSource;
+use Onelegdev\Rubric\Sources\PathSource;
+use Onelegdev\Rubric\Sources\Source;
 
 /**
- * One documented product, as configured under `index.projects`.
+ * One documented product, as configured under `rubric.projects`.
  */
 final readonly class Project
 {
@@ -73,53 +73,53 @@ final readonly class Project
         // A misspelled key would otherwise do nothing, silently: `trust`
         // leaves a project untrusted, and a misspelled `secret` lets the
         // global secret sign for it.
-        self::assertKnown($config, self::KEYS, "Index project [{$handle}]");
+        self::assertKnown($config, self::KEYS, "Rubric project [{$handle}]");
 
         if (isset($config['source']) && ! is_array($config['source'])) {
-            throw new InvalidArgumentException("The [source] of Index project [{$handle}] must be an array with a [driver].");
+            throw new InvalidArgumentException("The [source] of Rubric project [{$handle}] must be an array with a [driver].");
         }
 
         $source = $config['source'] ?? [];
         $driver = $source['driver'] ?? 'path';
 
         if (! is_string($driver) || ! isset(self::SOURCE_KEYS[$driver])) {
-            throw new InvalidArgumentException('The source driver of Index project ['.$handle.'] must be path, git or disk.');
+            throw new InvalidArgumentException('The source driver of Rubric project ['.$handle.'] must be path, git or disk.');
         }
 
-        self::assertKnown($source, self::SOURCE_KEYS[$driver], "the {$driver} source of Index project [{$handle}]");
+        self::assertKnown($source, self::SOURCE_KEYS[$driver], "the {$driver} source of Rubric project [{$handle}]");
 
         if ($driver === 'path' && ! is_string($source['path'] ?? null)) {
-            throw new InvalidArgumentException("Index project [{$handle}] needs a source path.");
+            throw new InvalidArgumentException("Rubric project [{$handle}] needs a source path.");
         }
 
         if ($driver === 'git' && (! is_string($source['url'] ?? null) || $source['url'] === '')) {
-            throw new InvalidArgumentException("Index project [{$handle}] needs the [url] of its git repository.");
+            throw new InvalidArgumentException("Rubric project [{$handle}] needs the [url] of its git repository.");
         }
 
         if ($driver !== 'path' && $store === null) {
-            throw new InvalidArgumentException("Index project [{$handle}] is read from the storage disk, which needs a bundle store.");
+            throw new InvalidArgumentException("Rubric project [{$handle}] is read from the storage disk, which needs a bundle store.");
         }
 
         $versions = $config['versions'] ?? null;
 
         if ($versions !== null && ! is_array($versions) && $versions !== 'folders') {
-            throw new InvalidArgumentException("The [versions] of Index project [{$handle}] must be null, 'folders', a list of folders or a map of versions to options.");
+            throw new InvalidArgumentException("The [versions] of Rubric project [{$handle}] must be null, 'folders', a list of folders or a map of versions to options.");
         }
 
         // A delivered project's versions come with each bundle or ref. Version
         // folders are declared in the package's docs.yaml, not here.
         if ($driver !== 'path' && ($versions === 'folders' || (is_array($versions) && $versions !== [] && array_is_list($versions)))) {
-            throw new InvalidArgumentException("The [versions] of Index project [{$handle}] must map labels to options, because its versions come with the delivery. If the package keeps each version in a folder, list the folders under [versions] in its docs.yaml and deliver them with index:publish.");
+            throw new InvalidArgumentException("The [versions] of Rubric project [{$handle}] must map labels to options, because its versions come with the delivery. If the package keeps each version in a folder, list the folders under [versions] in its docs.yaml and deliver them with rubric:publish.");
         }
 
         if (isset($config['prefix']) && ! is_string($config['prefix'])) {
-            throw new InvalidArgumentException("The [prefix] option of Index project [{$handle}] must be a string.");
+            throw new InvalidArgumentException("The [prefix] option of Rubric project [{$handle}] must be a string.");
         }
 
         $trusted = $config['trusted'] ?? null;
 
         if ($trusted !== null && ! is_bool($trusted)) {
-            throw new InvalidArgumentException("The [trusted] option of Index project [{$handle}] must be true or false.");
+            throw new InvalidArgumentException("The [trusted] option of Rubric project [{$handle}] must be true or false.");
         }
 
         return new self(
@@ -180,7 +180,7 @@ final readonly class Project
         $value = $config[$key] ?? null;
 
         if ($handle !== null && $value !== null && ! is_string($value)) {
-            throw new InvalidArgumentException("The [{$key}] option of Index project [{$handle}] must be a string.");
+            throw new InvalidArgumentException("The [{$key}] option of Rubric project [{$handle}] must be a string.");
         }
 
         return is_string($value) && $value !== '' ? $value : null;
@@ -197,7 +197,7 @@ final readonly class Project
         // Dropping a value that isn't a name would also drop, say, the
         // `auth` that keeps private docs private.
         if (! is_array($middleware) || ! array_is_list($middleware) || array_filter($middleware, fn (mixed $name): bool => ! is_string($name)) !== []) {
-            throw new InvalidArgumentException("The [middleware] of Index project [{$handle}] must be a list of middleware names, such as ['web'].");
+            throw new InvalidArgumentException("The [middleware] of Rubric project [{$handle}] must be a list of middleware names, such as ['web'].");
         }
 
         /** @var list<string> $middleware */

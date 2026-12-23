@@ -1,1 +1,1 @@
-<div data-index-search>{{ $html }}</div>
+<div data-rubric-search>{{ $html }}</div>

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
-use Onelegdev\Index\Facades\Index;
-use Onelegdev\Index\Tests\TestCase;
+use Onelegdev\Rubric\Facades\Rubric;
+use Onelegdev\Rubric\Tests\TestCase;
 
 beforeEach(function () {
     $this->withProjects([
@@ -24,7 +24,7 @@ it('renders a project home page in the standalone layout', function () {
     $this->get('/handbook')
         ->assertOk()
         ->assertSee('<title>Handbook</title>', false)
-        ->assertSee('vendor/index/index.css?v=', false)
+        ->assertSee('vendor/rubric/rubric.css?v=', false)
         ->assertSee('The handbook is unversioned.');
 });
 
@@ -51,7 +51,7 @@ it('renders the sidebar with pinned links, groups and the current page', functio
         ->assertSee('href="https://status.example.com"', false)
         ->assertSee('target="_blank"', false)
         ->assertSeeInOrder(['Handbook', 'Getting started', 'Your first day', 'Tools', '2024', '2024 retro'])
-        ->assertSee('x-persist="index-sidebar-handbook"', false);
+        ->assertSee('x-persist="rubric-sidebar-handbook"', false);
 
     expect($response->getContent())->toMatch('#href="http://localhost/handbook/onboarding/tools"\s+wire:navigate\s+data-current#');
 });
@@ -76,11 +76,11 @@ it('renders a frontmatter badge in the sidebar', function () {
 });
 
 it('names routes per project and builds URLs with the facade', function () {
-    expect(Route::has('index.handbook.page'))->toBeTrue()
-        ->and(Route::has('index.widgets.page'))->toBeTrue()
-        ->and(Index::url('handbook'))->toBe('http://localhost/handbook')
-        ->and(Index::url('handbook', '/onboarding/tools/'))->toBe('http://localhost/handbook/onboarding/tools')
-        ->and(Index::url('widgets', 'components/button'))->toBe('http://localhost/docs/widgets/components/button');
+    expect(Route::has('rubric.handbook.page'))->toBeTrue()
+        ->and(Route::has('rubric.widgets.page'))->toBeTrue()
+        ->and(Rubric::url('handbook'))->toBe('http://localhost/handbook')
+        ->and(Rubric::url('handbook', '/onboarding/tools/'))->toBe('http://localhost/handbook/onboarding/tools')
+        ->and(Rubric::url('widgets', 'components/button'))->toBe('http://localhost/docs/widgets/components/button');
 });
 
 it('places a project on a domain', function () {
@@ -122,7 +122,7 @@ it('only lets trusted projects redirect off the site', function (bool $trusted, 
 ]);
 
 it('serves the prebuilt stylesheet', function () {
-    $response = $this->get(route('index.assets.css'))->assertOk();
+    $response = $this->get(route('rubric.assets.css'))->assertOk();
 
     expect($response->headers->get('Content-Type'))->toStartWith('text/css')
         ->and($response->headers->get('Cache-Control'))->toContain('immutable');
@@ -143,8 +143,8 @@ it('opens the collapsible group around the current page and links its index', fu
     $html = (string) $this->get('/docs/nested/guides/forms/inputs')->assertOk()->getContent();
 
     // The desktop sidebar: forms is open, tables stays closed.
-    expect($html)->toMatch('#<details\s+data-index-nav-group\s+open\b(?:(?!</summary>).)*<a\s+href="http://localhost/docs/nested/guides/forms"#s')
-        ->and($html)->toMatch('#<details\s+data-index-nav-group\s+x-data(?:(?!</summary>).)*>Tables</span>#s')
+    expect($html)->toMatch('#<details\s+data-rubric-nav-group\s+open\b(?:(?!</summary>).)*<a\s+href="http://localhost/docs/nested/guides/forms"#s')
+        ->and($html)->toMatch('#<details\s+data-rubric-nav-group\s+x-data(?:(?!</summary>).)*>Tables</span>#s')
         ->and($html)->not->toContain('Secret');
 
     $this->get('/docs/nested/guides/tables/secret')->assertOk()->assertSee('Secret')->assertDontSee('rel="prev"', false);
@@ -165,7 +165,7 @@ it('shows the tab that holds the page and lists only its sidebar', function () {
 
     expect($html)->toMatch('#<a\s+href="http://localhost/docs/tabbed"\s+wire:navigate\s+wire:current.ignore\s+class#')
         ->and($html)->toMatch('#href="http://localhost/docs/tabbed/api/client"\s+wire:navigate\s+wire:current.ignore\s+data-current aria-current="page"#')
-        ->and($html)->toContain('x-persist="index-sidebar-tabbed-1"')
+        ->and($html)->toContain('x-persist="rubric-sidebar-tabbed-1"')
         ->and($html)->not->toContain('<span>Setup</span>');
 
     $this->get('/docs/tabbed/llms.txt')->assertOk()->assertSeeInOrder(['## Guide', '- [Home]', '### Guides', '- [Setup]', '## API', '### Api', '- [Client]'], false);
@@ -223,7 +223,7 @@ it('routes a nested prefix to its own project whatever the config order', functi
     $this->get('/docs/handbook/onboarding/tools.md')->assertOk()->assertSee('# Tools', false);
 });
 
-it('fails index:check on a page the app\'s own routes hide', function () {
+it('fails rubric:check on a page the app\'s own routes hide', function () {
     $this->withProjects([
         'root' => [
             'prefix' => '',
@@ -231,13 +231,13 @@ it('fails index:check on a page the app\'s own routes hide', function () {
         ],
     ]);
 
-    $this->artisan('index:check')->assertSuccessful();
+    $this->artisan('rubric:check')->assertSuccessful();
 
     Route::get('onboarding/{page}', fn () => 'App onboarding');
     Route::get('pricing', fn () => 'Pricing page');
     $this->app['router']->getRoutes()->refreshNameLookups();
 
-    $this->artisan('index:check')
+    $this->artisan('rubric:check')
         ->expectsOutputToContain("is hidden by the app's route [onboarding/{page}]")
         ->doesntExpectOutputToContain('pricing')
         ->assertFailed();

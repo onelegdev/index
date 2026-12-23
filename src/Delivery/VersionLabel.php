@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Delivery;
+namespace Onelegdev\Rubric\Delivery;
 
 use InvalidArgumentException;
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Versions\Version;
 
 /**
  * Works out which version a checkout publishes, the way Composer names it:

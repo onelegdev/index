@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown\Extensions\Examples;
+namespace Onelegdev\Rubric\Markdown\Extensions\Examples;
 
 use Illuminate\Contracts\View\Factory;
 use League\CommonMark\Environment\EnvironmentBuilderInterface;
 use League\CommonMark\Extension\ExtensionInterface;
-use Onelegdev\Index\Markdown\Highlighter;
-use Onelegdev\Index\Markdown\RenderContext;
+use Onelegdev\Rubric\Markdown\Highlighter;
+use Onelegdev\Rubric\Markdown\RenderContext;
 
 /**
  * Live examples and playgrounds from a version's `examples/` folder, and
@@ -27,7 +27,7 @@ final readonly class ExampleExtension implements ExtensionInterface
         $renderer = new ExampleRenderer($this->context, $this->highlighter, $this->views);
 
         $environment
-            // Ahead of component tags, which would otherwise claim <x-index::example>.
+            // Ahead of component tags, which would otherwise claim <x-rubric::example>.
             ->addBlockStartParser(new ExampleStartParser, 50)
             ->addRenderer(ExampleBlock::class, $renderer)
             ->addRenderer(SnippetBlock::class, $renderer)

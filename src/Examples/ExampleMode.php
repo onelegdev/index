@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Examples;
+namespace Onelegdev\Rubric\Examples;
 
 /**
  * How a version shows its examples.

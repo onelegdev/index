@@ -10,10 +10,10 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
-use Onelegdev\Index\Content\InvalidContent;
-use Onelegdev\Index\Examples\ExampleMode;
-use Onelegdev\Index\Examples\ExampleResolver;
-use Onelegdev\Index\Tests\TestCase;
+use Onelegdev\Rubric\Content\InvalidContent;
+use Onelegdev\Rubric\Examples\ExampleMode;
+use Onelegdev\Rubric\Examples\ExampleResolver;
+use Onelegdev\Rubric\Tests\TestCase;
 
 function widgets(array $config = []): array
 {
@@ -35,7 +35,7 @@ it('runs the examples of the latest version live', function () {
         ->toContain('<button type="button" data-widgets-button="secondary" >Inline</button>')
         ->toContain('wire:snapshot')
         ->toMatch('/<button type="button" data-widgets-button="primary" wire:click="increment">\s*Clicked 0 times/')
-        ->not->toContain('data-index-static');
+        ->not->toContain('data-rubric-static');
 });
 
 it('runs a live Livewire example', function () {
@@ -43,7 +43,7 @@ it('runs a live Livewire example', function () {
 
     expect(app(ExampleResolver::class)->resolve('widgets')->mode)->toBe(ExampleMode::Live);
 
-    Livewire::test('index-widgets-2-x::counter')
+    Livewire::test('rubric-widgets-2-x::counter')
         ->assertSee('Clicked 0 times')
         ->call('increment')
         ->call('increment')
@@ -77,27 +77,27 @@ function updateLivewire(string $snapshot, array $calls = []): TestResponse
 
 it('registers a live example on the update request that carries it', function () {
     $this->withProjects(widgets());
-    $snapshot = snapshotOf($this->get('/docs/widgets/components/button')->getContent(), 'index-widgets-2-x::counter');
+    $snapshot = snapshotOf($this->get('/docs/widgets/components/button')->getContent(), 'rubric-widgets-2-x::counter');
 
     // A later request reaches a worker that has never rendered the page.
     $this->projectsAtBoot = widgets();
     $this->refreshApplication();
     Blade::anonymousComponentPath(TestCase::fixture('../components/widgets'), 'widgets');
 
-    expect(app('view')->getFinder()->getHints())->not->toHaveKey('index-widgets-2-x');
+    expect(app('view')->getFinder()->getHints())->not->toHaveKey('rubric-widgets-2-x');
 
     updateLivewire($snapshot, [['path' => '', 'method' => 'increment', 'params' => []]])
         ->assertOk()
         ->assertSee('Clicked 1 times');
 });
 
-it('asks the viewIndex gate on every update of a live example', function () {
+it('asks the viewRubric gate on every update of a live example', function () {
     $allowed = true;
-    Gate::define('viewIndex', function (?Authenticatable $user) use (&$allowed): bool {
+    Gate::define('viewRubric', function (?Authenticatable $user) use (&$allowed): bool {
         return $allowed;
     });
     $this->withProjects(widgets());
-    $snapshot = snapshotOf($this->get('/docs/widgets/components/button')->getContent(), 'index-widgets-2-x::counter');
+    $snapshot = snapshotOf($this->get('/docs/widgets/components/button')->getContent(), 'rubric-widgets-2-x::counter');
     $increment = [['path' => '', 'method' => 'increment', 'params' => []]];
 
     updateLivewire($snapshot, $increment)->assertOk();
@@ -108,20 +108,20 @@ it('asks the viewIndex gate on every update of a live example', function () {
 });
 
 it('skips a version the gate refuses when an update carries none of its components', function () {
-    Gate::define('viewIndex', fn (?Authenticatable $user, $project): bool => $project->handle !== 'handbook');
-    config(['index.projects' => [
+    Gate::define('viewRubric', fn (?Authenticatable $user, $project): bool => $project->handle !== 'handbook');
+    config(['rubric.projects' => [
         ...widgets(),
         'handbook' => ['source' => ['driver' => 'path', 'path' => TestCase::fixture('handbook')]],
     ]]);
 
     app(ExampleResolver::class)->registerLive();
 
-    expect(app('view')->getFinder()->getHints())->toHaveKey('index-widgets-2-x')->not->toHaveKey('index-handbook');
+    expect(app('view')->getFinder()->getHints())->toHaveKey('rubric-widgets-2-x')->not->toHaveKey('rubric-handbook');
 });
 
 it('loads no docs on requests that update no example', function () {
     $this->withProjects(widgets());
-    $search = snapshotOf($this->get('/docs/widgets/components/button')->getContent(), 'index-search');
+    $search = snapshotOf($this->get('/docs/widgets/components/button')->getContent(), 'rubric-search');
 
     // A worker boots with the docs configured.
     $this->projectsAtBoot = widgets();
@@ -131,34 +131,34 @@ it('loads no docs on requests that update no example', function () {
     $this->get('/pricing')->assertOk();
     updateLivewire($search)->assertOk();
 
-    expect(app('view')->getFinder()->getHints())->not->toHaveKey('index-widgets-2-x');
+    expect(app('view')->getFinder()->getHints())->not->toHaveKey('rubric-widgets-2-x');
 });
 
 it('registers only the projects whose examples an update request carries', function () {
-    config(['index.projects' => [
+    config(['rubric.projects' => [
         ...widgets(),
         'handbook' => ['source' => ['driver' => 'path', 'path' => TestCase::fixture('handbook')]],
     ]]);
 
-    app(ExampleResolver::class)->registerLive(['index-widgets-2-x::counter']);
+    app(ExampleResolver::class)->registerLive(['rubric-widgets-2-x::counter']);
 
-    expect(app('view')->getFinder()->getHints())->toHaveKey('index-widgets-2-x')->not->toHaveKey('index-handbook');
+    expect(app('view')->getFinder()->getHints())->toHaveKey('rubric-widgets-2-x')->not->toHaveKey('rubric-handbook');
 
-    Livewire::test('index-widgets-2-x::counter')->call('increment')->assertSee('Clicked 1 times');
+    Livewire::test('rubric-widgets-2-x::counter')->call('increment')->assertSee('Clicked 1 times');
 });
 
 it('reports a project whose docs break while registering an update request and still registers the others', function () {
     Exceptions::fake();
-    config(['index.projects' => [
+    config(['rubric.projects' => [
         ...widgets(),
         'broken' => ['source' => ['driver' => 'path', 'path' => docsFolder(['docs.yaml' => "versions: [\n", 'index.md' => '# Broken'])]],
     ]]);
 
-    app(ExampleResolver::class)->registerLive(['index-broken::counter', 'index-widgets-2-x::counter']);
+    app(ExampleResolver::class)->registerLive(['rubric-broken::counter', 'rubric-widgets-2-x::counter']);
 
     // Without the report, the update would fail only with "component not found".
     Exceptions::assertReported(fn (InvalidContent $e): bool => str_contains($e->getMessage(), 'docs.yaml'));
-    expect(app('view')->getFinder()->getHints())->toHaveKey('index-widgets-2-x');
+    expect(app('view')->getFinder()->getHints())->toHaveKey('rubric-widgets-2-x');
 });
 
 it('shows snapshots for versions that are not installed', function () {
@@ -167,7 +167,7 @@ it('shows snapshots for versions that are not installed', function () {
     $html = $this->get('/docs/widgets/1.3.x/components/button')->assertOk()->getContent();
 
     expect($html)
-        ->toContain('data-index-static')
+        ->toContain('data-rubric-static')
         ->toContain('Static preview')
         ->toContain('<button type="button" data-widgets-button="danger" >Delete</button>')
         ->toContain('<button type="button" data-widgets-button="secondary" >Inline</button>');
@@ -181,21 +181,21 @@ it('shows the source of examples without a snapshot', function () {
 
     $html = $this->get('/docs/widgets/3.0.0-beta.2/components/button')->assertOk()->getContent();
 
-    expect($html)->not->toContain('data-index-example')
+    expect($html)->not->toContain('data-rubric-example')
         ->not->toContain('data-widgets-button')
         ->and(strip_tags($html))->toContain('&lt;x-widgets::button variant=&quot;primary&quot;&gt;Save');
 });
 
 it('runs the examples of the installed version of the project package live', function () {
-    // phiki/phiki 2.x is installed with Index, so the 2.x fixture is the installed version.
+    // phiki/phiki 2.x is installed with Rubric, so the 2.x fixture is the installed version.
     $this->withProjects(widgets(['package' => 'phiki/phiki', 'default' => '1.3.x']));
 
     expect(app(ExampleResolver::class)->liveVersion('widgets')?->label)->toBe('2.x')
         ->and(app(ExampleResolver::class)->resolve('widgets', '2.x')->mode)->toBe(ExampleMode::Live)
         ->and(app(ExampleResolver::class)->resolve('widgets', '1.3.x')->mode)->toBe(ExampleMode::Snapshot);
 
-    $this->get('/docs/widgets/2.x/components/button')->assertOk()->assertDontSee('data-index-static', false);
-    $this->get('/docs/widgets/components/button')->assertOk()->assertSee('data-index-static', false);
+    $this->get('/docs/widgets/2.x/components/button')->assertOk()->assertDontSee('data-rubric-static', false);
+    $this->get('/docs/widgets/components/button')->assertOk()->assertSee('data-rubric-static', false);
 });
 
 it('runs no version live when the package is not installed', function () {
@@ -210,7 +210,7 @@ it('shows examples of untrusted projects as source only', function () {
 
     $html = $this->get('/docs/widgets/1.3.x/components/button')->assertOk()->getContent();
 
-    expect($html)->not->toContain('data-index-example')
+    expect($html)->not->toContain('data-rubric-example')
         ->not->toContain('data-widgets-button')
         ->and(app(ExampleResolver::class)->resolve('widgets')->mode)->toBe(ExampleMode::Source);
 });
@@ -218,12 +218,12 @@ it('shows examples of untrusted projects as source only', function () {
 it('shows the since badge from frontmatter', function () {
     $this->withProjects(widgets());
 
-    $this->get('/docs/widgets/components/button')->assertOk()->assertSee('data-index-since="1.3"', false)->assertSee('Since 1.3');
+    $this->get('/docs/widgets/components/button')->assertOk()->assertSee('data-rubric-since="1.3"', false)->assertSee('Since 1.3');
 });
 
 it('keeps Blade in docs inert on a page with live examples', function () {
     $docs = docsFolder([
-        'index.md' => "# Home\n\n<x-index::since version=\"2.0\" />\n\nShow `{{ \$user->name }}` and @tailwindcss/vite.\n\n```blade +live\n<p>{{ 6 * 7 }}</p>\n```",
+        'index.md' => "# Home\n\n<x-rubric::since version=\"2.0\" />\n\nShow `{{ \$user->name }}` and @tailwindcss/vite.\n\n```blade +live\n<p>{{ 6 * 7 }}</p>\n```",
     ]);
 
     $this->withProjects(['guide' => ['source' => ['driver' => 'path', 'path' => $docs]]]);

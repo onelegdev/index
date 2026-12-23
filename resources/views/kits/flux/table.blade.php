@@ -1,6 +1,6 @@
 @props(['columns' => [], 'rows' => []])
 
-<flux:table data-index-table :attributes="$attributes->class('my-6')">
+<flux:table data-rubric-table :attributes="$attributes->class('my-6')">
     @if (count($columns) > 0)
         <flux:table.columns>
             @foreach ($columns as $column)

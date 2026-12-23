@@ -1,6 +1,6 @@
 /* A host app that changes colours the kit uses. */
 @import "tailwindcss";
-@source "../../vendor/onelegdev/index/resources/views";
+@source "../../vendor/onelegdev/rubric/resources/views";
 
 @theme {
     --color-zinc-500: #123456;

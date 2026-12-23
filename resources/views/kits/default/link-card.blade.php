@@ -2,7 +2,7 @@
 
 <a
     href="{{ $href }}"
-    data-index-link-card
+    data-rubric-link-card
     @unless (\Illuminate\Support\Str::startsWith($href, ['http://', 'https://', '//'])) wire:navigate @endunless
     {{ $attributes->class('group my-6 flex items-center justify-between gap-4 rounded-lg border border-zinc-200 p-5 text-sm no-underline! hover:border-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-600') }}
 >

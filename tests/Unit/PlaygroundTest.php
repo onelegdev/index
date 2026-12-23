@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Onelegdev\Index\Content\InvalidContent;
-use Onelegdev\Index\Examples\Playground;
-use Onelegdev\Index\Examples\PropType;
+use Onelegdev\Rubric\Content\InvalidContent;
+use Onelegdev\Rubric\Examples\Playground;
+use Onelegdev\Rubric\Examples\PropType;
 
 function declaration(string $yaml): Playground
 {

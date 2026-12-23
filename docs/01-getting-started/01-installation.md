@@ -1,10 +1,10 @@
 ---
-description: Install Index, render your first page and put it in your app's layout.
+description: Install Rubric, render your first page and put it in your app's layout.
 ---
 
 # Installation
 
-This guide adds docs to a Laravel app: you install Index, write a page, move it into your app's design and prepare it for production. Follow the steps in order; you have a working page after step 3.
+This guide adds docs to a Laravel app: you install Rubric, write a page, move it into your app's design and prepare it for production. Follow the steps in order; you have a working page after step 3.
 
 Documenting a package instead? Start with the [workbench preview](/docs/getting-started/workbench-preview).
 
@@ -12,27 +12,27 @@ Documenting a package instead? Start with the [workbench preview](/docs/getting-
 
 - PHP 8.3 or later
 - Laravel 12 or 13
-- Livewire 4, which Composer installs with Index if your app doesn't have it
+- Livewire 4, which Composer installs with Rubric if your app doesn't have it
 
-## Step 1: Install Index
+## Step 1: Install Rubric
 
 ```bash
-composer require onelegdev/index
-php artisan index:install
+composer require onelegdev/rubric
+php artisan rubric:install
 ```
 
-The installer publishes `config/index.php`, tells you which layout your pages will render in and prints a line for your Tailwind stylesheet. You need the last two in step 4, so ignore any warnings for now.
+The installer publishes `config/rubric.php`, tells you which layout your pages will render in and prints a line for your Tailwind stylesheet. You need the last two in step 4, so ignore any warnings for now.
 
 ## Step 2: Add a project
 
-A project is one set of docs with its own URL. Add one under `projects` in `config/index.php`:
+A project is one set of docs with its own URL. Add one under `projects` in `config/rubric.php`:
 
-```php title="config/index.php" {2-7}
+```php title="config/rubric.php" {2-7}
 'projects' => [
     'handbook' => [
         'title' => 'Handbook',
         'prefix' => 'handbook',
-        'layout' => 'index::layouts.standalone',
+        'layout' => 'rubric::layouts.standalone',
         'source' => ['driver' => 'path', 'path' => resource_path('docs/handbook')],
     ],
 ],
@@ -40,7 +40,7 @@ A project is one set of docs with its own URL. Add one under `projects` in `conf
 
 - `handbook` is the project's handle, which commands and links use.
 - `prefix` is its URL, here `/handbook`.
-- `layout` starts you off in Index's own layout, which needs no Node build. You replace it in step 4.
+- `layout` starts you off in Rubric's own layout, which needs no Node build. You replace it in step 4.
 - `source` is the folder that holds the Markdown files.
 
 ## Step 3: Write your first pages
@@ -97,15 +97,15 @@ Docs look best inside a layout of your app, with your header, footer and theme. 
 </html>
 ```
 
-Index fills in `$slot`, `$title`, `$description`, `$canonical` and `$noindex`.
+Rubric fills in `$slot`, `$title`, `$description`, `$canonical` and `$noindex`.
 
-### Let Tailwind style Index's views
+### Let Tailwind style Rubric's views
 
-Inside your layout, your own Tailwind build styles the docs. Add the line that `index:install` printed below the `tailwindcss` import, then build:
+Inside your layout, your own Tailwind build styles the docs. Add the line that `rubric:install` printed below the `tailwindcss` import, then build:
 
 ```css title="resources/css/app.css"
 @import "tailwindcss";
-@source "../../vendor/onelegdev/index/resources/views";
+@source "../../vendor/onelegdev/rubric/resources/views";
 ```
 
 ```bash
@@ -116,11 +116,11 @@ Without the `@source` line the pages work but look unstyled.
 
 ### Choose the layout
 
-```php title="config/index.php"
+```php title="config/rubric.php"
 'layout' => 'layouts::docs',
 ```
 
-Run `php artisan index:install` again. It now checks this layout and the stylesheet, and says what is missing. It also warns when a layout that guests can see needs a signed-in user. It keeps your config file.
+Run `php artisan rubric:install` again. It now checks this layout and the stylesheet, and says what is missing. It also warns when a layout that guests can see needs a signed-in user. It keeps your config file.
 
 ### Other layouts
 
@@ -128,14 +128,14 @@ Run `php artisan index:install` again. It now checks this layout and the stylesh
 |---|---|---|
 | `'layouts::docs'`, a layout of your own | You want docs that match your site. **Recommended.** | Nothing, but you maintain the layout |
 | `null`, your app's main layout | That layout works for everyone who may read the docs, signed in or not | Pages fail with a server error for guests if the layout reads `auth()->user()`, as the sidebar of Laravel's Livewire starter kit does |
-| `'index::layouts.standalone'` | You want docs without a Node build, or your Tailwind classes have a prefix | Your header, footer and theme, and the [Flux kit](/docs/customizing/kits#the-flux-kit) |
+| `'rubric::layouts.standalone'` | You want docs without a Node build, or your Tailwind classes have a prefix | Your header, footer and theme, and the [Flux kit](/docs/customizing/kits#the-flux-kit) |
 
-With `null`, Index uses `layouts::app` or `components.layouts.app`, and the standalone layout when the app has neither. See [configuration](/docs/getting-started/configuration#layout) for the details.
+With `null`, Rubric uses `layouts::app` or `components.layouts.app`, and the standalone layout when the app has neither. See [configuration](/docs/getting-started/configuration#layout) for the details.
 
 ## Step 5: Check the docs
 
 ```bash
-php artisan index:check
+php artisan rubric:check
 ```
 
 This renders every page and fails on broken links, invalid frontmatter and mistakes in the config. Run it in CI too, so broken docs never reach production. It doesn't render your layout, so also open a page once while signed out.
@@ -148,10 +148,10 @@ Run Laravel's `optimize` command when you deploy, after building your assets:
 php artisan optimize
 ```
 
-Index hooks into it and builds its page list and search index. Run it on every deploy: once it has run, Index looks for changed docs only the next time it runs.
+Rubric hooks into it and builds its page list and search index. Run it on every deploy: once it has run, Rubric looks for changed docs only the next time it runs.
 
 ::: warning Docs are public
-Anyone can read them unless you say otherwise. To limit who can, add `auth` to the project's `middleware` or define a [`viewIndex` gate](/docs/getting-started/configuration#access).
+Anyone can read them unless you say otherwise. To limit who can, add `auth` to the project's `middleware` or define a [`viewRubric` gate](/docs/getting-started/configuration#access).
 :::
 
 ## When something looks wrong
@@ -160,7 +160,7 @@ Anyone can read them unless you say otherwise. To limit who can, add `auth` to t
 |---|---|
 | A server error only when signed out | The layout expects a signed-in user. Use a [layout of your own](#create-the-layout) |
 | "Vite manifest not found" | Run `npm run build`, or keep `npm run dev` running |
-| Pages without styling | Add the [`@source` line](#let-tailwind-style-indexs-views) and build again |
+| Pages without styling | Add the [`@source` line](#let-tailwind-style-rubrics-views) and build again |
 | The same browser title on every page | Echo `$title` in the layout's `<head>` |
 | A `404` on a page that exists | Check that no folder or file in its path starts with `_` or `.`, and run `php artisan route:clear` if you changed `prefix` with cached routes |
 | Old content in production | Run `php artisan optimize` |

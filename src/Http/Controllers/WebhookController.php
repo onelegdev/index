@@ -2,35 +2,35 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Http\Controllers;
+namespace Onelegdev\Rubric\Http\Controllers;
 
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
-use Onelegdev\Index\Delivery\PullDocs;
-use Onelegdev\Index\Delivery\Puller;
-use Onelegdev\Index\Delivery\Signature;
-use Onelegdev\Index\Http\RateLimits;
-use Onelegdev\Index\Index;
-use Onelegdev\Index\Projects\Project;
-use Onelegdev\Index\Sources\Bundle;
-use Onelegdev\Index\Sources\BundleStore;
-use Onelegdev\Index\Sources\BundleTooLargeException;
+use Onelegdev\Rubric\Delivery\PullDocs;
+use Onelegdev\Rubric\Delivery\Puller;
+use Onelegdev\Rubric\Delivery\Signature;
+use Onelegdev\Rubric\Http\RateLimits;
+use Onelegdev\Rubric\Projects\Project;
+use Onelegdev\Rubric\Rubric;
+use Onelegdev\Rubric\Sources\Bundle;
+use Onelegdev\Rubric\Sources\BundleStore;
+use Onelegdev\Rubric\Sources\BundleTooLargeException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * Receives docs from elsewhere, so changes go live without a deploy:
  *
- * - `X-Index-Event: bundle` stores a bundle uploaded by `index:publish`;
- * - `X-Index-Event: clear` clears a version's caches after `index:publish --disk`;
- * - `X-Index-Event: pull` and GitHub's push event queue `index:pull`.
+ * - `X-Rubric-Event: bundle` stores a bundle uploaded by `rubric:publish`;
+ * - `X-Rubric-Event: clear` clears a version's caches after `rubric:publish --disk`;
+ * - `X-Rubric-Event: pull` and GitHub's push event queue `rubric:pull`.
  *
  * Every request must be signed: with a project's own secret
  * (`source.secret`) for that project, or with the global secret
- * (`index.webhook.secret`) for every project that has none. A leaked
- * secret then reaches only the projects it signs for. Each Index
+ * (`rubric.webhook.secret`) for every project that has none. A leaked
+ * secret then reaches only the projects it signs for. Each Rubric
  * signature is accepted once, so a captured request can't be replayed.
  */
 final class WebhookController
@@ -42,9 +42,9 @@ final class WebhookController
 
     public function __invoke(Request $request): JsonResponse
     {
-        $global = config('index.webhook.secret');
+        $global = config('rubric.webhook.secret');
         $global = is_string($global) && $global !== '' ? $global : null;
-        $projects = $this->index()->projects();
+        $projects = $this->rubric()->projects();
         $own = array_filter(array_map(fn (Project $project): ?string => $project->secret, $projects), is_string(...));
 
         abort_if($global === null && $own === [], 404);
@@ -87,7 +87,7 @@ final class WebhookController
             return $this->refuse($request, 401, 'The request is not signed with a webhook secret, or the signature has expired.');
         }
 
-        // Index's signatures carry a timestamp, so each one is taken once
+        // Rubric's signatures carry a timestamp, so each one is taken once
         // while it is fresh: a captured upload can't be sent again to roll a
         // version back. GitHub signs only the body, and its delivery id isn't
         // signed, so its pushes aren't deduplicated; replaying one only
@@ -105,7 +105,7 @@ final class WebhookController
         } finally {
             // A request that failed on the server may be sent again as it was.
             if (is_string($replayKey) && ($response === null || $response->getStatusCode() >= 500)) {
-                $this->index()->store()->forget($replayKey);
+                $this->rubric()->store()->forget($replayKey);
             }
         }
     }
@@ -122,23 +122,23 @@ final class WebhookController
             if ($github !== null) {
                 return match ($github) {
                     'push' => $this->push($this->json($body, $request), $allowed),
-                    'ping' => $this->answer(200, 'Index is listening.'),
-                    default => $this->answer(202, 'Index ignores this event.'),
+                    'ping' => $this->answer(200, 'Rubric is listening.'),
+                    default => $this->answer(202, 'Rubric ignores this event.'),
                 };
             }
 
-            return match ($request->headers->get('X-Index-Event')) {
+            return match ($request->headers->get('X-Rubric-Event')) {
                 'bundle' => $this->bundle($body, $allowed),
                 'clear' => $this->clear($this->json($body), $allowed),
                 'pull' => $this->pull($this->json($body), $allowed),
-                default => $this->answer(422, 'Index ignores this event.'),
+                default => $this->answer(422, 'Rubric ignores this event.'),
             };
         } catch (BundleTooLargeException $e) {
             return $this->answer(413, $e->getMessage());
         } catch (LockTimeoutException) {
             // Another delivery to the project held its lock for the whole
             // wait. A 5xx releases the signature, so the sender can send the
-            // same request again, and `index:publish` does so by itself.
+            // same request again, and `rubric:publish` does so by itself.
             return $this->answer(503, 'Another delivery to this project is still being stored. Try again shortly.')
                 ->header('Retry-After', (string) BundleStore::WAIT_SECONDS);
         } catch (AccessDeniedHttpException $e) {
@@ -149,15 +149,15 @@ final class WebhookController
     }
 
     /**
-     * Records a verified Index signature for as long as it is fresh, and
+     * Records a verified Rubric signature for as long as it is fresh, and
      * returns its cache key, or false when it was recorded before.
      */
     private function claim(string $header): string|false
     {
-        $key = 'index:webhook:'.hash('sha256', trim($header));
+        $key = 'rubric:webhook:'.hash('sha256', trim($header));
 
         // A timestamp is accepted up to the tolerance on either side of now.
-        return $this->index()->store()->add($key, true, 2 * Signature::TOLERANCE + 1) ? $key : false;
+        return $this->rubric()->store()->add($key, true, 2 * Signature::TOLERANCE + 1) ? $key : false;
     }
 
     /**
@@ -169,11 +169,11 @@ final class WebhookController
         $project = $this->project($bundle->project, $allowed);
 
         if ($project->driver !== 'disk') {
-            throw new InvalidArgumentException("Index project [{$project->handle}] doesn't take bundles: set its source driver to disk.");
+            throw new InvalidArgumentException("Rubric project [{$project->handle}] doesn't take bundles: set its source driver to disk.");
         }
 
         $this->bundles()->put($bundle);
-        $this->index()->forget($project, $bundle->version);
+        $this->rubric()->forget($project, $bundle->version);
 
         return $this->answer(200, "Stored {$project->title} {$bundle->label()}.", [
             'project' => $project->handle,
@@ -191,7 +191,7 @@ final class WebhookController
         $project = $this->project($data['project'] ?? null, $allowed);
         $version = is_string($data['version'] ?? null) ? $data['version'] : null;
 
-        $this->index()->forget($project, $version);
+        $this->rubric()->forget($project, $version);
 
         return $this->answer(200, 'Cleared the caches of '.$project->title.($version === null ? '' : ' '.$version).'.');
     }
@@ -226,7 +226,7 @@ final class WebhookController
         $ref = is_string($data['ref'] ?? null) ? (string) preg_replace('#^refs/(heads|tags)/#', '', $data['ref']) : null;
         $queued = [];
 
-        foreach ($this->index()->projects() as $project) {
+        foreach ($this->rubric()->projects() as $project) {
             if ($project->driver !== 'git' || $ref === null || ! in_array($project->handle, $allowed, true) || ! self::sameRepository((string) $project->repository, $urls)) {
                 continue;
             }
@@ -278,15 +278,15 @@ final class WebhookController
      */
     private function project(mixed $handle, array $allowed): Project
     {
-        if (! is_string($handle) || ! isset($this->index()->projects()[$handle])) {
-            throw new InvalidArgumentException('Index has no project ['.(is_string($handle) ? $handle : '').'].');
+        if (! is_string($handle) || ! isset($this->rubric()->projects()[$handle])) {
+            throw new InvalidArgumentException('Rubric has no project ['.(is_string($handle) ? $handle : '').'].');
         }
 
         if (! in_array($handle, $allowed, true)) {
-            throw new AccessDeniedHttpException("The request is not signed with the webhook secret of Index project [{$handle}].");
+            throw new AccessDeniedHttpException("The request is not signed with the webhook secret of Rubric project [{$handle}].");
         }
 
-        return $this->index()->project($handle);
+        return $this->rubric()->project($handle);
     }
 
     /**
@@ -331,9 +331,9 @@ final class WebhookController
      * Resolved on use: a route keeps its controller, and Octane keeps routes
      * for many requests, while the registry is scoped to one request.
      */
-    private function index(): Index
+    private function rubric(): Rubric
     {
-        return app(Index::class);
+        return app(Rubric::class);
     }
 
     private function bundles(): BundleStore

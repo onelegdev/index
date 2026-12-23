@@ -1,16 +1,16 @@
 @props(['versions' => [], 'current' => null])
 
 @php
-    $releases = array_values(array_filter($versions, fn (array $entry): bool => $entry['status'] !== \Onelegdev\Index\Versions\VersionStatus::PreRelease));
-    $preReleases = array_values(array_filter($versions, fn (array $entry): bool => $entry['status'] === \Onelegdev\Index\Versions\VersionStatus::PreRelease));
+    $releases = array_values(array_filter($versions, fn (array $entry): bool => $entry['status'] !== \Onelegdev\Rubric\Versions\VersionStatus::PreRelease));
+    $preReleases = array_values(array_filter($versions, fn (array $entry): bool => $entry['status'] === \Onelegdev\Rubric\Versions\VersionStatus::PreRelease));
 @endphp
 
 @if (count($versions) > 1)
     <flux:dropdown :attributes="$attributes">
-        <flux:button size="sm" icon:trailing="chevron-down" class="w-full justify-between!" aria-label="{{ __('index::index.versions.label') }}">{{ $current?->label }}</flux:button>
+        <flux:button size="sm" icon:trailing="chevron-down" class="w-full justify-between!" aria-label="{{ __('rubric::rubric.versions.label') }}">{{ $current?->label }}</flux:button>
 
         <flux:menu>
-            @foreach (['' => $releases, __('index::index.versions.pre_releases') => $preReleases] as $heading => $entries)
+            @foreach (['' => $releases, __('rubric::rubric.versions.pre_releases') => $preReleases] as $heading => $entries)
                 @if ($entries !== [])
                     @if ($heading !== '')
                         <flux:menu.separator />
@@ -27,10 +27,10 @@
                         >
                             {{ $entry['label'] }}
 
-                            @if (in_array($entry['status'], [\Onelegdev\Index\Versions\VersionStatus::Latest, \Onelegdev\Index\Versions\VersionStatus::Next], true))
-                                <x-slot name="suffix"><x-index::badge>{{ __('index::index.versions.'.$entry['status']->value) }}</x-index::badge></x-slot>
-                            @elseif ($entry['status'] === \Onelegdev\Index\Versions\VersionStatus::Unmaintained)
-                                <x-slot name="suffix">{{ __('index::index.versions.unmaintained') }}</x-slot>
+                            @if (in_array($entry['status'], [\Onelegdev\Rubric\Versions\VersionStatus::Latest, \Onelegdev\Rubric\Versions\VersionStatus::Next], true))
+                                <x-slot name="suffix"><x-rubric::badge>{{ __('rubric::rubric.versions.'.$entry['status']->value) }}</x-rubric::badge></x-slot>
+                            @elseif ($entry['status'] === \Onelegdev\Rubric\Versions\VersionStatus::Unmaintained)
+                                <x-slot name="suffix">{{ __('rubric::rubric.versions.unmaintained') }}</x-slot>
                             @endif
                         </flux:menu.item>
                     @endforeach

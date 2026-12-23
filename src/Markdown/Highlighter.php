@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown;
+namespace Onelegdev\Rubric\Markdown;
 
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Support\HtmlString;
@@ -35,7 +35,7 @@ final readonly class Highlighter
             ->transformer(new MetaTransformer)
             ->toString();
 
-        return new HtmlString($this->views->make('index::markdown.code', [
+        return new HtmlString($this->views->make('rubric::markdown.code', [
             'language' => $language,
             'title' => $title,
             'code' => new HtmlString($html),
@@ -51,7 +51,7 @@ final readonly class Highlighter
             return $code->toHtml();
         }
 
-        return $this->views->make('index::markdown.example', [
+        return $this->views->make('rubric::markdown.example', [
             'preview' => $preview,
             'static' => $static,
             'code' => $code,

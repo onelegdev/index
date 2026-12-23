@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Markdown\Extensions\CodeBlocks;
+namespace Onelegdev\Rubric\Markdown\Extensions\CodeBlocks;
 
 use InvalidArgumentException;
 use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Renderer\ChildNodeRendererInterface;
 use League\CommonMark\Renderer\NodeRendererInterface;
-use Onelegdev\Index\Examples\ExampleRepository;
-use Onelegdev\Index\Markdown\Highlighter;
-use Onelegdev\Index\Markdown\RenderContext;
+use Onelegdev\Rubric\Examples\ExampleRepository;
+use Onelegdev\Rubric\Markdown\Highlighter;
+use Onelegdev\Rubric\Markdown\RenderContext;
 
 /**
  * Highlights fenced code. A fence flagged `+live` is Blade that also

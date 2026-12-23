@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Sources;
+namespace Onelegdev\Rubric\Sources;
 
 use RuntimeException;
 
 /**
  * The root of a project whose docs are delivered to the storage disk, by
- * `index:publish` or `index:pull`. Each top-level folder is a delivered
+ * `rubric:publish` or `rubric:pull`. Each top-level folder is a delivered
  * version, read from its bundle; the root itself holds no files.
  */
 final readonly class DiskSource implements Source
@@ -30,7 +30,7 @@ final readonly class DiskSource implements Source
 
     public function get(string $path): string
     {
-        throw new RuntimeException("Docs file [{$path}] does not exist: Index project [{$this->project}] keeps its files in delivered versions.");
+        throw new RuntimeException("Docs file [{$path}] does not exist: Rubric project [{$this->project}] keeps its files in delivered versions.");
     }
 
     /**

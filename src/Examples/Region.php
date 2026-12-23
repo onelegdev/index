@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Examples;
+namespace Onelegdev\Rubric\Examples;
 
-use Onelegdev\Index\Content\InvalidContent;
+use Onelegdev\Rubric\Content\InvalidContent;
 
 /**
  * Cuts a region out of a file, between a `#region name` line and the next

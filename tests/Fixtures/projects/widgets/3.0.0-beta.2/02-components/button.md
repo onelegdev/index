@@ -8,6 +8,6 @@ redirect_from:
 
 # Button
 
-<x-index::example file="button-variants" region="primary" />
+<x-rubric::example file="button-variants" region="primary" />
 
 <<< examples/button-variants.blade.php#primary

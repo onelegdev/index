@@ -1,3 +1,3 @@
-/* A host app's stylesheet as index:install leaves it. */
+/* A host app's stylesheet as rubric:install leaves it. */
 @import "tailwindcss";
-@source "../../vendor/onelegdev/index/resources/views";
+@source "../../vendor/onelegdev/rubric/resources/views";

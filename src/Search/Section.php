@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Search;
+namespace Onelegdev\Rubric\Search;
 
 use Illuminate\Support\Str;
 

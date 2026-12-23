@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Livewire;
+namespace Onelegdev\Rubric\Livewire;
 
 use Illuminate\Contracts\View\View;
 use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
-use Onelegdev\Index\Index;
+use Onelegdev\Rubric\Rubric;
 
 /**
  * Polls a fingerprint of the docs folder in local development and reloads
@@ -34,49 +34,49 @@ final class LiveReload extends Component
     #[Locked]
     public string $navigation = '';
 
-    public function mount(Index $index, string $project, string $url, ?string $version = null): void
+    public function mount(Rubric $rubric, string $project, string $url, ?string $version = null): void
     {
-        self::ensureLocal($index, $project);
+        self::ensureLocal($rubric, $project);
 
         $this->project = $project;
         $this->version = $version;
         $this->url = $url;
-        $this->fingerprint = $index->project($project)->source->fingerprint();
-        $this->navigation = $this->navigationHash($index);
+        $this->fingerprint = $rubric->project($project)->source->fingerprint();
+        $this->navigation = $this->navigationHash($rubric);
     }
 
-    public function check(Index $index): void
+    public function check(Rubric $rubric): void
     {
-        self::ensureLocal($index, $this->project);
+        self::ensureLocal($rubric, $this->project);
 
-        if ($index->project($this->project)->source->fingerprint() === $this->fingerprint) {
+        if ($rubric->project($this->project)->source->fingerprint() === $this->fingerprint) {
             $this->skipRender();
 
             return;
         }
 
-        $this->redirect($this->url, navigate: $this->navigationHash($index) === $this->navigation);
+        $this->redirect($this->url, navigate: $this->navigationHash($rubric) === $this->navigation);
     }
 
     public function render(): View
     {
-        return view('index::livewire.live-reload');
+        return view('rubric::livewire.live-reload');
     }
 
-    private static function ensureLocal(Index $index, string $project): void
+    private static function ensureLocal(Rubric $rubric, string $project): void
     {
-        abort_unless($index->liveReloads($project), 404);
+        abort_unless($rubric->liveReloads($project), 404);
     }
 
-    private function navigationHash(Index $index): string
+    private function navigationHash(Rubric $rubric): string
     {
         try {
-            $manifest = $index->manifest($this->project, $this->version);
+            $manifest = $rubric->manifest($this->project, $this->version);
         } catch (InvalidArgumentException) {
             // The version is gone or the docs no longer parse: reload fully.
             return '';
         }
 
-        return hash('xxh128', serialize([$index->versions($this->project)->all(), $manifest->navigation]));
+        return hash('xxh128', serialize([$rubric->versions($this->project)->all(), $manifest->navigation]));
     }
 }

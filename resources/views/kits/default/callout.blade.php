@@ -14,7 +14,7 @@
 @endphp
 
 <div role="note" data-variant="{{ $variant }}" {{ $attributes->class(['my-6 rounded-r-lg border-l-4 px-4 py-3 text-sm', $box]) }}>
-    <p class="mt-0! mb-1! font-semibold {{ $heading }}">{{ $title ?? __('index::index.callouts.'.$variant) }}</p>
+    <p class="mt-0! mb-1! font-semibold {{ $heading }}">{{ $title ?? __('rubric::rubric.callouts.'.$variant) }}</p>
     <div class="[&>:first-child]:mt-0 [&>:last-child]:mb-0">
         {{ $slot }}
     </div>

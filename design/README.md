@@ -1,6 +1,6 @@
 # Design notes
 
-Notes for working on `onelegdev/index`, not for its users. The whole folder is `export-ignore`, so it never ships in the Composer package, and it sits outside `docs/`, so Index never renders it.
+Notes for working on `onelegdev/rubric`, not for its users. The whole folder is `export-ignore`, so it never ships in the Composer package, and it sits outside `docs/`, so Rubric never renders it.
 
 | File | What it holds | Changes |
 |---|---|---|

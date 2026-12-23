@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Onelegdev\Index\Markdown\Renderer;
+use Onelegdev\Rubric\Markdown\Renderer;
 
 /*
  * Phiki 2.2.1 searches with mb_ereg_*, which PHP 8.6 deprecates, so every

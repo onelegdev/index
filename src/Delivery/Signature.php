@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Delivery;
+namespace Onelegdev\Rubric\Delivery;
 
 use Illuminate\Support\Facades\Date;
 
 /**
  * Signs and verifies webhook requests with the shared secret.
  *
- * Index's own requests send `X-Index-Signature: t={timestamp},v1={hmac}`,
+ * Rubric's own requests send `X-Rubric-Signature: t={timestamp},v1={hmac}`,
  * an HMAC-SHA256 of the timestamp and body. They are refused once they are
  * five minutes off, and the webhook takes each one only once, so a captured
  * upload can't be replayed. GitHub's push webhooks send
@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Date;
  */
 final class Signature
 {
-    public const string HEADER = 'X-Index-Signature';
+    public const string HEADER = 'X-Rubric-Signature';
 
     public const string GITHUB_HEADER = 'X-Hub-Signature-256';
 

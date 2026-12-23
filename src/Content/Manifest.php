@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Content;
+namespace Onelegdev\Rubric\Content;
 
 use Closure;
 use UnexpectedValueException;
 
 /**
- * Everything Index knows about one docs folder: its pages, navigation and
+ * Everything Rubric knows about one docs folder: its pages, navigation and
  * redirects.
  */
 final readonly class Manifest
@@ -87,7 +87,7 @@ final readonly class Manifest
 
     /**
      * The manifest toArray() wrote, or null when the cached value has another
-     * shape, such as one written by another release of Index, so the caller
+     * shape, such as one written by another release of Rubric, so the caller
      * reads the docs again instead of failing.
      *
      * @param  array<array-key, mixed>  $data  As toArray() returns it

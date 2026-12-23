@@ -23,32 +23,32 @@ The steps below set up the recommended way. The others are described under [writ
 
 ## Publish from a package's CI
 
-You need two repositories: the docs site, a Laravel app with [Index installed](/docs/getting-started/installation), and the package, with its docs in `docs/` and a working [workbench preview](/docs/getting-started/workbench-preview).
+You need two repositories: the docs site, a Laravel app with [Rubric installed](/docs/getting-started/installation), and the package, with its docs in `docs/` and a working [workbench preview](/docs/getting-started/workbench-preview).
 
 ### Step 1: Prepare the docs site
 
 On the server that runs the docs site, generate a secret for the package:
 
 ```bash
-php artisan index:secret widgets
+php artisan rubric:secret widgets
 ```
 
-This adds `INDEX_WIDGETS_SECRET` to the site's `.env` and prints it. Copy it, because the package's CI needs the same one in step 3. If your host keeps environment variables in its dashboard, as Laravel Cloud does, run `php artisan index:secret --show` anywhere and add the secret there yourself.
+This adds `RUBRIC_WIDGETS_SECRET` to the site's `.env` and prints it. Copy it, because the package's CI needs the same one in step 3. If your host keeps environment variables in its dashboard, as Laravel Cloud does, run `php artisan rubric:secret --show` anywhere and add the secret there yourself.
 
 Set the disk that keeps the docs too:
 
 ```dotenv title=".env"
-INDEX_DISK=local
+RUBRIC_DISK=local
 ```
 
 Add a project for the package:
 
-```php title="config/index.php"
+```php title="config/rubric.php"
 'projects' => [
     'widgets' => [
         'title' => 'Widgets',
         'prefix' => 'docs/widgets',
-        'source' => ['driver' => 'disk', 'secret' => env('INDEX_WIDGETS_SECRET')],
+        'source' => ['driver' => 'disk', 'secret' => env('RUBRIC_WIDGETS_SECRET')],
         'trusted' => true,
     ],
 ],
@@ -57,7 +57,7 @@ Add a project for the package:
 - `trusted` lets the docs show their components and example previews. Leave it out for packages you don't control, and see [what that takes away](/docs/getting-started/configuration#trust).
 - `local` suits a single server that keeps its files between deploys. For anything else, see [storage disk](#storage-disk).
 
-Deploy the site. It now accepts docs at `https://docs.example.com/index/webhook`, and `/docs/widgets` has no pages until the first ones arrive.
+Deploy the site. It now accepts docs at `https://docs.example.com/rubric/webhook`, and `/docs/widgets` has no pages until the first ones arrive.
 
 ### Step 2: Choose when to publish
 
@@ -72,7 +72,7 @@ The next step sets up publishing on each release. [Package workflow](/docs/servi
 
 ### Step 3: Add the workflow
 
-Save the same secret in the package's repository on GitHub, as an Actions secret named `INDEX_WEBHOOK_SECRET`. With the GitHub CLI, run `gh secret set INDEX_WEBHOOK_SECRET` in the package and paste the secret. Then add this workflow:
+Save the same secret in the package's repository on GitHub, as an Actions secret named `RUBRIC_WEBHOOK_SECRET`. With the GitHub CLI, run `gh secret set RUBRIC_WEBHOOK_SECRET` in the package and paste the secret. Then add this workflow:
 
 ```yaml title=".github/workflows/docs.yml"
 name: docs
@@ -90,20 +90,20 @@ jobs:
         with:
           php-version: 8.4
       - run: composer install --no-interaction
-      - run: vendor/bin/testbench index:check
+      - run: vendor/bin/testbench rubric:check
         env:
           CACHE_STORE: array
       - name: Publish the docs as the release's major version
         run: |
           version="${GITHUB_REF_NAME#v}"
-          vendor/bin/testbench index:publish widgets --label="${version%%.*}.x" --url=https://docs.example.com/index/webhook
+          vendor/bin/testbench rubric:publish widgets --label="${version%%.*}.x" --url=https://docs.example.com/rubric/webhook
         env:
-          INDEX_WEBHOOK_SECRET: ${{ secrets.INDEX_WEBHOOK_SECRET }}
+          RUBRIC_WEBHOOK_SECRET: ${{ secrets.RUBRIC_WEBHOOK_SECRET }}
 ```
 
 The label is made from the tag: `v1.4.0` and `v1.4.1` both publish as `1.x`, and `v2.0.0` as `2.x`. GitHub leaves pre-releases out of `released`, so a beta doesn't replace the docs of a stable version.
 
-GitHub runs the workflow as it is in the tagged commit, so add it, and the dev dependency on Index, to every branch you release from. Run `index:check` in the workflow that tests your pull requests too, so broken docs are found before the release.
+GitHub runs the workflow as it is in the tagged commit, so add it, and the dev dependency on Rubric, to every branch you release from. Run `rubric:check` in the workflow that tests your pull requests too, so broken docs are found before the release.
 
 `widgets` is the project's handle, which must be the same in the workbench and on the docs site. In the workbench it's the package's name without its vendor, unless you [configure the project yourself](/docs/getting-started/workbench-preview#step-4-use-the-docs-sites-url).
 
@@ -111,30 +111,30 @@ GitHub runs the workflow as it is in the tagged commit, so add it, and the dev d
 
 Merge the workflow, then publish a release on GitHub. A tag alone doesn't start the workflow, and neither does a release that another workflow creates with the default `GITHUB_TOKEN`. When the workflow is done, the docs are live at `/docs/widgets`.
 
-`index:publish` renders every example and `+live` block against the code that is installed, so readers of this version see static previews of them on the docs site, even after newer versions are released.
+`rubric:publish` renders every example and `+live` block against the code that is installed, so readers of this version see static previews of them on the docs site, even after newer versions are released.
 
 ### If publishing fails
 
 | Message | What to do |
 |---|---|
 | `Can't tell which version branch [main] publishes` | Pass `--label`, or add a [branch alias](#which-version-is-published) |
-| `Index project [widgets] is not configured` | Use the handle the workbench has: the package's name without its vendor |
+| `Rubric project [widgets] is not configured` | Use the handle the workbench has: the package's name without its vendor |
 | `The docs site answered 401` or `403` | Check that both sides have the same secret |
 | `The docs site answered 404` | Check the URL, and that the secret is set on the docs site. The webhook doesn't exist without one |
 | `The docs site answered 413` | Raise the [upload limits](#size-limits), or [write into a bucket](#writing-into-a-bucket) |
 
 ## A secret per project
 
-One secret for all projects is the quickest start, but we recommend one per project. `INDEX_WEBHOOK_SECRET` signs for every project, so a secret that leaks from one package's CI could publish to all of them. Give a project its own secret with `php artisan index:secret widgets` to keep it apart:
+One secret for all projects is the quickest start, but we recommend one per project. `RUBRIC_WEBHOOK_SECRET` signs for every project, so a secret that leaks from one package's CI could publish to all of them. Give a project its own secret with `php artisan rubric:secret widgets` to keep it apart:
 
-```php title="config/index.php"
+```php title="config/rubric.php"
 'widgets' => [
-    'source' => ['driver' => 'disk', 'secret' => env('INDEX_WIDGETS_SECRET')],
+    'source' => ['driver' => 'disk', 'secret' => env('RUBRIC_WIDGETS_SECRET')],
     'trusted' => true,
 ],
 ```
 
-That project then takes only requests signed with its own secret, and its secret reaches no other project. The global secret still signs for projects without one, and can be left out once every project has its own. In the package's CI the variable is still called `INDEX_WEBHOOK_SECRET`; set it to the project's own secret.
+That project then takes only requests signed with its own secret, and its secret reaches no other project. The global secret still signs for projects without one, and can be left out once every project has its own. In the package's CI the variable is still called `RUBRIC_WEBHOOK_SECRET`; set it to the project's own secret.
 
 ::: warning
 On a `trusted` project the secret is as good as access to your server: anyone holding it can deliver Blade and PHP that the docs site runs. Give every trusted project its own secret, and only to CI you control.
@@ -142,9 +142,9 @@ On a `trusted` project the secret is as good as access to your server: anyone ho
 
 ## Storage disk
 
-`INDEX_DISK` names any filesystem disk in `config/filesystems.php`:
+`RUBRIC_DISK` names any filesystem disk in `config/filesystems.php`:
 
-| Host | `INDEX_DISK` |
+| Host | `RUBRIC_DISK` |
 |---|---|
 | Your own server, or one Forge server | `local` |
 | Several Forge servers behind a load balancer | A bucket, such as `s3` |
@@ -154,13 +154,13 @@ On a Forge site with zero-downtime deployments, check that `storage` is one of t
 
 On Laravel Cloud you choose the disk name when you create the bucket, and Cloud configures the disk. Install `league/flysystem-aws-s3-v3` in the app, and redeploy after you attach the bucket.
 
-Each version is stored as one bundle file next to a `versions.json` that names its current revision. Bundles, manifests and rendered pages are kept in the cache store (`INDEX_CACHE_STORE`), so the disk is read once per revision, not on every request. Use a cache store that every server shares, such as Redis or the database, when there is more than one. Any store works, also one that limits the size of an entry, as memcached does: Index caches each file of a bundle on its own and splits anything larger than 256 KB into chunks, and a request reads only the files it needs. So does a store that keeps entries as text, as the database store and DynamoDB do: chunks end between characters, and files that aren't text are cached as base64.
+Each version is stored as one bundle file next to a `versions.json` that names its current revision. Bundles, manifests and rendered pages are kept in the cache store (`RUBRIC_CACHE_STORE`), so the disk is read once per revision, not on every request. Use a cache store that every server shares, such as Redis or the database, when there is more than one. Any store works, also one that limits the size of an entry, as memcached does: Rubric caches each file of a bundle on its own and splits anything larger than 256 KB into chunks, and a request reads only the files it needs. So does a store that keeps entries as text, as the database store and DynamoDB do: chunks end between characters, and files that aren't text are cached as base64.
 
 ## Size limits
 
-A bundle is read into memory whole, so the docs site takes bundles up to 32 MiB once unpacked. The webhook answers larger uploads with `413` before checking their signature, stops unpacking a bundle as soon as it passes the limit, and never reads a larger bundle from the disk. Docs rarely come near it; if yours do, raise `INDEX_MAX_BUNDLE_SIZE` (in bytes) together with PHP's `memory_limit`, which needs about three times the bundle's size.
+A bundle is read into memory whole, so the docs site takes bundles up to 32 MiB once unpacked. The webhook answers larger uploads with `413` before checking their signature, stops unpacking a bundle as soon as it passes the limit, and never reads a larger bundle from the disk. Docs rarely come near it; if yours do, raise `RUBRIC_MAX_BUNDLE_SIZE` (in bytes) together with PHP's `memory_limit`, which needs about three times the bundle's size.
 
-The web server and PHP limit uploads too, often lower than Index does. nginx takes 1 MB unless `client_max_body_size` says otherwise, and PHP takes 8 MB unless `post_max_size` does. Either one answers a larger bundle with `413`, and `index:publish` then names the settings to raise. PHP's `upload_max_filesize` doesn't limit bundles, but keep `post_max_size` larger than it. On a host whose limit you can't raise, [write into a bucket](#writing-into-a-bucket) instead.
+The web server and PHP limit uploads too, often lower than Rubric does. nginx takes 1 MB unless `client_max_body_size` says otherwise, and PHP takes 8 MB unless `post_max_size` does. Either one answers a larger bundle with `413`, and `rubric:publish` then names the settings to raise. PHP's `upload_max_filesize` doesn't limit bundles, but keep `post_max_size` larger than it. On a host whose limit you can't raise, [write into a bucket](#writing-into-a-bucket) instead.
 
 ## Which version is published
 
@@ -185,27 +185,27 @@ versions:
   1.x: { status: maintained }
 ```
 
-`index:publish widgets` then sends every folder in one bundle, so it takes no `--label`: the folders name the versions. Leave it out of the [workflow](#step-3-add-the-workflow) too. Their options, `status`, `security_until` and `aliases`, travel with them, and the docs site's config overrides them. The bundle replaces the project's versions on the docs site, so deleting a folder removes its version. A version whose files didn't change keeps its revision.
+`rubric:publish widgets` then sends every folder in one bundle, so it takes no `--label`: the folders name the versions. Leave it out of the [workflow](#step-3-add-the-workflow) too. Their options, `status`, `security_until` and `aliases`, travel with them, and the docs site's config overrides them. The bundle replaces the project's versions on the docs site, so deleting a folder removes its version. A version whose files didn't change keeps its revision.
 
-Only the folder that matches the installed version, or latest when the project sets no `package`, gets fresh snapshots. The others keep the snapshots committed with [`index:snapshot`](/docs/writing-docs/live-code), or show their examples as source, because their code isn't installed.
+Only the folder that matches the installed version, or latest when the project sets no `package`, gets fresh snapshots. The others keep the snapshots committed with [`rubric:snapshot`](/docs/writing-docs/live-code), or show their examples as source, because their code isn't installed.
 
 ## Writing into a bucket
 
 Use this when the docs site's host refuses large uploads and you can't raise its limit. It does the same as an upload, but the package's CI needs credentials for the bucket. CI writes the bundle straight into the docs site's bucket and then asks the site to clear its cache for that version:
 
 ```bash
-CACHE_STORE=array vendor/bin/testbench index:publish widgets --disk=s3 --url=https://docs.example.com/index/webhook
+CACHE_STORE=array vendor/bin/testbench rubric:publish widgets --disk=s3 --url=https://docs.example.com/rubric/webhook
 ```
 
-Keep `--url`: without it, the docs site serves its cached copy until its cache is cleared. `CACHE_STORE=array` is needed because the workbench's cache table doesn't exist in CI. The `s3` disk must be configured in the workbench with the bucket's credentials, and `index.storage.path` must match the docs site's.
+Keep `--url`: without it, the docs site serves its cached copy until its cache is cleared. `CACHE_STORE=array` is needed because the workbench's cache table doesn't exist in CI. The `s3` disk must be configured in the workbench with the bucket's credentials, and `rubric.storage.path` must match the docs site's.
 
 ## Pull from git
 
-Use this when you can't add a workflow to the package. Pulled docs never run anywhere before they reach the site, so their examples show as source, or as the snapshots committed with [`index:snapshot`](/docs/reference/commands#indexsnapshot).
+Use this when you can't add a workflow to the package. Pulled docs never run anywhere before they reach the site, so their examples show as source, or as the snapshots committed with [`rubric:snapshot`](/docs/reference/commands#rubricsnapshot).
 
 A `git` project maps each version to a branch or tag:
 
-```php title="config/index.php"
+```php title="config/rubric.php"
 'gadgets' => [
     'title' => 'Gadgets',
     'source' => [
@@ -227,26 +227,26 @@ Add `'trusted' => true` if you control the repository. Without it, components, s
 Then fetch the docs:
 
 ```bash
-php artisan index:pull
+php artisan rubric:pull
 ```
 
 It shallow-clones each ref and keeps only its docs folder. A ref whose commit hasn't moved is skipped without cloning, and versions taken out of the config stop being served. `--ref=main` pulls only the versions on one ref, and naming a project pulls only that one.
 
 ### Keep them up to date
 
-We recommend GitHub's webhook, which pulls as soon as someone pushes. It needs `INDEX_WEBHOOK_SECRET` or the project's own secret, and a running queue worker: add a webhook with the payload URL `https://docs.example.com/index/webhook`, content type `application/json`, the same secret and the push event. A push to a configured ref queues a pull on your queue worker.
+We recommend GitHub's webhook, which pulls as soon as someone pushes. It needs `RUBRIC_WEBHOOK_SECRET` or the project's own secret, and a running queue worker: add a webhook with the payload URL `https://docs.example.com/rubric/webhook`, content type `application/json`, the same secret and the push event. A push to a configured ref queues a pull on your queue worker.
 
-Without a queue worker, or with another git host, run `index:pull` from the scheduler or a deploy script instead. Changes then show up at the next run:
+Without a queue worker, or with another git host, run `rubric:pull` from the scheduler or a deploy script instead. Changes then show up at the next run:
 
 ```php title="routes/console.php"
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('index:pull')->everyFifteenMinutes();
+Schedule::command('rubric:pull')->everyFifteenMinutes();
 ```
 
-Queued pulls run on the app's default connection and queue unless `queue.connection` (`INDEX_QUEUE_CONNECTION`) or `queue.queue` (`INDEX_QUEUE`) names others. Left unset, Index picks neither, so on Laravel 13 a route set with `Queue::route()` still applies. A pull may run for up to ten minutes, longer than the 90-second `retry_after` of Laravel's default connections, so give it a connection whose `retry_after` is above 600 seconds, or a slow pull is handed to a second worker, which waits for the first and then pulls again. A pull that fails, for example because the git host is down, is tried twice more, after 30 seconds and after two minutes.
+Queued pulls run on the app's default connection and queue unless `queue.connection` (`RUBRIC_QUEUE_CONNECTION`) or `queue.queue` (`RUBRIC_QUEUE`) names others. Left unset, Rubric picks neither, so on Laravel 13 a route set with `Queue::route()` still applies. A pull may run for up to ten minutes, longer than the 90-second `retry_after` of Laravel's default connections, so give it a connection whose `retry_after` is above 600 seconds, or a slow pull is handed to a second worker, which waits for the first and then pulls again. A pull that fails, for example because the git host is down, is tried twice more, after 30 seconds and after two minutes.
 
-For a private repository, give the server read access with an SSH key or a token in the URL, read from the environment. Index hides credentials in URLs when it reports errors.
+For a private repository, give the server read access with an SSH key or a token in the URL, read from the environment. Rubric hides credentials in URLs when it reports errors.
 
 ## Versions on the docs site
 
@@ -260,7 +260,7 @@ Delivered docs run PHP only when the project sets `trusted`. A trusted project r
 
 To let readers use the examples of the current version, install the package on the docs site and name it:
 
-```php title="config/index.php"
+```php title="config/rubric.php"
 'widgets' => [
     // ...
     'package' => 'acme/widgets',
@@ -270,19 +270,19 @@ To let readers use the examples of the current version, install the package on t
 
 ## When docs change
 
-Delivered docs go live without a deploy, so your app hears about it through an event. Index fires `Onelegdev\Index\Events\CachesCleared` whenever it forgets a project's cached docs:
+Delivered docs go live without a deploy, so your app hears about it through an event. Rubric fires `Onelegdev\Rubric\Events\CachesCleared` whenever it forgets a project's cached docs:
 
 - after the webhook stores a bundle;
-- after a `clear` request, which `index:publish --disk` sends once the bundle is in the bucket;
-- after `index:pull` fetched a new commit or removed a version, but not when every ref was unchanged;
-- after `index:snapshot` and `index:clear`.
+- after a `clear` request, which `rubric:publish --disk` sends once the bundle is in the bucket;
+- after `rubric:pull` fetched a new commit or removed a version, but not when every ref was unchanged;
+- after `rubric:snapshot` and `rubric:clear`.
 
-The event carries the `project` and the `version` label, or `null` when every version of the project changed. A changed version can also move what unversioned URLs and aliases such as `next` serve. `index:cache` doesn't fire it, because docs in your app change only with a deploy, which your app already knows about.
+The event carries the `project` and the `version` label, or `null` when every version of the project changed. A changed version can also move what unversioned URLs and aliases such as `next` serve. `rubric:cache` doesn't fire it, because docs in your app change only with a deploy, which your app already knows about.
 
 ```php title="app/Providers/AppServiceProvider.php"
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
-use Onelegdev\Index\Events\CachesCleared;
+use Onelegdev\Rubric\Events\CachesCleared;
 
 Event::listen(function (CachesCleared $event) {
     Log::info("Docs of {$event->project->title} changed.", ['version' => $event->version]);
@@ -293,10 +293,10 @@ The webhook fires the event before it answers, so give slow work, such as reinde
 
 ## How the webhook protects the site
 
-The webhook listens at `POST /index/webhook` (`index.webhook.path`) once a secret is set. Every request must be signed with the secret, so it needs no session or CSRF token.
+The webhook listens at `POST /rubric/webhook` (`rubric.webhook.path`) once a secret is set. Every request must be signed with the secret, so it needs no session or CSRF token.
 
-`index:publish` signs each request with the current time. The webhook refuses a signature that is more than five minutes off, and takes each one only once, so a captured upload can't be sent again to roll a version back. It answers a repeated signature with `409`, unless the first request failed on the server. The record lives in the cache store, so servers behind a load balancer need a shared one, such as Redis or the database. GitHub signs only the body of its push events, so they aren't deduplicated. Sending one again only queues a pull, which skips refs whose commit is already stored. For the same reason a GitHub signature reaches only GitHub's `push` and `ping` events: bundles, `clear` and `pull` need `index:publish`'s signature.
+`rubric:publish` signs each request with the current time. The webhook refuses a signature that is more than five minutes off, and takes each one only once, so a captured upload can't be sent again to roll a version back. It answers a repeated signature with `409`, unless the first request failed on the server. The record lives in the cache store, so servers behind a load balancer need a shared one, such as Redis or the database. GitHub signs only the body of its push events, so they aren't deduplicated. Sending one again only queues a pull, which skips refs whose commit is already stored. For the same reason a GitHub signature reaches only GitHub's `push` and `ping` events: bundles, `clear` and `pull` need `rubric:publish`'s signature.
 
-A sender whose requests the webhook refuses, unsigned, wrongly signed or too large, is slowed down by the `index-webhook` [rate limiter](/docs/getting-started/configuration#rate-limits): after ten in a minute it gets `429`. Requests signed with a secret never count.
+A sender whose requests the webhook refuses, unsigned, wrongly signed or too large, is slowed down by the `rubric-webhook` [rate limiter](/docs/getting-started/configuration#rate-limits): after ten in a minute it gets `429`. Requests signed with a secret never count.
 
-Deliveries to one project take turns, because each rewrites the project's list of versions. One that waits more than 30 seconds for its turn gets `503` with `Retry-After`, and can be sent again as it was. `index:publish` does that by itself.
+Deliveries to one project take turns, because each rewrites the project's list of versions. One that waits more than 30 seconds for its turn gets `503` with `Retry-After`, and can be sent again as it was. `rubric:publish` does that by itself.

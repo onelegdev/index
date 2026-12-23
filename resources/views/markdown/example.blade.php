@@ -1,4 +1,4 @@
-<x-index::example :static="$static">
+<x-rubric::example :static="$static">
     <x-slot:preview>{{ $preview }}</x-slot:preview>
     {{ $code }}
-</x-index::example>
+</x-rubric::example>

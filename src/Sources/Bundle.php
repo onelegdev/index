@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Onelegdev\Index\Sources;
+namespace Onelegdev\Rubric\Sources;
 
 use DateTimeImmutable;
 use DateTimeInterface;
 use Exception;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use Onelegdev\Index\Versions\Version;
+use Onelegdev\Rubric\Versions\Version;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
@@ -139,7 +139,7 @@ final readonly class Bundle
         unset($json);
 
         if (! is_array($data) || ($data['format'] ?? null) !== self::FORMAT) {
-            throw new InvalidArgumentException('The payload is not an Index bundle of format '.self::FORMAT.'.');
+            throw new InvalidArgumentException('The payload is not a Rubric bundle of format '.self::FORMAT.'.');
         }
 
         foreach (['project', 'revision'] as $key) {

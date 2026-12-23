@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\HtmlString;
-use Onelegdev\Index\Content\InvalidContent;
-use Onelegdev\Index\Examples\ExampleMode;
-use Onelegdev\Index\Examples\ExampleRepository;
-use Onelegdev\Index\Markdown\Extensions\CodeBlocks\CodeInfo;
-use Onelegdev\Index\Markdown\Heading;
-use Onelegdev\Index\Markdown\RenderedMarkdown;
-use Onelegdev\Index\Markdown\Renderer;
-use Onelegdev\Index\Sources\PathSource;
+use Onelegdev\Rubric\Content\InvalidContent;
+use Onelegdev\Rubric\Examples\ExampleMode;
+use Onelegdev\Rubric\Examples\ExampleRepository;
+use Onelegdev\Rubric\Markdown\Extensions\CodeBlocks\CodeInfo;
+use Onelegdev\Rubric\Markdown\Heading;
+use Onelegdev\Rubric\Markdown\RenderedMarkdown;
+use Onelegdev\Rubric\Markdown\Renderer;
+use Onelegdev\Rubric\Sources\PathSource;
 
 function markdown(string $markdown, bool $trusted = true): RenderedMarkdown
 {
@@ -89,13 +89,13 @@ it('renders code-group containers as tabs over their code blocks', function (boo
     MD, $trusted)->html;
 
     expect($html)
-        ->toContain('data-index-code-group', 'data-sync="code-group"', '>npm</button>', '>pnpm</button>', '>php</button>')
-        ->toContain('data-index-tab="pnpm"', 'class="line highlight"')
+        ->toContain('data-rubric-code-group', 'data-sync="code-group"', '>npm</button>', '>pnpm</button>', '>php</button>')
+        ->toContain('data-rubric-tab="pnpm"', 'class="line highlight"')
         // Titles name the tabs instead of framing the code.
         ->not->toContain('<figcaption')
         ->and(substr_count($html, 'role="tabpanel"'))->toBe(3)
         // Text after a code block stays in that block's panel.
-        ->and($html)->toMatch('#data-index-tab="pnpm".*pnpm.*Then build\..*data-index-tab="php"#s');
+        ->and($html)->toMatch('#data-rubric-tab="pnpm".*pnpm.*Then build\..*data-rubric-tab="php"#s');
 })->with(['trusted' => true, 'untrusted' => false]);
 
 it('nests containers opened with more colons', function () {
@@ -167,7 +167,7 @@ it('keeps Blade syntax in docs inert', function () {
 });
 
 it('still filters disallowed tags from trusted raw HTML', function () {
-    expect(markdown('<x-index::badge>ok</x-index::badge> <script>alert(1)</script>')->html)
+    expect(markdown('<x-rubric::badge>ok</x-rubric::badge> <script>alert(1)</script>')->html)
         ->toContain('&lt;script>')
         ->toContain('>ok</span>');
 });
@@ -201,21 +201,21 @@ it('drops the {{version}} segment for latest and unversioned pages', function (s
 ]);
 
 it('renders component tags in trusted docs as live Blade', function () {
-    $html = markdown("<x-index::callout variant=\"tip\">\nFrom a **component**.\n</x-index::callout>\n\nAdded <x-index::since version=\"1.3\" /> here.")->html;
+    $html = markdown("<x-rubric::callout variant=\"tip\">\nFrom a **component**.\n</x-rubric::callout>\n\nAdded <x-rubric::since version=\"1.3\" /> here.")->html;
 
     expect($html)
         ->toContain('data-variant="tip"')
         ->toContain('From a **component**.')
-        ->toContain('data-index-since="1.3"')
+        ->toContain('data-rubric-since="1.3"')
         ->toContain('Since 1.3')
-        ->not->toContain('&lt;x-index');
+        ->not->toContain('&lt;x-rubric');
 });
 
 it('keeps Blade syntax inert around live component tags', function () {
     $markdown = <<<'MD'
-    <x-index::callout variant="note">
+    <x-rubric::callout variant="note">
     {{ $secret }} @php echo 'ran'; @endphp <?php echo 'ran'; ?> {!! 'ran' !!}
-    </x-index::callout>
+    </x-rubric::callout>
 
     Write `{{ $user->name }}`, @if, @verbatim, @endverbatim and hello@example.com.
 
@@ -238,51 +238,51 @@ it('keeps Blade syntax inert around live component tags', function () {
 
 it('keeps the live Blade of a render that a view renders Markdown inside', function () {
     // A view composer, like an app's kit override, may render Markdown while the page becomes HTML.
-    View::composer('index::markdown.container', function ($view): void {
-        $view->with('title', new HtmlString(app(Renderer::class)->render('<x-index::since version="2.0" />')->html));
+    View::composer('rubric::markdown.container', function ($view): void {
+        $view->with('title', new HtmlString(app(Renderer::class)->render('<x-rubric::since version="2.0" />')->html));
     });
 
-    $html = markdown("<x-index::since version=\"1.3\" />\n\n::: tip\nNested.\n:::\n\n<x-index::since version=\"1.4\" />")->html;
+    $html = markdown("<x-rubric::since version=\"1.3\" />\n\n::: tip\nNested.\n:::\n\n<x-rubric::since version=\"1.4\" />")->html;
 
     expect($html)
         ->toContain('Since 1.3')
         ->toContain('Since 2.0')
         ->toContain('Since 1.4')
-        ->not->toContain('<!--index-blade:');
+        ->not->toContain('<!--rubric-blade:');
 });
 
 it('keeps the live Blade of a render when a render inside it throws', function () {
-    View::composer('index::markdown.container', function ($view): void {
+    View::composer('rubric::markdown.container', function ($view): void {
         try {
             // Without a docs folder, the example throws while its Markdown becomes HTML.
-            app(Renderer::class)->render('<x-index::since version="2.0" />'."\n\n".'<x-index::example file="counter" />');
+            app(Renderer::class)->render('<x-rubric::since version="2.0" />'."\n\n".'<x-rubric::example file="counter" />');
         } catch (InvalidContent) {
             $view->with('title', 'Caught');
         }
     });
 
-    $html = markdown("<x-index::since version=\"1.3\" />\n\n::: tip\nNested.\n:::\n\n<x-index::since version=\"1.4\" />")->html;
+    $html = markdown("<x-rubric::since version=\"1.3\" />\n\n::: tip\nNested.\n:::\n\n<x-rubric::since version=\"1.4\" />")->html;
 
     expect($html)
         ->toContain('Caught')
         ->toContain('Since 1.3')
         ->toContain('Since 1.4')
         ->not->toContain('Since 2.0')
-        ->not->toContain('<!--index-blade:');
+        ->not->toContain('<!--rubric-blade:');
 });
 
 it('can not be tricked into compiling text as Blade by a forged placeholder', function () {
-    $html = markdown("<x-index::badge>ok</x-index::badge>\n\n<!--index-blade:0000000000000000:0-->\n\nAnd `<!--index-blade:0000000000000000:0-->`")->html;
+    $html = markdown("<x-rubric::badge>ok</x-rubric::badge>\n\n<!--rubric-blade:0000000000000000:0-->\n\nAnd `<!--rubric-blade:0000000000000000:0-->`")->html;
 
-    expect($html)->toContain('<!--index-blade:0000000000000000:0-->')
-        ->toContain('&lt;!--index-blade:0000000000000000:0--&gt;');
+    expect($html)->toContain('<!--rubric-blade:0000000000000000:0-->')
+        ->toContain('&lt;!--rubric-blade:0000000000000000:0--&gt;');
 });
 
 it('escapes component tags in untrusted docs', function () {
-    $html = markdown("<x-index::callout>Hi</x-index::callout>\n\nInline <livewire:counter /> too.", trusted: false)->html;
+    $html = markdown("<x-rubric::callout>Hi</x-rubric::callout>\n\nInline <livewire:counter /> too.", trusted: false)->html;
 
     expect($html)
-        ->toContain('&lt;x-index::callout&gt;Hi&lt;/x-index::callout&gt;')
+        ->toContain('&lt;x-rubric::callout&gt;Hi&lt;/x-rubric::callout&gt;')
         ->toContain('&lt;livewire:counter /&gt;')
         ->not->toContain('data-variant');
 });
@@ -292,34 +292,34 @@ it('does not read a livewire tag as an autolink', function () {
 });
 
 it('renders +live blocks above their source', function () {
-    $html = markdown("```blade +live\n<x-index::badge>Live {{ 1 + 1 }}</x-index::badge>\n```")->html;
+    $html = markdown("```blade +live\n<x-rubric::badge>Live {{ 1 + 1 }}</x-rubric::badge>\n```")->html;
 
     expect($html)
-        ->toContain('data-index-example')
+        ->toContain('data-rubric-example')
         ->toMatch('/<span [^>]*>Live 2<\/span>/')
-        ->not->toContain('data-index-static')
-        ->and(strip_tags($html))->toContain('&lt;x-index::badge&gt;Live {{ 1 + 1 }}');
+        ->not->toContain('data-rubric-static')
+        ->and(strip_tags($html))->toContain('&lt;x-rubric::badge&gt;Live {{ 1 + 1 }}');
 });
 
 it('shows +live blocks as source only in untrusted docs', function () {
-    $html = markdown("```blade +live\n<x-index::badge>Live {{ 1 + 1 }}</x-index::badge>\n```", trusted: false)->html;
+    $html = markdown("```blade +live\n<x-rubric::badge>Live {{ 1 + 1 }}</x-rubric::badge>\n```", trusted: false)->html;
 
-    expect($html)->not->toContain('data-index-example')
+    expect($html)->not->toContain('data-rubric-example')
         ->not->toContain('Live 2')
-        ->and(strip_tags($html))->toContain('&lt;x-index::badge&gt;Live {{ 1 + 1 }}');
+        ->and(strip_tags($html))->toContain('&lt;x-rubric::badge&gt;Live {{ 1 + 1 }}');
 });
 
 it('needs a docs folder for examples and snippets', function (string $markdown) {
     markdown($markdown);
 })->with([
-    '<x-index::example file="counter" />',
+    '<x-rubric::example file="counter" />',
     '<<< examples/counter.blade.php',
 ])->throws(InvalidContent::class, 'need a docs folder');
 
 it('imports snippets with regions and highlighted lines', function () {
     $examples = new ExampleRepository(new PathSource(docsFolder([
         'config/widgets.php' => "<?php\n\nreturn [\n    // #region colour\n    'colour' => 'dark',\n    'size' => 'lg',\n    // #endregion\n];\n",
-    ])), ExampleMode::Live, 'index-docs');
+    ])), ExampleMode::Live, 'rubric-docs');
 
     $html = app(Renderer::class)->render("<<< config/widgets.php#colour {2}\n\n<<< config/widgets.php", examples: $examples)->html;
 
@@ -332,7 +332,7 @@ it('imports snippets with regions and highlighted lines', function () {
 });
 
 it('rejects unknown example attributes', function () {
-    markdown('<x-index::example file="counter" regoin="usage" />');
+    markdown('<x-rubric::example file="counter" regoin="usage" />');
 })->throws(InvalidContent::class, 'Unknown attribute [regoin]');
 
 it('reads a cached page of another shape as missing', function (array $change) {
