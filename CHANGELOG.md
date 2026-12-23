@@ -1,6 +1,30 @@
 # Release Notes
 
-## [Unreleased](https://github.com/onelegdev/index/compare/v0.1.0...HEAD)
+## [Unreleased](https://github.com/onelegdev/index/compare/v0.2.0...HEAD)
+
+## [v0.2.0](https://github.com/onelegdev/index/compare/v0.1.0...v0.2.0) - 2026-12-23
+
+Index is now called Rubric. The package is `onelegdev/rubric` and the namespace is `Onelegdev\Rubric`. This release renames the package and changes nothing else.
+
+```bash
+composer remove onelegdev/index
+composer require onelegdev/rubric
+```
+### Breaking Changes
+
+Everything named `index` is now named `rubric`. To upgrade an app from v0.1.0:
+
+- **Config.** Rename `config/index.php` to `config/rubric.php`, and rename the `INDEX_*` env variables to `RUBRIC_*`, such as `RUBRIC_WEBHOOK_SECRET` and `RUBRIC_DISK`.
+- **Commands.** Use `rubric:install`, `rubric:check`, `rubric:cache`, `rubric:clear`, `rubric:publish`, `rubric:pull`, `rubric:secret`, `rubric:snapshot` and `rubric:kit`.
+- **Classes.** Use the `Rubric` class and facade and `RubricServiceProvider`.
+- **Views and published files.** Views use the `rubric::` namespace, `<x-rubric::…>` components and `rubric-*` Livewire components. Translations are in `lang/en/rubric.php`. Republish with the `rubric`, `rubric-config`, `rubric-views`, `rubric-lang` or `rubric-assets` tags. Published files now go to `vendor/rubric`, and the stylesheet is at `vendor/rubric/rubric.css`.
+- **Access and routes.** The gate is `viewRubric`, and routes are named `rubric.{project}.*`.
+- **Push from CI.** Point CI at the new `/rubric/webhook` URL. The headers are now `X-Rubric-Event` and `X-Rubric-Signature`.
+- **Bundles.** New bundles are stored under `rubric/`. Bundles already on a disk are under `index/`, so either move them or set `storage.path` to `index`.
+- **Front-end hooks.** Custom CSS and JavaScript should use the `data-rubric-*` attributes, the `--rubric-offset` variable, the `rubric-anchor` class and the `rubric-search` and `rubric-tabs` events.
+- **Boost.** The bundled skill is now `rubric-development`.
+
+**Full Changelog**: https://github.com/onelegdev/rubric/compare/v0.1.0...v0.2.0
 
 ## [v0.1.0](https://github.com/onelegdev/index/compare/bd72bdb09467b8791c17d11c454d4af0d4b39fef...v0.1.0) - 2026-12-22
 
